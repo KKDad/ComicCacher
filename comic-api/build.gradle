@@ -68,7 +68,7 @@ dependencies {
     implementation 'io.micrometer:context-propagation'
 
     // GraphQL extended scalars for Date, DateTime, JSON
-    implementation 'com.graphql-java:graphql-java-extended-scalars:24.0'
+    implementation 'com.graphql-java:graphql-java-extended-scalars:24.1'
 
     // Caffeine cache
     implementation "com.github.ben-manes.caffeine:caffeine:${rootProject.ext.caffeineVersion}"
