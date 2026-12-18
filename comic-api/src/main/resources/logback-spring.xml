@@ -21,7 +21,8 @@
 
     <!-- SiftingAppender: routes batch job logs to per-execution files when MDC keys are present -->
     <appender name="BATCH_SIFT" class="ch.qos.logback.classic.sift.SiftingAppender">
-        <discriminator>
+        <!-- Logback 1.6 MDCBasedDiscriminator rejects the "/" in {jobName}/{fileName}; this one allowlists that format -->
+        <discriminator class="org.stapledon.infrastructure.logging.BatchLogPathDiscriminator">
             <key>batchLogPath</key>
             <defaultValue>NONE</defaultValue>
         </discriminator>

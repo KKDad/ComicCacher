@@ -7,7 +7,8 @@
     <property name="BATCH_LOG_DIR" value="./batch-integration-cache"/>
 
     <appender name="BATCH_SIFT" class="ch.qos.logback.classic.sift.SiftingAppender">
-        <discriminator>
+        <!-- Logback 1.6 MDCBasedDiscriminator rejects the "/" in {jobName}/{fileName}; this one allowlists that format -->
+        <discriminator class="org.stapledon.infrastructure.logging.BatchLogPathDiscriminator">
             <key>batchLogPath</key>
             <defaultValue>NONE</defaultValue>
         </discriminator>
