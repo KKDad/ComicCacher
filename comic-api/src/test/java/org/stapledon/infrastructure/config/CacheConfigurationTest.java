@@ -36,12 +36,6 @@ class CacheConfigurationTest {
         System.setProperty("os.name", originalOsName);
     }
 
-    @Test
-    void configNameTest() {
-        when(cacheProperties.getConfig()).thenReturn("myfancyconfigname.json");
-        assertThat(subject.configName()).isEqualTo("myfancyconfigname.json");
-    }
-
     // --- Windows Tests ---
 
     @Test

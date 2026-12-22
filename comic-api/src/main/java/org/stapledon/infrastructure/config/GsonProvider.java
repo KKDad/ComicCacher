@@ -11,6 +11,6 @@ public class GsonProvider {
 
     @Bean(name = "gsonWithLocalDate")
     public Gson gson() {
-        return GsonUtils.createGsonBuilder().create();
+        return GsonUtils.createGson();
     }
 }

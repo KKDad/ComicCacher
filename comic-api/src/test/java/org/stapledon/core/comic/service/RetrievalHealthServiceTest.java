@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -75,13 +74,12 @@ class RetrievalHealthServiceTest {
         service = new RetrievalHealthService(managementFacade, storageFacade, retrievalStatusService, monitoringService,
                 downloaderFacade, stripRetryService, CLOCK, 30);
         lastRun = run(TODAY, true);
-        lenient().when(managementFacade.getAllComics()).thenAnswer(i -> comics);
-        lenient().when(retrievalStatusService.getRetrievalRecords(any(), any(), any(), any(), anyInt())).thenAnswer(i -> records);
-        lenient().when(monitoringService.getRecentJobExecutions(anyString(), anyInt()))
+        when(managementFacade.getAllComics()).thenAnswer(i -> comics);
+        when(retrievalStatusService.getRetrievalRecords(any(), any(), any(), any(), anyInt())).thenAnswer(i -> records);
+        when(monitoringService.getRecentJobExecutions(anyString(), anyInt()))
                 .thenAnswer(i -> lastRun != null ? List.of(lastRun) : List.of());
-        lenient().when(storageFacade.getAvailableDates(any(ComicIdentifier.class)))
+        when(storageFacade.getAvailableDates(any(ComicIdentifier.class)))
                 .thenAnswer(i -> dates.getOrDefault(i.<ComicIdentifier>getArgument(0).getId(), List.of()));
-        lenient().when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
     }
 
     @Test
@@ -201,6 +199,7 @@ class RetrievalHealthServiceTest {
 
     @Test
     void indexedSourceIsMissingOnlyWhenAnAttemptFailed() {
+        when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
         comic(1, "Numbered", "freefall", null);
         dates.put(1, List.of(TODAY.minusDays(5)));
         records.add(failure(1, "Numbered", TODAY.minusDays(1), ComicRetrievalStatus.PARSING_ERROR, TODAY.minusDays(1)));

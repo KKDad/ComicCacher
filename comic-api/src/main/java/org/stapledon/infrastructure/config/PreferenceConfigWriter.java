@@ -1,12 +1,9 @@
 package org.stapledon.infrastructure.config;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.stapledon.api.dto.preference.PreferenceConfig;
 import org.stapledon.api.dto.preference.UserPreference;
-import org.stapledon.common.config.CacheProperties;
 
-import com.google.gson.Gson;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Optional;
@@ -22,9 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 @RequiredArgsConstructor
 public class PreferenceConfigWriter {
-    @Qualifier("gsonWithLocalDate")
-    private final Gson gson;
-    private final CacheProperties cacheProperties;
     private final ConfigurationFacade configurationFacade;
 
     private PreferenceConfig preferenceConfig;

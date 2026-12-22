@@ -17,7 +17,6 @@ import java.time.LocalDate;
 import java.util.Base64;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * REST Controller for binary image endpoints.
@@ -25,7 +24,6 @@ import lombok.extern.slf4j.Slf4j;
  * Serves avatars and strip images, which the GraphQL API (ComicResolver) refers to
  * by URL rather than carrying them as base64.
  */
-@Slf4j
 @RestController
 @RequiredArgsConstructor
 @RequestMapping({ "/api/v1" })

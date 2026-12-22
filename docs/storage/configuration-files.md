@@ -7,7 +7,7 @@ Three JSON files define the application's persistent configuration, all configur
 | File | Purpose | Property | Default | Responsible Class |
 |:---|:---|:---|:---|:---|
 | `comics.json` | Comic registry/metadata | `comics.cache.config` | `comics.json` | `ApplicationConfigurationFacade` |
-| `users.json` | User accounts | `comics.cache.usersConfig` | `users.json` | `JsonUserRepository` via `ConfigurationFacade` |
+| `users.json` | User accounts | `comics.cache.usersConfig` | `users.json` | `UserConfigWriter` via `ConfigurationFacade` |
 | `preferences.json` | User preferences | `comics.cache.preferencesConfig` | `preferences.json` | `ApplicationConfigurationFacade` |
 
 All three files are resolved relative to `comics.cache.location` by `ApplicationConfigurationFacade.getConfigFile()`.
@@ -149,7 +149,7 @@ Stores per-user favorites and reading history. Keyed by username string.
 | File | Module |
 |:---|:---|
 | `ApplicationConfigurationFacade.java` | `comic-api` |
-| `JsonUserRepository.java` | `comic-api` |
+| `UserConfigWriter.java` | `comic-api` |
 | `CacheProperties.java` | `comic-common` |
 | `ComicConfig.java` / `ComicItem.java` | `comic-common` |
 | `UserConfig.java` / `User.java` | `comic-api` |
