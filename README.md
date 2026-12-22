@@ -68,6 +68,7 @@ Reading a four-panel strip online usually means autoplay video, cookie banners, 
 | [Wilde Life](https://www.wildelifecomic.com) | 1 |
 | [Girls with Slingshots](https://www.girlswithslingshots.com) | 1 |
 | [Ctrl+Alt+Del](https://cad-comic.com/comic/) | 1 |
+| [Schlock Mercenary](https://www.schlockmercenary.com) | 1 |
 
 Adding a source means writing a downloader strategy; see [downloader strategies](docs/design/downloader-strategies.md).
 
