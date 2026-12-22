@@ -77,6 +77,8 @@ public class SystemHealthService implements HealthService {
                 .group(buildVersion.getBuildProperty("build.group"))
                 .version(buildVersion.getBuildProperty("build.version"))
                 .buildTime(buildVersion.getBuildProperty("build.time"))
+                .gitBranch(buildVersion.getBuildProperty("build.git.branch"))
+                .gitCommit(buildVersion.getBuildProperty("build.git.commit"))
                 .javaVersion(System.getProperty("java.version"))
                 .build();
     }

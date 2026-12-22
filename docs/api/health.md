@@ -31,6 +31,8 @@ query {
     buildInfo {
       version
       buildTime
+      gitCommit
+      gitBranch
     }
     components {
       name
@@ -52,6 +54,8 @@ query {
     buildInfo {
       version
       buildTime
+      gitCommit
+      gitBranch
     }
     systemResources {
       availableProcessors
@@ -121,8 +125,8 @@ query {
 |---|---|---|
 | `version` | `String` | Application version |
 | `buildTime` | `String` | Build timestamp |
-| `gitCommit` | `String` | Git commit hash; always null, as the API doesn't fill it in |
-| `gitBranch` | `String` | Git branch; always null, as the API doesn't fill it in |
+| `gitCommit` | `String` | Hash of the commit the API was built from; `unknown` when it was built outside a Git checkout |
+| `gitBranch` | `String` | Branch the API was built from; `unknown` when it was built outside a Git checkout |
 
 ### SystemResources
 

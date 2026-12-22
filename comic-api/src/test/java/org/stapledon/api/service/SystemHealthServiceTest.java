@@ -49,6 +49,8 @@ class SystemHealthServiceTest {
         when(mockBuildVersion.getBuildProperty("build.artifact")).thenReturn("comic-api");
         when(mockBuildVersion.getBuildProperty("build.group")).thenReturn("org.stapledon");
         when(mockBuildVersion.getBuildProperty("build.version")).thenReturn("1.0.0");
+        when(mockBuildVersion.getBuildProperty("build.git.branch")).thenReturn("master");
+        when(mockBuildVersion.getBuildProperty("build.git.commit")).thenReturn("abc123");
         when(mockBuildVersion.getBuildProperty("build.time")).thenReturn("2023-05-01T10:15:30Z");
 
         // Mock cache properties
@@ -68,6 +70,8 @@ class SystemHealthServiceTest {
         assertThat(status.getBuildInfo()).isNotNull();
         assertThat(status.getBuildInfo().getName()).isEqualTo("ComicAPI");
         assertThat(status.getBuildInfo().getVersion()).isEqualTo("1.0.0");
+        assertThat(status.getBuildInfo().getGitBranch()).isEqualTo("master");
+        assertThat(status.getBuildInfo().getGitCommit()).isEqualTo("abc123");
     }
 
     @Test

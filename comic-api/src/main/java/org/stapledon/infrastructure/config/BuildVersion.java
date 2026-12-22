@@ -40,7 +40,7 @@ public class BuildVersion {
     }
 
     public void logProperties() {
-        var props = Arrays.asList("build.artifact", "build.group", "build.name", "build.time", "build.version");
+        var props = Arrays.asList("build.artifact", "build.git.branch", "build.git.commit", "build.group", "build.name", "build.time", "build.version");
         log.info("*****************************************");
         props.forEach(prop -> {
             String buildProperty = getBuildProperty(prop);

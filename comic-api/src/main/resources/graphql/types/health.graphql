@@ -59,12 +59,12 @@ type BuildInfo {
     buildTime: String
     
     """
-    Git commit hash. Always null: the API doesn't fill it in.
+    Hash of the Git commit the API was built from ("unknown" when it was built outside a Git checkout).
     """
     gitCommit: String
     
     """
-    Git branch. Always null: the API doesn't fill it in.
+    Git branch the API was built from ("unknown" when it was built outside a Git checkout).
     """
     gitBranch: String
 }
