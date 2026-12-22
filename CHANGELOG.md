@@ -7,15 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 - Retrieval records count the attempts at each strip and keep the first failure across retries (`attempts` and `firstFailure` on `RetrievalRecord`). The Retrieval Status page shows them in a comic's detail panel, and a strip stays marked as recovered after a retry succeeds
+- The `health` query reports the commit and branch the API was built from (#552)
 
 ### Changed
 - A server render looks up the signed-in user and a comic once, however many layouts, pages and titles need them. The comic detail page is rendered on the server, and the dashboard greeting no longer asks for the user again
 - The dashboard's first load arrives with its comics in the HTML: the server fetches them and the saved preferences, so the browser no longer requests them after the JavaScript loads. A section you have hidden never flashes into view
 - The reader shows its first strip sooner: the server starts fetching the strips while the page loads, so the browser no longer has to ask for them before it can show one. A comic you haven't read yet still needs one request
 - Documentation, GraphQL schema descriptions and Javadoc corrected against the code: all eight batch jobs and seven sources are covered, `backfill-state.json` is described, and memory in `health` is documented as MB, which is what it always was
+- Login tokens are signed with a secret generated on each host, and the API no longer starts without `JWT_SECRET`. **Everyone has to sign in again once** (#545)
+- Changing or resetting a password signs that account out everywhere, and `updatePassword` needs the current password in `currentPassword`. A changed role or a deleted account takes effect at once (#548)
+- The sign-in form no longer applies the rules for new passwords, and sign-in calls are logged with their time and request id (#547)
+- The startup summary lists all eight batch jobs (#549)
+- `Comic.strips(dates)` looks up all of a query's dates in one batch instead of one at a time (#555)
+- Comics Hub no longer requests GraphQL fields it doesn't use. The readers share their strip image, top bar and keyboard shortcuts (#554)
+- Starting, pausing or resuming a batch job, and deleting or purging retrieval records, are written to the audit log (#558)
+- Internal: the source downloaders share their failure handling, retries and hashing (#550). The source catalog, run history and strip index classes are split by job (#553), and so are `ComicManagementFacade` (#557) and `ComicResolver` (#555)
 
 ### Removed
 - Integration-test properties for jobs that don't exist (`batch.reconciliation.*`, `batch.image-metadata.*`)
+- `comics.metrics.enabled`. Setting it to `false` stopped the API from starting, and metrics are always on (#556)
+- `batch.avatar-backfill.delay-between-downloads-ms`, which did nothing (#549)
+- The `x-auth-token` CORS header, the rule for `/api/v1/auth/**`, which had no endpoints, and backend code nothing used (#550, #556)
+
+### Fixed
+- Comics Hub: an API restart or network error while your session refreshes no longer signs you out. A page left open for more than 15 minutes refreshes its session, signing out works after the session has expired, and a clear message shows when the API is down (#547)
+- Signing in right after signing out works, and an expired session is reported as expired so Comics Hub refreshes it (#548)
+- A JSON state file that can't be read is never overwritten. The API works from memory until the file can be read again, and keeps a corrupt one as `<name>.corrupt-<time>` (#551)
+- Edits made to a comic while it downloads or its source refreshes are kept, and a start date set by hand always wins (#552)
+- A comic's newest date no longer moves back, or forward for a skipped duplicate (#552)
+- Deleting a comic reports a failure, and a failed delete leaves its strips alone (#552)
+- A job started by hand returns the id its history and logs use, and `batchJob` finds runs from before a restart (#552)
+- Any batch job can be switched off. Its history is kept, it isn't reported as unhealthy, and the Batch Jobs page describes schedules that run several times a day (#549)
+- The image metadata backfill skips folders that aren't comics and picks up new comics (#552)
+- Storage metrics count images per year correctly (#552)
+- Reading details and downloading thumbnails from a source stop after three refusals (HTTP 403) in a row, like other downloads (#552, #558)
+- A strip keeps its transcript and alt text when its colour mode can't be worked out (#550)
+- Duplicate detection no longer misses strips for good after the storage failed to return an image, and a strip with a corrupt metadata file can be shown (#558)
 
 ## [2.7.2] - 2026-12-22
 ### Added

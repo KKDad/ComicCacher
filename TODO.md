@@ -62,12 +62,37 @@
 - Renames must not change persisted JSON field names, Spring Batch job names or config property keys without a migration
 - Priority: Low
 
+## Renaming a comic hides its strips
+
+- A comic's folder is named after it, so a renamed comic looks in a new, empty folder. Its strips stay in the old one, and renaming it back brings them back
+- Either move the folder as part of the rename, with downloads of that comic held off while it moves, or store the folder name on the comic so a rename never affects it. The second needs no move, but existing comics need the field filled in
+- Until then, don't rename a comic that has strips
+- Priority: Medium
+
+## Remove a deleted comic from everyone's favorites and reading positions
+
+- Deleting a comic leaves its id in `preferences.json`. A new comic gets the highest id plus one, so after the newest comic is deleted, the next one added takes its id and its place in people's favorites
+- Remove the id from every user's preferences on delete, or never reuse an id
+- Priority: Medium
+
+## Sign-in follow-ups
+
+- "Keep me signed in" lasts 24 hours without a visit, not the 7 days of its cookie, because `jwt.refresh-expiration` is 24 hours. Decide which is right and set both to it
+- Registering a username that's taken shows a general error. Say that it's taken
+- Priority: Low
+
+## Merge the pass-through user and preference classes
+
+- `JsonUserService` mostly passes calls on to `UserConfigWriter`, and preferences have the same layers. One class for each would do. Decide this along with their interfaces (see the next entry)
+- `UserConfigWriterTest` and `PreferenceConfigWriterTest` test a subclass that has its own copy of the logic, so they cover little of the real code. Rewrite them against the real classes
+- Priority: Low
+
 ## Review the interfaces with one implementation
 
-- 17 interfaces have a single implementation. Our rule is concrete classes until a second one exists, but some of these may get one, so decide each case rather than removing them all
+- 15 interfaces have a single implementation. Our rule is concrete classes until a second one exists, but some of these may get one, so decide each case rather than removing them all
 - **Needed for now:** `ComicConfigurationService` and `RetrievalStatusService`. comic-engine uses them, but comic-api implements them, and comic-engine can't depend on comic-api
 - **Interface and implementation in different modules, but both within reach of every caller:** `AnalysisService`, `ComicStorageFacade`, `DuplicateValidationService`, `RetrievalStatusRepository`, `ValidationService`
-- **Both in the same module:** `AuthService`, `ConfigurationFacade`, `DownloaderFacade`, `HealthService`, `InspectorService`, `MailService`, `ManagementFacade`, `PreferenceService`, `UserRepository`, `UserService`
+- **Both in the same module:** `AuthService`, `ConfigurationFacade`, `DownloaderFacade`, `HealthService`, `InspectorService`, `MailService`, `PreferenceService`, `UserService`
 - For each: keep it if a second implementation is planned, and say which here. Otherwise use the class directly
 - `DailyComicDownloaderStrategy` and `IndexedComicDownloaderStrategy` stay: they tell the two kinds of source apart
 - Priority: Low
