@@ -129,6 +129,7 @@
   - Pages are at a title that includes the number (`/comic/gws-chaser-1061`). Decide whether to take the original run, the repeats or both
 - **Cyanide & Happiness** — https://explosm.net. Dark humor
   - Pages are at a title (`/comics/hows-your-day`), and `/comics/latest` is the newest. 
+  - **ArcaMax** — https://www.arcamax.com/comics. A syndicate site with about 95 comics, including Garfield, Beetle Bailey and The Family Circus. Can be a 3rd source for as backup for images from oComics or Comics Kingdom.
 - **Oglaf** — https://www.oglaf.com. Fantasy comedy, mostly adults only. 
   - Pages are at a title (`/society/`), with a list at `/archive/`. 
 
