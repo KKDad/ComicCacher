@@ -1,28 +1,16 @@
 package org.stapledon.api.resolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Bean;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
-import org.stapledon.common.dto.ComicItem;
-import org.stapledon.engine.downloader.ComicDownloaderStrategy;
-import org.stapledon.engine.downloader.DailyComicDownloaderStrategy;
 import org.stapledon.engine.management.ManagementFacade;
 import org.stapledon.engine.source.CatalogDetails;
-import org.stapledon.engine.source.ComicSource;
 import org.stapledon.engine.source.SourceCatalogEntry;
 import org.stapledon.engine.source.SourceCatalogRepository;
-import org.stapledon.engine.source.StartDetector;
-import org.stapledon.engine.source.StartInfo;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -32,8 +20,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Integration tests for the Sources page's API and the comic mutations it relies on. A stub source stands in for the real ones so nothing touches
@@ -93,52 +79,6 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
     private int port;
 
     private final List<Integer> created = new ArrayList<>();
-
-    @TestConfiguration
-    static class StubSourceConfig {
-        @Bean
-        ComicSource stubSource() {
-            DailyComicDownloaderStrategy downloader = Mockito.mock(DailyComicDownloaderStrategy.class);
-            when(downloader.getSource()).thenReturn("stub");
-            when(downloader.downloadAvatar(anyInt(), anyString(), anyString())).thenReturn(Optional.empty());
-            return new ComicSource() {
-                @Override
-                public String id() {
-                    return "stub";
-                }
-
-                @Override
-                public String displayName() {
-                    return "Stub Comics";
-                }
-
-                @Override
-                public ComicDownloaderStrategy downloader() {
-                    return downloader;
-                }
-
-                @Override
-                public String identifierFor(ComicItem comic) {
-                    return comic.getSourceIdentifier() != null ? comic.getSourceIdentifier() : comic.getName().toLowerCase().replace(" ", "");
-                }
-
-                @Override
-                public String comicPageUrl(String identifier) {
-                    return "https://stub.example/" + identifier;
-                }
-
-                @Override
-                public Set<String> imageHosts() {
-                    return Set.of();
-                }
-
-                @Override
-                public Optional<StartDetector> startDetector() {
-                    return Optional.of(_ -> Optional.of(StartInfo.ofDate(LocalDate.of(2001, 1, 1))));
-                }
-            };
-        }
-    }
 
     @AfterEach
     void removeCreatedComics() {

@@ -12,7 +12,6 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.test.context.TestPropertySource;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.service.RetrievalStatusService;
 
@@ -30,7 +29,6 @@ import lombok.extern.slf4j.Slf4j;
  * Integration tests for RetrievalRecordPurgeJob. Tests the complete flow of purging old retrieval records and batch log files.
  */
 @Slf4j
-@TestPropertySource(properties = {"batch.record-purge.enabled=true", "batch.record-purge.cron=0 45 6 * * ?", "batch.record-purge.days-to-keep=30"})
 class RetrievalRecordPurgeJobIT extends AbstractBatchJobIntegrationTest {
 
     @Autowired private JobOperator jobOperator;

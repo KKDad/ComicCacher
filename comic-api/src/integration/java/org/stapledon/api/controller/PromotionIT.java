@@ -4,16 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.TestPropertySource;
 import org.stapledon.AbstractIntegrationTest;
+import org.stapledon.StubDevServer;
 import org.stapledon.batch.TestImageGenerator;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.ImageFormat;
@@ -24,9 +21,6 @@ import org.stapledon.engine.promotion.DevPromotionService;
 import org.stapledon.engine.promotion.DevPromotionService.PromotionResult;
 
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -35,53 +29,18 @@ import java.time.LocalDate;
 import java.util.List;
 
 import com.google.gson.Gson;
-import com.sun.net.httpserver.HttpServer;
 
 /**
  * Promotion end to end. The serving side: the endpoints answer only a request carrying the shared token, and list and hand out the strips on
  * disk. The receiving side: PromoteFromDevJob's service, pointed at a stand-in for dev, writes a strip with its sidecar, date index and image
  * hashes and a successful retrieval record, and a second run changes nothing.
  */
-@TestPropertySource(properties = {
-    "comics.promotion.serve=true",
-    "comics.promotion.token=" + PromotionIT.TOKEN
-})
 class PromotionIT extends AbstractIntegrationTest {
 
     static final String TOKEN = "integration-promotion-token";
 
     private static final String BASE = "/api/v1/promotion";
     private static final LocalDate SERVED_DATE = LocalDate.of(2024, 5, 19);
-
-    private static final HttpServer DEV;
-    private static volatile byte[] devImage = new byte[0];
-    private static volatile String devManifest = "{}";
-
-    static {
-        try {
-            DEV = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-        DEV.createContext("/api/v1/promotion/manifest", exchange -> {
-            byte[] body = devManifest.getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, body.length);
-            exchange.getResponseBody().write(body);
-            exchange.close();
-        });
-        DEV.createContext("/api/v1/promotion/strips/", exchange -> {
-            exchange.getResponseHeaders().add(DevPromotionService.TRANSCRIPT_HEADER, "Promoted%20from%20dev");
-            exchange.sendResponseHeaders(200, devImage.length);
-            exchange.getResponseBody().write(devImage);
-            exchange.close();
-        });
-        DEV.start();
-    }
-
-    @DynamicPropertySource
-    static void devUrl(DynamicPropertyRegistry registry) {
-        registry.add("comics.promotion.source-url", () -> "http://127.0.0.1:" + DEV.getAddress().getPort());
-    }
 
     @Autowired
     private DevPromotionService promotionService;
@@ -104,11 +63,6 @@ class PromotionIT extends AbstractIntegrationTest {
         Path yearDir = Paths.get("./integration-cache", "TestComic", "2024");
         Files.createDirectories(yearDir);
         TestImageGenerator.createTestImage(yearDir.resolve(SERVED_DATE + ".png").toFile(), 200, 100, ImageFormat.PNG);
-    }
-
-    @AfterAll
-    static void stopDev() {
-        DEV.stop(0);
     }
 
     @Test
@@ -148,10 +102,11 @@ class PromotionIT extends AbstractIntegrationTest {
         LocalDate today = LocalDate.now(clock);
         Path image = Files.createTempFile("promoted", ".png");
         TestImageGenerator.createTestImage(image.toFile(), 300, 120, ImageFormat.PNG);
-        devImage = Files.readAllBytes(image);
+        byte[] devImage = Files.readAllBytes(image);
         Files.delete(image);
-        devManifest = gson.toJson(new PromotionManifest(today, today,
+        String devManifest = gson.toJson(new PromotionManifest(today, today,
                 List.of(new PromotionManifest.Comic("comicskingdom", "anothertestcomic", "Another Test Comic", List.of(today)))));
+        StubDevServer.serve(devManifest, devImage);
 
         PromotionResult first = promotionService.promote(1, "comicskingdom", null);
 

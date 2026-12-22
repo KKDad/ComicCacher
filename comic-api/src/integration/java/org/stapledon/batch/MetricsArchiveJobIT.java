@@ -12,7 +12,6 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.test.context.TestPropertySource;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.metrics.collector.StorageMetricsCollector;
 import org.stapledon.metrics.dto.CombinedMetricsData;
@@ -30,7 +29,6 @@ import lombok.extern.slf4j.Slf4j;
  * Integration tests for MetricsArchiveJob. Tests the complete flow of archiving daily metrics to JSON files.
  */
 @Slf4j
-@TestPropertySource(properties = {"batch.metrics-archive.enabled=true", "batch.metrics-archive.cron=0 30 6 * * ?"})
 class MetricsArchiveJobIT extends AbstractBatchJobIntegrationTest {
 
     @Autowired private JobOperator jobOperator;

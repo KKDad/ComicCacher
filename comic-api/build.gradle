@@ -120,6 +120,15 @@ springBoot {
     buildInfo()
 }
 
+// The build time changes on every build. Ignore it when deciding whether tests are up to date; the jar still carries it
+normalization {
+    runtimeClasspath {
+        properties('META-INF/build-info.properties') {
+            ignoreProperty 'build.time'
+        }
+    }
+}
+
 // Override coverage threshold — ratchet towards 0.80 as tests improve
 ext.jacocoCoverageMinimum = 0.40
 

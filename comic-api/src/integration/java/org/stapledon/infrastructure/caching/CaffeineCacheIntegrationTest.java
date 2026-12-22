@@ -4,10 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.test.context.ActiveProfiles;
+import org.stapledon.AbstractIntegrationTest;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.engine.management.ManagementFacade;
 import org.stapledon.infrastructure.config.CaffeineCacheConfiguration;
@@ -18,9 +17,7 @@ import java.util.Optional;
  * Integration test for Caffeine cache functionality.
  * Tests that caching is properly configured and working.
  */
-@SpringBootTest
-@ActiveProfiles("integration")
-class CaffeineCacheIntegrationTest {
+class CaffeineCacheIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private CacheManager cacheManager;
 
