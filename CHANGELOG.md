@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A comic's newest date no longer moves back, or forward for a skipped duplicate (#552)
 - Deleting a comic reports a failure, and a failed delete leaves its strips alone (#552)
 - A job started by hand returns the id its history and logs use, and `batchJob` finds runs from before a restart (#552)
+- Comics Hub: the Metrics and Batch Jobs pages have their own browser tab titles, and job cards use the shared status colours (#560)
 - Any batch job can be switched off. Its history is kept, it isn't reported as unhealthy, and the Batch Jobs page describes schedules that run several times a day (#549)
 - The image metadata backfill skips folders that aren't comics and picks up new comics (#552)
 - Storage metrics count images per year correctly (#552)
