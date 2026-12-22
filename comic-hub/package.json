@@ -61,6 +61,7 @@
   },
   "overrides": {
     "postcss": "^8.5.10",
+    "minimatch@^10": "^11.0.12",
     "node-domexception": "file:./stub-packages/node-domexception"
   }
 }
