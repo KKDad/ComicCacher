@@ -12,8 +12,10 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
+import org.stapledon.engine.management.ManagementFacade;
 
 import java.io.File;
 import java.io.IOException;
@@ -26,6 +28,8 @@ import lombok.extern.slf4j.Slf4j;
 class ImageMetadataJobIT extends AbstractBatchJobIntegrationTest {
 
     @Autowired private JobOperator jobOperator;
+
+    @Autowired private ManagementFacade managementFacade;
 
     @Autowired
     @Qualifier("imageMetadataBackfillJob")
@@ -47,6 +51,11 @@ class ImageMetadataJobIT extends AbstractBatchJobIntegrationTest {
     @BeforeEach
     void setupTestImages() throws IOException {
         log.info("Setting up test images for ImageMetadataJob tests");
+
+        // Only a configured comic's strips get metadata
+        if (managementFacade.getComicByName("TestComic").isEmpty()) {
+            managementFacade.createComic(ComicItem.builder().name("TestComic").build());
+        }
 
         // Create test images in different formats
         testImage1 = createTestImage("TestComic/2024/2024-01-15.png", 800, 600, ImageFormat.PNG);
