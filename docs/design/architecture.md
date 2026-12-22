@@ -71,7 +71,7 @@ REST + GraphQL API layer. Depends on all three backend modules.
 
 | Area | Key Classes |
 |------|-------------|
-| GraphQL Resolvers | `AuthResolver`, `BatchJobResolver`, `ComicResolver`, `DevTokenResolver` (dev only), `HealthResolver`, `MetricsResolver`, `PreferenceResolver`, `RetrievalResolver`, `SourceResolver`, `UserResolver` (plus dataloaders and type resolvers in `api/resolver/`) |
+| GraphQL Resolvers | `AuthResolver`, `BatchJobResolver`, `ComicMutationResolver`, `ComicResolver`, `DevTokenResolver` (dev only), `HealthResolver`, `MetricsResolver`, `PreferenceResolver`, `RetrievalResolver`, `SourceResolver`, `UserResolver` (plus dataloaders and type resolvers in `api/resolver/`) |
 | REST Controllers | `ComicController` (strip and avatar images), `SourceCatalogController` (catalog thumbnails), `PromotionController` (dev to prod strip copy) |
 | Services | `JsonRetrievalStatusService`, `AuthService` / `JwtAuthService`, `UserService` / `JsonUserService`, `PreferenceService` / `JsonPreferenceService`, `HealthService` / `SystemHealthService`, `RetrievalHealthService`, `MailService` / `GmailMailService` |
 | Repositories | `JsonUserRepository` (under `infrastructure/repository/`); comics and preferences are read and written through `ApplicationConfigurationFacade` |

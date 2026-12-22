@@ -3,7 +3,6 @@ package org.stapledon.api.resolver;
 import org.dataloader.DataLoader;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.graphql.data.method.annotation.Argument;
-import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.graphql.data.method.annotation.SchemaMapping;
 import org.springframework.stereotype.Controller;
@@ -13,23 +12,11 @@ import org.stapledon.common.dto.StripLoaderKey;
 import org.stapledon.common.dto.StripLoaderKey.DateStripKey;
 import org.stapledon.common.dto.StripLoaderKey.BoundaryStripKey;
 import org.stapledon.common.dto.ComicNavigationResult;
-import org.stapledon.common.dto.StartSource;
-import org.stapledon.common.model.ComicNotFoundException;
-import org.stapledon.common.model.ComicOperationException;
-import org.stapledon.api.dto.ErrorCode;
-import org.stapledon.api.dto.payload.MutationPayloads.CreateComicPayload;
-import org.stapledon.api.dto.payload.MutationPayloads.DeleteComicPayload;
-import org.stapledon.api.dto.payload.MutationPayloads.UpdateComicPayload;
-import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripQueryService;
-import org.stapledon.engine.source.ComicValidator;
-import org.stapledon.engine.source.ComicValidator.Problem;
 import org.stapledon.metrics.collector.AccessMetricsCollector;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
@@ -40,8 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
- * GraphQL resolver for Comic operations.
- * Implements queries and mutations defined in comics-schema.graphql.
+ * GraphQL resolver for the comic queries and the fields of the Comic type. {@link ComicMutationResolver} has the mutations.
  */
 @Slf4j
 @Controller
@@ -51,7 +37,6 @@ public class ComicResolver {
     private final StripQueryService stripQueries;
     private final AccessMetricsCollector accessMetricsCollector;
     private final ComicVisibility visibility;
-    private final ComicValidator validator;
     private final String externalBaseUrl;
 
     /**
@@ -60,13 +45,11 @@ public class ComicResolver {
     public ComicResolver(ComicRecordService comicRecords, StripQueryService stripQueries,
                          AccessMetricsCollector accessMetricsCollector,
                          ComicVisibility visibility,
-                         ComicValidator validator,
                          @Value("${app.external-base-url:}") String externalBaseUrl) {
         this.comicRecords = comicRecords;
         this.stripQueries = stripQueries;
         this.accessMetricsCollector = accessMetricsCollector;
         this.visibility = visibility;
-        this.validator = validator;
         this.externalBaseUrl = externalBaseUrl;
     }
 
@@ -323,127 +306,27 @@ public class ComicResolver {
     }
 
     /**
-     * Resolve strips field for Comic type — batch fetch strips for multiple dates.
+     * Resolve strips field for Comic type: the strips for up to 30 dates, in the order given.
+     * Uses DataLoader, so all the dates in a query are loaded in one batch.
      */
     @SchemaMapping(typeName = "Comic", field = "strips")
-    public List<ComicStrip> strips(
+    public CompletableFuture<List<ComicStrip>> strips(
             ComicItem comic,
-            @Argument List<LocalDate> dates) {
+            @Argument List<LocalDate> dates,
+            DataLoader<StripLoaderKey, ComicNavigationResult> stripLoader) {
 
-        List<LocalDate> cappedDates = dates.stream().limit(30).toList();
-
-        return cappedDates.stream()
-                .map(date -> {
-                    ComicNavigationResult result = stripQueries.getComicStripWithNavigation(comic.getId(), date);
-                    return toComicStrip(comic.getId(), result);
-                })
+        List<StripLoaderKey> keys = dates.stream()
+                .limit(30)
+                .<StripLoaderKey>map(date -> new DateStripKey(comic.getId(), comic.getName(), date))
                 .toList();
-    }
 
-    // =========================================================================
-    // Mutations
-    // =========================================================================
-
-    /**
-     * Create a new comic. Its id is assigned. A start value given here is recorded as set by an admin.
-     */
-    @MutationMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public CreateComicPayload createComic(@Argument CreateComicInput input) {
-        boolean manualStart = input.sourceStartDate() != null || input.firstStripNumber() != null;
-        ComicItem newComic = ComicItem.builder()
-                .name(input.name())
-                .author(input.author())
-                .description(input.description())
-                .enabled(Optional.ofNullable(input.enabled()).orElse(true))
-                .active(Optional.ofNullable(input.active()).orElse(true))
-                .source(input.source())
-                .sourceIdentifier(input.sourceIdentifier())
-                .publicationDays(input.publicationDays())
-                .firstStripNumber(input.firstStripNumber())
-                .lastStripNumber(input.lastStripNumber())
-                .sourceStartDate(input.sourceStartDate())
-                .startSource(manualStart ? StartSource.MANUAL : null)
-                .build();
-
-        List<UserError> errors = toUserErrors(validator.validateNew(newComic));
-        if (!errors.isEmpty()) {
-            return new CreateComicPayload(null, errors);
-        }
-
-        ComicItem created = comicRecords.createComic(newComic)
-                .orElseThrow(ComicOperationException::createFailed);
-        log.info("AUDIT comic created: id={}, name={}, source={}/{}", created.getId(), created.getName(), created.getSource(), created.getSourceIdentifier());
-        return new CreateComicPayload(created, List.of());
-    }
-
-    /**
-     * Update an existing comic. Only the fields given change. A new start value is recorded as set by an admin.
-     */
-    @MutationMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public UpdateComicPayload updateComic(@Argument int id, @Argument UpdateComicInput input) {
-        ComicItem existing = comicRecords.getComic(id)
-                .orElseThrow(() -> new ComicNotFoundException(id));
-
-        List<UserError> errors = toUserErrors(validator.validateUpdate(existing, withInput(existing, input)));
-        if (!errors.isEmpty()) {
-            return new UpdateComicPayload(null, errors);
-        }
-
-        ComicItem result = comicRecords.updateComic(id, current -> withInput(current, input))
-                .orElseThrow(() -> ComicOperationException.updateFailed(id));
-        log.info("AUDIT comic updated: id={}, name={}, changed fields: {}", id, result.getName(), input.changedFields());
-        return new UpdateComicPayload(result, List.of());
-    }
-
-    /**
-     * Delete a comic and its strips. An unknown id and a failure to remove the files are reported as errors.
-     */
-    @MutationMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public DeleteComicPayload deleteComic(@Argument int id) {
-        if (comicRecords.getComic(id).isEmpty()) {
-            return new DeleteComicPayload(false, List.of(new UserError("Comic " + id + " not found", "id", ErrorCode.COMIC_NOT_FOUND)));
-        }
-        boolean deleted = comicRecords.deleteComic(id);
-        log.info("AUDIT comic delete: id={}, deleted={}", id, deleted);
-        List<UserError> errors = deleted ? List.of()
-                : List.of(new UserError("The comic could not be deleted from storage. It is still listed; try again.", "id", ErrorCode.INTERNAL_ERROR));
-        return new DeleteComicPayload(deleted, errors);
+        return stripLoader.loadMany(keys)
+                .thenApply(results -> results.stream().map(result -> toComicStrip(comic.getId(), result)).toList());
     }
 
     // =========================================================================
     // Helper Methods
     // =========================================================================
-
-    /**
-     * The comic with the fields the input gives.
-     */
-    private static ComicItem withInput(ComicItem comic, UpdateComicInput input) {
-        ComicItem.ComicItemBuilder builder = comic.toBuilder();
-        Optional.ofNullable(input.name()).ifPresent(builder::name);
-        Optional.ofNullable(input.author()).ifPresent(builder::author);
-        Optional.ofNullable(input.description()).ifPresent(builder::description);
-        Optional.ofNullable(input.enabled()).ifPresent(builder::enabled);
-        Optional.ofNullable(input.active()).ifPresent(builder::active);
-        Optional.ofNullable(input.source()).ifPresent(builder::source);
-        Optional.ofNullable(input.sourceIdentifier()).ifPresent(builder::sourceIdentifier);
-        Optional.ofNullable(input.publicationDays()).ifPresent(builder::publicationDays);
-        Optional.ofNullable(input.firstStripNumber()).ifPresent(builder::firstStripNumber);
-        Optional.ofNullable(input.lastStripNumber()).ifPresent(builder::lastStripNumber);
-        Optional.ofNullable(input.sourceStartDate()).ifPresent(builder::sourceStartDate);
-        if (input.sourceStartDate() != null || input.firstStripNumber() != null) {
-            builder.startSource(StartSource.MANUAL);
-        }
-        return builder.build();
-    }
-
-    private static List<UserError> toUserErrors(List<Problem> problems) {
-        return problems.stream()
-                .map(problem -> new UserError(problem.message(), "input." + problem.field(), ErrorCode.VALIDATION_ERROR))
-                .toList();
-    }
 
     private boolean matchesSearch(ComicItem comic, String query) {
         String lowerQuery = query.toLowerCase();
@@ -529,36 +412,5 @@ public class ComicResolver {
     }
 
     public record SearchResults(List<ComicItem> comics, int totalCount, String query) {
-    }
-
-    public record CreateComicInput(String name, String author, String description, Boolean enabled, Boolean active, String source,
-            String sourceIdentifier, List<DayOfWeek> publicationDays, Integer firstStripNumber, Integer lastStripNumber, LocalDate sourceStartDate) {
-    }
-
-    public record UpdateComicInput(String name, String author, String description, Boolean enabled, Boolean active, String source,
-            String sourceIdentifier, List<DayOfWeek> publicationDays, Integer firstStripNumber, Integer lastStripNumber, LocalDate sourceStartDate) {
-
-        /** The fields this update sets, with their new values, for the audit log. */
-        String changedFields() {
-            List<String> changed = new ArrayList<>();
-            addIfSet(changed, "name", name);
-            addIfSet(changed, "author", author);
-            addIfSet(changed, "description", description);
-            addIfSet(changed, "enabled", enabled);
-            addIfSet(changed, "active", active);
-            addIfSet(changed, "source", source);
-            addIfSet(changed, "sourceIdentifier", sourceIdentifier);
-            addIfSet(changed, "publicationDays", publicationDays);
-            addIfSet(changed, "firstStripNumber", firstStripNumber);
-            addIfSet(changed, "lastStripNumber", lastStripNumber);
-            addIfSet(changed, "sourceStartDate", sourceStartDate);
-            return String.join(", ", changed);
-        }
-
-        private static void addIfSet(List<String> changed, String field, Object value) {
-            if (value != null) {
-                changed.add(field + "=" + value);
-            }
-        }
     }
 }
