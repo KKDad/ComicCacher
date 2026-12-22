@@ -494,6 +494,16 @@ sc_run_prod_promotion_token_kept() {
     printf 'COMICS_PROMOTION_TOKEN=shared\n' > "$SB/host/comics-promotion.env"
 }
 
+# jwt.env already exists: reused, so logins survive the deploy
+sc_run_prod_jwt_secret_kept() {
+    prod_host
+    TARGET=host:comics-deploy/run.sh
+    ARGS=(prod --api 2.6.0)
+    STDIN=$'y\n'
+    FX_HEALTH_comics_api_1="healthy"
+    printf 'JWT_SECRET=kept\n' > "$SB/host/comics-deploy/jwt.env"
+}
+
 # Pull fails (tag missing from the registry): nothing is recreated
 sc_run_prod_pull_fails() {
     prod_host

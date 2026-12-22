@@ -615,6 +615,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api-dev
 docker volume ls -q
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.1 UI_TAG= compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml pull backend 
 docker API_TAG=2.6.1 UI_TAG= compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api-dev
@@ -634,6 +635,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
 
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy-dev/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 300s) ---
   [t=  0s] comics-api-dev  healthy
@@ -646,6 +648,8 @@ Dev deploy successful.
 COMICS_DEVTOKEN_ENABLED=true
 COMICS_DEVTOKEN_SECRET=s
 COMICS_DEVTOKEN_DEFAULTUSERNAME=uireview0927
+== file: host/comics-deploy-dev/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-deploy-dev/docker-compose.last-good.yml (copy of comics-deploy-dev/docker-compose.yml)
@@ -671,7 +675,7 @@ docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.projec
 ==================================================
 
 --- Rendered compose config (backend) ---
-  (skipped: <SB>/host/comics-deploy-dev/dev-token.env doesn't exist yet)
+  (skipped: <SB>/host/comics-deploy-dev/jwt.env doesn't exist yet)
 
 --- Would run ---
   docker volume create ... comicdata-dev   (only if missing)
@@ -679,6 +683,7 @@ docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.projec
   set COMICS_DEVTOKEN_DEFAULTUSERNAME=uireview0927 in it   (only if missing)
   docker stop comics-api-dev && docker rm comics-api-dev   (not created by compose)
   create <SB>/host/comics-promotion.env   (only if missing: a new random promotion token)
+  create <SB>/host/comics-deploy-dev/jwt.env   (only if missing: a new random JWT secret, which signs everyone out)
   API_TAG='2.6.0' UI_TAG='' docker compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml pull backend
   API_TAG='2.6.0' UI_TAG='' docker compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml up -d --no-deps backend
   no rollback (dev)
@@ -692,7 +697,7 @@ docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.projec
 docker volume ls -q
 docker volume create --driver local --opt type=nfs4 --opt o=addr=10.0.0.48\,rsize=1048576\,wsize=1048576\,timeo=600\,retrans=2\,noresvport\,rw\,noatime\,nconnect=16\,vers=4.1 --opt device=:/volume1/PodGeneral/comics-dev comicdata-dev
 openssl rand -hex 32
-  (+1 more)
+  (+2 more)
 docker API_TAG=2.6.0 UI_TAG= compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml pull backend 
 docker API_TAG=2.6.0 UI_TAG= compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api-dev
@@ -716,6 +721,7 @@ Creating NFS volume comicdata-dev...
 Creating <SB>/host/comics-deploy-dev/dev-token.env with a new devToken secret...
 Setting the default devToken username to uireview0927 in <SB>/host/comics-deploy-dev/dev-token.env...
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy-dev/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 300s) ---
   [t=  0s] comics-api-dev  starting
@@ -729,6 +735,8 @@ Dev deploy successful.
 COMICS_DEVTOKEN_ENABLED=true
 COMICS_DEVTOKEN_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 COMICS_DEVTOKEN_DEFAULTUSERNAME=uireview0927
+== file: host/comics-deploy-dev/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-deploy-dev/docker-compose.last-good.yml (copy of comics-deploy-dev/docker-compose.yml)
@@ -756,7 +764,7 @@ docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.projec
 docker volume ls -q
 docker volume create --driver local --opt type=nfs4 --opt o=addr=10.0.0.48\,rsize=1048576\,wsize=1048576\,timeo=600\,retrans=2\,noresvport\,rw\,noatime\,nconnect=16\,vers=4.1 --opt device=:/volume1/PodGeneral/comics-dev comicdata-dev
 openssl rand -hex 32
-  (+1 more)
+  (+2 more)
 docker API_TAG=2.6.0 UI_TAG= compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml pull backend 
 == output
 
@@ -777,6 +785,7 @@ Creating NFS volume comicdata-dev...
 Creating <SB>/host/comics-deploy-dev/dev-token.env with a new devToken secret...
 Setting the default devToken username to uireview0927 in <SB>/host/comics-deploy-dev/dev-token.env...
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy-dev/jwt.env with a new JWT secret...
 stub: pull failed
 
 Pull failed: no container was changed.
@@ -784,6 +793,8 @@ Pull failed: no container was changed.
 COMICS_DEVTOKEN_ENABLED=true
 COMICS_DEVTOKEN_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 COMICS_DEVTOKEN_DEFAULTUSERNAME=uireview0927
+== file: host/comics-deploy-dev/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ### run-dev-replace
@@ -795,6 +806,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api-dev
 docker volume ls -q
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG= compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml pull backend 
 docker stop comics-api-dev
 docker rm comics-api-dev
@@ -818,6 +830,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
 Copying <SB>/host/comics-deploy-dev/../comics-deploy/dev-token.env to <SB>/host/comics-deploy-dev/dev-token.env...
 Setting the default devToken username to uireview0927 in <SB>/host/comics-deploy-dev/dev-token.env...
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy-dev/jwt.env with a new JWT secret...
 Removing comics-api-dev, which compose didn't create...
 
 --- Polling health (timeout 300s) ---
@@ -834,6 +847,8 @@ COMICS_DEVTOKEN_DEFAULTUSERNAME=uireview0927
 == file: host/comics-deploy/dev-token.env
 COMICS_DEVTOKEN_ENABLED=true
 COMICS_DEVTOKEN_SECRET=existing-secret-kept-as-is
+== file: host/comics-deploy-dev/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-deploy-dev/docker-compose.last-good.yml (copy of comics-deploy-dev/docker-compose.yml)
@@ -851,6 +866,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api-dev
 docker volume ls -q
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG= compose -p comics-dev -f <SB>/host/comics-deploy-dev/docker-compose.yml pull backend 
 docker stop comics-api-dev
 docker rm comics-api-dev
@@ -874,6 +890,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
 --- Deploying backend via compose ---
 Copying <SB>/host/comics-deploy-dev/../comics-deploy/dev-token.env to <SB>/host/comics-deploy-dev/dev-token.env...
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy-dev/jwt.env with a new JWT secret...
 Removing comics-api-dev, which compose didn't create...
 
 --- Polling health (timeout 300s) ---
@@ -891,6 +908,8 @@ COMICS_DEVTOKEN_DEFAULTUSERNAME=uireview0927
 COMICS_DEVTOKEN_ENABLED=true
 COMICS_DEVTOKEN_SECRET=s
 COMICS_DEVTOKEN_DEFAULTUSERNAME=uireview0927
+== file: host/comics-deploy-dev/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ### run-prod-aborted
@@ -958,6 +977,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG=2.6.0 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend frontend 
 docker API_TAG=2.6.0 UI_TAG=2.6.0 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend frontend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -982,6 +1002,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend frontend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      starting
@@ -998,6 +1019,8 @@ Deploy successful.
    Audit log: <SB>/home/.comiccacher-prod-deploy.log
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:2.6.0 from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.6.0 provenance=unchecked
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-deploy/docker-compose.last-good.yml (copy of comics-deploy/docker-compose.yml)
@@ -1013,6 +1036,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0@sha256:9999999999999999999999999999999999999999999999999999999999999999 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0@sha256:9999999999999999999999999999999999999999999999999999999999999999 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -1034,6 +1058,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      healthy
@@ -1047,6 +1072,8 @@ Deploy successful.
    Audit log: <SB>/home/.comiccacher-prod-deploy.log
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0@sha256:9999999999999999999999999999999999999999999999999999999999999999,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0@sha256:9999999999999999999999999999999999999999999999999999999999999999,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-deploy/docker-compose.last-good.yml (copy of comics-deploy/docker-compose.yml)
@@ -1061,7 +1088,6 @@ docker inspect --format \{\{\ .Image\ \}\} comics-ui
 docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \}\}\{\{\ end\ \}\} id-comics-ui
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
-docker API_TAG=2.6.0 UI_TAG=2.6.0 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml config backend frontend 
 == output
 
 ==================================================
@@ -1078,10 +1104,11 @@ docker API_TAG=2.6.0 UI_TAG=2.6.0 compose -p comics -f <SB>/host/comics-deploy/d
 ==================================================
 
 --- Rendered compose config (backend frontend) ---
-(rendered compose config)
+  (skipped: <SB>/host/comics-deploy/jwt.env doesn't exist yet)
 
 --- Would run ---
   create <SB>/host/comics-promotion.env   (only if missing: a new random promotion token)
+  create <SB>/host/comics-deploy/jwt.env   (only if missing: a new random JWT secret, which signs everyone out)
   API_TAG='2.6.0' UI_TAG='2.6.0' docker compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend frontend
   API_TAG='2.6.0' UI_TAG='2.6.0' docker compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend frontend
   rollback baseline: api=2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111 ui=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222
@@ -1092,6 +1119,57 @@ Dry run: nothing changed.
 == trace
 == output
 Error: <SB>/host/comics-deploy-dev/docker-compose.yml is for compose project 'comics-dev', not prod ('comics'). Wrong directory?
+### run-prod-jwt-secret-kept
+== exit: 0
+== trace
+docker inspect --format \{\{\ .Config.Image\ \}\} comics-api
+docker inspect --format \{\{\ .Image\ \}\} comics-api
+docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \}\}\{\{\ end\ \}\} id-comics-api
+docker inspect --format \{\{\ .Config.Image\ \}\} comics-ui
+docker inspect --format \{\{\ .Image\ \}\} comics-ui
+docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \}\}\{\{\ end\ \}\} id-comics-ui
+docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
+docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
+openssl rand -hex 32
+docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
+docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
+docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
+== output
+
+==================================================
+ Production Deploy Plan
+==================================================
+ Host            : dockerhost
+ Compose project : comics
+ Compose file    : <SB>/host/comics-deploy/docker-compose.yml
+
+ Service    Current                        Target
+ -------    -------                        ------
+ api        2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111 -> 2.6.0
+ ui         2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 (unchanged)
+==================================================
+
+  (+1 more)
+--- Deploying backend via compose ---
+Creating <SB>/host/comics-promotion.env with a new promotion token...
+
+--- Polling health (timeout 180s) ---
+  [t=  0s] comics-api      healthy
+
+Deploy successful.
+   api: comics-api @ 2.6.0 (port 8888)
+   ui:  comics-ui @ 2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222  (port 8899)
+
+   Tail logs: docker logs -f comics-api
+              docker logs -f comics-ui
+   Audit log: <SB>/home/.comiccacher-prod-deploy.log
+== file: home/.comiccacher-prod-deploy.log
+2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=kept
+== file: host/comics-promotion.env
+COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+== file: host/comics-deploy/docker-compose.last-good.yml (copy of comics-deploy/docker-compose.yml)
 ### run-prod-no-args
 == exit: 1
 == trace
@@ -1123,6 +1201,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -1145,6 +1224,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      unhealthy
@@ -1159,6 +1239,8 @@ MANUAL INTERVENTION REQUIRED: could not capture rollback baseline.
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:none,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
 2026-01-01T00:00:00Z ROLLBACK_FAILED reason=no-baseline
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ### run-prod-no-env
@@ -1248,6 +1330,7 @@ docker inspect --format \{\{\ .Image\ \}\} comics-ui
 docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \}\}\{\{\ end\ \}\} id-comics-ui
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
+openssl rand -hex 32
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -1268,6 +1351,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
 
   (+1 more)
 --- Deploying backend via compose ---
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      healthy
@@ -1281,6 +1365,8 @@ Deploy successful.
    Audit log: <SB>/home/.comiccacher-prod-deploy.log
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=shared
 == file: host/comics-deploy/docker-compose.last-good.yml (copy of comics-deploy/docker-compose.yml)
@@ -1301,6 +1387,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -1322,6 +1409,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      healthy
@@ -1335,6 +1423,8 @@ Deploy successful.
    Audit log: <SB>/home/.comiccacher-prod-deploy.log
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=override
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-deploy/docker-compose.last-good.yml (copy of comics-deploy/docker-compose.yml)
@@ -1350,6 +1440,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 == output
 
@@ -1369,11 +1460,14 @@ docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:222222222222222222222222222222222222222
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 stub: pull failed
 
 Pull failed: no container was changed.
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ### run-prod-rollback-fail
@@ -1388,6 +1482,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -1414,6 +1509,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      unhealthy
@@ -1430,6 +1526,8 @@ MANUAL INTERVENTION REQUIRED: rollback also failed health check.
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
 2026-01-01T00:00:00Z ROLLBACK_FAILED reason=unhealthy-after-rollback
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ### run-prod-rollback-last-good
@@ -1444,6 +1542,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -1469,6 +1568,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      unhealthy
@@ -1484,6 +1584,8 @@ Rollback successful. Previous images restored.
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
 2026-01-01T00:00:00Z ROLLBACK_OK from=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-deploy/docker-compose.last-good.yml (copy of comics-deploy/docker-compose.yml)
@@ -1500,6 +1602,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -1525,6 +1628,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      unhealthy
@@ -1540,6 +1644,8 @@ Rollback successful. Previous images restored.
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
 2026-01-01T00:00:00Z ROLLBACK_OK from=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ### run-prod-success
@@ -1554,6 +1660,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\ \}\}\{\{\ else\ \}\}no-healthcheck\{\{\ end\ \}\} comics-api
@@ -1576,6 +1683,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 
 --- Polling health (timeout 180s) ---
   [t=  0s] comics-api      starting
@@ -1590,6 +1698,8 @@ Deploy successful.
    Audit log: <SB>/home/.comiccacher-prod-deploy.log
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-deploy/docker-compose.last-good.yml (copy of comics-deploy/docker-compose.yml)
@@ -1616,6 +1726,7 @@ docker image inspect --format \{\{\ range\ .RepoDigests\ \}\}\{\{\ println\ .\ \
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-api
 docker inspect --format \{\{\ index\ .Config.Labels\ \"com.docker.compose.project\"\ \}\} comics-ui
 openssl rand -hex 32
+  (+1 more)
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
 docker API_TAG=2.6.0 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml up -d --no-deps backend 
 docker API_TAG=2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111 UI_TAG=2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 compose -p comics -f <SB>/host/comics-deploy/docker-compose.yml pull backend 
@@ -1639,6 +1750,7 @@ docker inspect --format \{\{\ if\ .State.Health\ \}\}\{\{\ .State.Health.Status\
   (+1 more)
 --- Deploying backend via compose ---
 Creating <SB>/host/comics-promotion.env with a new promotion token...
+Creating <SB>/host/comics-deploy/jwt.env with a new JWT secret...
 stub: up failed
 
 compose up failed.
@@ -1653,6 +1765,8 @@ Rollback successful. Previous images restored.
 == file: home/.comiccacher-prod-deploy.log
 2026-01-01T00:00:00Z user=tester args=api:2.6.0,ui:skip from=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 provenance=unchecked
 2026-01-01T00:00:00Z ROLLBACK_OK from=api:2.6.0,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222 to=api:2.5.0@sha256:1111111111111111111111111111111111111111111111111111111111111111,ui:2.5.0@sha256:2222222222222222222222222222222222222222222222222222222222222222
+== file: host/comics-deploy/jwt.env
+JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 == file: host/comics-promotion.env
 COMICS_PROMOTION_TOKEN=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ### tunnel-dev-refused

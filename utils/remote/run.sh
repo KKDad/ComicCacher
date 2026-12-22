@@ -24,6 +24,8 @@
 #     Creates the comicdata-dev volume and dev-token.env if missing (see dev_prepare_files)
 #   - Both: creates ../comics-promotion.env if missing, the token dev and prod share for
 #     promotion (see prepare_promotion_token)
+#   - Both: creates jwt.env next to this script if missing, the secret this environment signs
+#     its login tokens with (see prepare_jwt_secret)
 #
 # Usage:
 #   ./run.sh prod --api 2.4.6
@@ -47,6 +49,8 @@ COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.yml"
 LAST_GOOD_COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.last-good.yml"
 # Beside both deploy directories: dev serves promotion with this token and prod presents it
 PROMOTION_ENV="$(dirname "$SCRIPT_DIR")/comics-promotion.env"
+# Beside this script, so dev and prod each have their own and a dev login never works on prod
+JWT_ENV="${SCRIPT_DIR}/jwt.env"
 
 usage() {
     cat <<EOF
@@ -298,8 +302,10 @@ echo "=================================================="
 if [[ $DRY_RUN -eq 1 ]]; then
     echo ""
     echo "--- Rendered compose config (${CHANGED_SERVICES[*]}) ---"
-    if is_dev && [[ ! -f "$DEV_TOKEN_ENV" ]]; then
-        # compose won't load the file without its env_file, which a real run creates first
+    # compose won't load the file without its env_files, which a real run creates first
+    if [[ ! -f "$JWT_ENV" ]]; then
+        echo "  (skipped: ${JWT_ENV} doesn't exist yet)"
+    elif is_dev && [[ ! -f "$DEV_TOKEN_ENV" ]]; then
         echo "  (skipped: ${DEV_TOKEN_ENV} doesn't exist yet)"
     else
         compose "$COMPOSE_FILE" "$EFFECTIVE_API_REF" "$EFFECTIVE_UI_REF" config "${CHANGED_SERVICES[@]}"
@@ -313,6 +319,7 @@ if [[ $DRY_RUN -eq 1 ]]; then
         [[ $ADOPT_API_CONTAINER -eq 1 ]] && echo "  docker stop $API_CONTAINER && docker rm $API_CONTAINER   (not created by compose)"
     fi
     echo "  create ${PROMOTION_ENV}   (only if missing: a new random promotion token)"
+    echo "  create ${JWT_ENV}   (only if missing: a new random JWT secret, which signs everyone out)"
     echo "  API_TAG='$EFFECTIVE_API_REF' UI_TAG='$EFFECTIVE_UI_REF' docker compose -p $COMPOSE_PROJECT -f $COMPOSE_FILE pull ${CHANGED_SERVICES[*]}"
     echo "  API_TAG='$EFFECTIVE_API_REF' UI_TAG='$EFFECTIVE_UI_REF' docker compose -p $COMPOSE_PROJECT -f $COMPOSE_FILE up -d --no-deps ${CHANGED_SERVICES[*]}"
     if is_dev; then
@@ -392,6 +399,19 @@ prepare_promotion_token() {
     fi
 }
 
+# Both environments, before the pull: the secret the API signs login tokens with. Generated once,
+# then reused so logins survive a deploy. To replace it, delete the file and deploy the API again,
+# which signs everyone out. Kept on the Docker host, never in git
+prepare_jwt_secret() {
+    if [[ ! -f "$JWT_ENV" ]]; then
+        echo "Creating ${JWT_ENV} with a new JWT secret..."
+        (
+            umask 077
+            printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" > "$JWT_ENV"
+        )
+    fi
+}
+
 # Dev only, after the pull succeeds: compose can't take over a container it didn't create
 dev_remove_legacy_container() {
     if [[ $ADOPT_API_CONTAINER -eq 1 ]]; then
@@ -455,6 +475,7 @@ if is_dev; then
     dev_prepare_files
 fi
 prepare_promotion_token
+prepare_jwt_secret
 if ! compose_pull "$COMPOSE_FILE" "$EFFECTIVE_API_REF" "$EFFECTIVE_UI_REF"; then
     echo ""
     echo "Pull failed: no container was changed."
