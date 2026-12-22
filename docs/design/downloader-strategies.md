@@ -103,6 +103,12 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class GirlsWithSlingshotsDownloaderStrategy {
+        +fetchLatestStrip(comic) IndexedStripData
+        +fetchStrip(comic, stripNumber) IndexedStripData
+        +downloadAvatarImage(...) byte[]
+    }
+
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
     ComicDownloaderStrategy <|.. AbstractComicDownloaderStrategy
@@ -120,6 +126,7 @@ classDiagram
     AbstractIndexedDownloaderStrategy <|-- QuestionableContentDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- WildeLifeDownloaderStrategy
+    AbstractIndexedDownloaderStrategy <|-- GirlsWithSlingshotsDownloaderStrategy
 ```
 
 ## Two Comic Models
@@ -138,7 +145,7 @@ Date-based comics publish one strip per calendar date. The download request carr
 Strip-number-based comics are addressed by a sequential integer. The actual publication date is discovered from the source's response after fetching. Backfill walks a strip-number range.
 
 **Interface:** `IndexedComicDownloaderStrategy`
-**Sources:** Freefall, Questionable Content, xkcd, Wilde Life
+**Sources:** Freefall, Questionable Content, xkcd, Wilde Life, Girls with Slingshots
 
 Key differences from daily comics:
 
@@ -186,6 +193,7 @@ A strip with no image, or an invalid one, is `UNAVAILABLE` too. A failed result 
 | Comics Kingdom | — | — (the page has none) |
 | Cyanide & Happiness | — | — (the archive has none) |
 | Freefall | From the page | — |
+| Girls with Slingshots | — | The image's title, unless it is just the file name |
 | Kevin and Kell | — | — (only the image is fetched) |
 | Penny Arcade | — | — (the page has none) |
 | Questionable Content | — | — |
@@ -288,6 +296,7 @@ Additional facade methods for indexed comics:
 | `cyanideandhappiness` | `CyanideAndHappinessDownloaderStrategy` | Daily | Jsoup | Image file named by the archive on `/comics` |
 | `smbc` | `SmbcDownloaderStrategy` | Daily | Jsoup | `img#cc-comic` on the page the archive names |
 | `wildelife` | `WildeLifeDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the page the archive names |
+| `girlswithslingshots` | `GirlsWithSlingshotsDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the strip's page |
 
 ### FreefallDownloaderStrategy Details
 
@@ -351,6 +360,14 @@ Both sites run on the ComicControl CMS, and `ComicControlPages` reads their page
 - **Launch pages:** three days in 2014 carry 43 pages between them, and only one per date is stored.
 - **First strip:** number 1 (2014-08-09).
 - **Avatar:** the site's logo.
+
+### GirlsWithSlingshotsDownloaderStrategy Details
+
+- **Run:** the original strips, 1 (2004-09-29) to 2008 (2015-03-12). The site has since been posting them again under other addresses (`gws-chaser-…`, `gws-hair-of-the-dog-…`); those are not downloaded. The latest strip is always 2008.
+- **Pages:** `/comic/gws{n}` or `/comic/gws-{n}`, with no rule for which, so the second is tried when the first has no strip. An unused address is an empty page with HTTP 200. A few strips may be at other addresses, and are `UNAVAILABLE`.
+- **Date:** the page's "Posted" date. A date with two strips keeps the one stored first.
+- **Text:** `img#cc-comic`'s `title` as alt text, except where it only names the file (`GWS500`).
+- **Avatar:** the site's header logo.
 
 ### XkcdDownloaderStrategy Details
 

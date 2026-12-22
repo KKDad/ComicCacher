@@ -17,6 +17,7 @@ import java.util.stream.Stream;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.engine.downloader.CyanideAndHappinessDownloaderStrategy;
 import org.stapledon.engine.downloader.FreefallDownloaderStrategy;
+import org.stapledon.engine.downloader.GirlsWithSlingshotsDownloaderStrategy;
 import org.stapledon.engine.downloader.KevinAndKellDownloaderStrategy;
 import org.stapledon.engine.downloader.PennyArcadeDownloaderStrategy;
 import org.stapledon.engine.downloader.QuestionableContentDownloaderStrategy;
@@ -36,6 +37,8 @@ class SingleComicSourceTest {
         return Stream.of(
                 arguments(new WildeLifeSource(mock(WildeLifeDownloaderStrategy.class)), true, "https://www.wildelifecomic.com/", List.of(),
                         new SourceCatalogEntry("wildelife", "Wilde Life", "Pascalle Lepas", null, null), StartInfo.ofStripNumber(1)),
+                arguments(new GirlsWithSlingshotsSource(mock(GirlsWithSlingshotsDownloaderStrategy.class)), true, "https://www.girlswithslingshots.com/", List.of(),
+                        new SourceCatalogEntry("girlswithslingshots", "Girls with Slingshots", "Danielle Corsetto", null, null), StartInfo.ofStripNumber(1)),
                 arguments(new SmbcSource(mock(SmbcDownloaderStrategy.class)), false, "https://www.smbc-comics.com/", List.of(),
                         new SourceCatalogEntry("smbc", "Saturday Morning Breakfast Cereal", "Zach Weinersmith", null, smbcStart), StartInfo.ofDate(smbcStart)),
                 arguments(new CyanideAndHappinessSource(mock(CyanideAndHappinessDownloaderStrategy.class)), false, "https://explosm.net/comics/latest", List.of(),
