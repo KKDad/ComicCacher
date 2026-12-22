@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -31,6 +32,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
@@ -374,6 +376,23 @@ class StripDownloadServiceTest {
 
         assertThat(comics.getComic(1).orElseThrow().getNewest()).isEqualTo(testComic.getNewest());
         verify(configFacade, never()).saveComicConfig(any());
+    }
+
+    @ParameterizedTest(name = "date already stored: {0}")
+    @ValueSource(booleans = {true, false})
+    void aNumberedStripThatCannotBeKeptIsReportedAsADuplicate(boolean dateStored) {
+        LocalDate date = LocalDate.of(2024, 5, 1);
+        when(downloaderFacade.downloadStrip(any(), eq(7))).thenReturn(ComicDownloadResult.builder().request(ComicDownloadRequest.builder().build())
+                .successful(true).imageData(testImageData).actualDate(date).stripNumber(7).build());
+        when(storageFacade.comicStripExists(ComicIdentifier.from(testComic), date)).thenReturn(dateStored);
+        if (!dateStored) {
+            when(storageFacade.saveComicStripWithResult(any(ComicIdentifier.class), eq(date), any(ComicSaveData.class)))
+                    .thenReturn(SaveResult.duplicateSkipped(testComic.getNewest()));
+        }
+
+        Optional<ComicDownloadResult> result = service.downloadComicByStripNumber(comics.getComic(1).orElseThrow(), 7);
+
+        assertThat(result).map(ComicDownloadResult::getSaveOutcome).contains(SaveResult.Outcome.DUPLICATE_SKIPPED);
     }
 
     @Test

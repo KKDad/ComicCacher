@@ -22,19 +22,21 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.common.util.NfsFileOperations;
 import org.stapledon.engine.batch.BackfillState.ComicState;
-import org.stapledon.engine.batch.BackfillState.DateFailure;
+import org.stapledon.engine.batch.BackfillState.Failure;
 import org.stapledon.engine.batch.BackfillState.SourceState;
 
 /**
  * Remembers what the comic backfill learned between runs, so it stops wasting requests:
  * <ul>
  * <li><b>Given-up dates:</b> a date that comes back unavailable, or as a duplicate of another date's image, {@code give-up-after} times is skipped.</li>
+ * <li><b>Given-up strips:</b> the same for a numbered comic's strip, so one that can't be saved doesn't stop the walk back through its numbers. Other errors
+ * count too, but once a day.</li>
  * <li><b>Comic horizon:</b> {@code horizon-consecutive-failures} different dates in a row coming back unavailable, all older than the recent window mean the source no longer
  * serves that comic's older strips (typically a subscription wall). Dates on or before the newest of those are skipped.</li>
  * <li><b>Source horizon:</b> when {@code horizon-min-comics} comics on one source reach a horizon at about the same age, that age becomes the source's horizon, so
  * every comic on the source stops there.</li>
  * </ul>
- * Given-up dates and horizons expire after {@code retry-given-up-after-days}, so a site that relaxes its paywall is noticed. A successful download older than a
+ * Given-up dates and strips, and horizons, expire after {@code retry-given-up-after-days}, so a site that relaxes its paywall is noticed. A successful download older than a
  * horizon clears it.
  * <p>
  * State is kept in memory and written to {@code backfill-state.json} in the cache root by {@link #flush()} (the backfill job calls it after each chunk), atomically
@@ -48,6 +50,7 @@ public class BackfillStateService {
     static final String STATE_FILENAME = "backfill-state.json";
     public static final String OUTCOME_UNAVAILABLE = "UNAVAILABLE";
     public static final String OUTCOME_DUPLICATE = "DUPLICATE";
+    public static final String OUTCOME_ERROR = "ERROR";
 
     private final Gson gson;
     private final BackfillConfigurationService config;
@@ -71,8 +74,17 @@ public class BackfillStateService {
     public synchronized boolean isGivenUp(ComicItem comic, LocalDate date) {
         return Optional.ofNullable(load().getComics().get(key(comic)))
                 .map(c -> c.getFailures().get(date.toString()))
-                .filter(f -> f.getCount() >= config.getGiveUpAfter())
-                .filter(f -> !isExpired(f.getLastAttempt()))
+                .filter(this::isFinal)
+                .isPresent();
+    }
+
+    /**
+     * True when this numbered strip has failed often enough recently that backfill should pass over it.
+     */
+    public synchronized boolean isStripGivenUp(ComicItem comic, int stripNumber) {
+        return Optional.ofNullable(load().getComics().get(key(comic)))
+                .map(c -> c.getStripFailures().get(String.valueOf(stripNumber)))
+                .filter(this::isFinal)
                 .isPresent();
     }
 
@@ -123,13 +135,8 @@ public class BackfillStateService {
      */
     public synchronized void recordUnavailable(ComicItem comic, LocalDate date, String outcome) {
         ComicState c = comicState(comic);
-        DateFailure failure = c.getFailures().computeIfAbsent(date.toString(), k -> new DateFailure());
-        if (isExpired(failure.getLastAttempt())) {
-            failure.setCount(0);
-        }
-        failure.setCount(failure.getCount() + 1);
-        failure.setLastOutcome(outcome);
-        failure.setLastAttempt(now());
+        Failure failure = c.getFailures().computeIfAbsent(date.toString(), k -> new Failure());
+        count(failure, outcome);
         if (failure.getCount() == config.getGiveUpAfter()) {
             log.info("Backfill giving up on {} for {} after {} {} results", comic.getName(), date, failure.getCount(), outcome);
         }
@@ -145,6 +152,32 @@ public class BackfillStateService {
             }
         }
         dirty = true;
+    }
+
+    /**
+     * Records a numbered strip that couldn't be saved: {@link #OUTCOME_UNAVAILABLE}, {@link #OUTCOME_DUPLICATE} or {@link #OUTCOME_ERROR}. An error may
+     * pass, so only the first of a day counts.
+     */
+    public synchronized void recordStripFailure(ComicItem comic, int stripNumber, String outcome) {
+        Failure failure = comicState(comic).getStripFailures().computeIfAbsent(String.valueOf(stripNumber), k -> new Failure());
+        if (OUTCOME_ERROR.equals(outcome) && isFromToday(failure.getLastAttempt())) {
+            return;
+        }
+        count(failure, outcome);
+        if (failure.getCount() == config.getGiveUpAfter()) {
+            log.info("Backfill giving up on {} strip #{} after {} failures, the last {}", comic.getName(), stripNumber, failure.getCount(), outcome);
+        }
+        dirty = true;
+    }
+
+    /**
+     * Clears a numbered strip's failures once it is downloaded and saved.
+     */
+    public synchronized void recordStripSuccess(ComicItem comic, int stripNumber) {
+        ComicState c = load().getComics().get(key(comic));
+        if (c != null && c.getStripFailures().remove(String.valueOf(stripNumber)) != null) {
+            dirty = true;
+        }
     }
 
     /**
@@ -209,6 +242,7 @@ public class BackfillStateService {
     private void pruneExpired() {
         BackfillState s = load();
         s.getComics().values().forEach(c -> {
+            c.getStripFailures().values().removeIf(f -> isExpired(f.getLastAttempt()));
             c.getFailures().values().removeIf(f -> isExpired(f.getLastAttempt()));
             if (c.getFailures().isEmpty()) {
                 // The dates behind any run of old failures have expired too
@@ -220,7 +254,8 @@ public class BackfillStateService {
                 c.setHorizonDetectedAt(null);
             }
         });
-        s.getComics().values().removeIf(c -> c.getFailures().isEmpty() && c.getHorizonDate() == null && c.getConsecutiveOldFailures() == 0);
+        s.getComics().values().removeIf(c -> c.getFailures().isEmpty() && c.getStripFailures().isEmpty() && c.getHorizonDate() == null
+                && c.getConsecutiveOldFailures() == 0);
         s.getSources().values().forEach(src -> {
             if (src.getHorizonDays() != null && isExpired(src.getHorizonDetectedAt())) {
                 src.setHorizonDays(null);
@@ -273,6 +308,23 @@ public class BackfillStateService {
         return date.isBefore(today().minusDays(config.getRecentDaysForSource(comic.getSource()) - 1L));
     }
 
+    private void count(Failure failure, String outcome) {
+        if (isExpired(failure.getLastAttempt())) {
+            failure.setCount(0);
+        }
+        failure.setCount(failure.getCount() + 1);
+        failure.setLastOutcome(outcome);
+        failure.setLastAttempt(now());
+    }
+
+    private boolean isFinal(Failure failure) {
+        return failure.getCount() >= config.getGiveUpAfter() && !isExpired(failure.getLastAttempt());
+    }
+
+    private boolean isFromToday(OffsetDateTime at) {
+        return at != null && at.atZoneSameInstant(clock.getZone()).toLocalDate().equals(today());
+    }
+
     private boolean isExpired(OffsetDateTime at) {
         return at != null && at.isBefore(now().minusDays(config.getRetryGivenUpAfterDays()));
     }
@@ -315,9 +367,10 @@ public class BackfillStateService {
         }
         loaded.setSources(Optional.ofNullable(loaded.getSources()).orElseGet(HashMap::new));
         loaded.setComics(Optional.ofNullable(loaded.getComics()).orElseGet(HashMap::new));
-        loaded.getComics().values().stream()
-                .filter(c -> c.getFailures() == null)
-                .forEach(c -> c.setFailures(new HashMap<>()));
+        loaded.getComics().values().forEach(c -> {
+            c.setFailures(Optional.ofNullable(c.getFailures()).orElseGet(HashMap::new));
+            c.setStripFailures(Optional.ofNullable(c.getStripFailures()).orElseGet(HashMap::new));
+        });
         return loaded;
     }
 

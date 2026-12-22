@@ -509,6 +509,10 @@ public class ComicBackfillService {
                 consecutiveMissing = 0;
                 continue;
             }
+            // Passed over without counting, or a few strips that can't be saved would end the walk here for good
+            if (backfillState.isStripGivenUp(comic, stripNum)) {
+                continue;
+            }
 
             tasks.add(new StripBackfillTask(comic, stripNum));
             consecutiveMissing++;

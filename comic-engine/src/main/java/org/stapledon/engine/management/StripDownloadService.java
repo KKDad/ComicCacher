@@ -146,7 +146,7 @@ public class StripDownloadService {
 
     /**
      * Downloads and saves the latest strip for an indexed comic.
-     * This is used by the daily download job for indexed comics.
+     * This is used by the daily download job for indexed comics. Returns empty if that date is already stored or the save failed.
      */
     public Optional<ComicDownloadResult> downloadLatestIndexedComic(ComicItem comic) {
         if (comic.getSource() == null || comic.getSource().isEmpty()) {
@@ -165,9 +165,7 @@ public class StripDownloadService {
                 return Optional.empty();
             }
 
-            if (saveDownloadedStrip(comic, saveDate, result).isEmpty()) {
-                return Optional.empty();
-            }
+            return saveDownloadedStrip(comic, saveDate, result).map(outcome -> result.toBuilder().saveOutcome(outcome).build());
         }
 
         return Optional.of(result);
@@ -188,15 +186,13 @@ public class StripDownloadService {
         if (result.isSuccessful()) {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
 
-            // Check if this date already exists
+            // Another strip already has this date, so this number can't be stored. Say so, or the backfill would ask for it forever
             if (storageFacade.comicStripExists(ComicIdentifier.from(comic), saveDate)) {
                 log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
-                return Optional.empty();
+                return Optional.of(result.toBuilder().saveOutcome(SaveResult.Outcome.DUPLICATE_SKIPPED).build());
             }
 
-            if (saveDownloadedStrip(comic, saveDate, result).isEmpty()) {
-                return Optional.empty();
-            }
+            return saveDownloadedStrip(comic, saveDate, result).map(outcome -> result.toBuilder().saveOutcome(outcome).build());
         }
 
         return Optional.of(result);

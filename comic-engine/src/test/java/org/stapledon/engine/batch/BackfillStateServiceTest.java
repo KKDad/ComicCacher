@@ -87,6 +87,52 @@ class BackfillStateServiceTest {
     }
 
     @Test
+    @DisplayName("gives up on a numbered strip after repeated failures, remembering it on disk")
+    void givesUpOnAStrip() {
+        ComicItem comic = comic(1, "Freefall");
+
+        service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_UNAVAILABLE);
+        assertThat(service.isStripGivenUp(comic, 7)).isFalse();
+
+        service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_DUPLICATE);
+        service.flush();
+
+        assertThat(new BackfillStateService(cacheProperties, gson, config, clock).isStripGivenUp(comic, 7)).isTrue();
+        assertThat(service.isStripGivenUp(comic, 8)).isFalse();
+    }
+
+    @Test
+    @DisplayName("counts a strip's errors once a day")
+    void stripErrorsCountOnceADay() {
+        ComicItem comic = comic(1, "Freefall");
+        service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_ERROR);
+        service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_ERROR);
+        service.flush();
+        assertThat(service.isStripGivenUp(comic, 7)).isFalse();
+
+        BackfillStateService tomorrow = new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusDays(1)));
+        tomorrow.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_ERROR);
+
+        assertThat(tomorrow.isStripGivenUp(comic, 7)).isTrue();
+    }
+
+    @Test
+    @DisplayName("tries a given-up strip again after a success or once the retry period has passed")
+    void givenUpStripsAreForgotten() {
+        ComicItem comic = comic(1, "Freefall");
+        for (int stripNumber : new int[] {7, 8}) {
+            service.recordStripFailure(comic, stripNumber, BackfillStateService.OUTCOME_UNAVAILABLE);
+            service.recordStripFailure(comic, stripNumber, BackfillStateService.OUTCOME_UNAVAILABLE);
+        }
+        service.recordStripSuccess(comic, 7);
+        service.flush();
+
+        assertThat(service.isStripGivenUp(comic, 7)).isFalse();
+        assertThat(service.isStripGivenUp(comic, 8)).isTrue();
+        assertThat(new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusDays(31))).isStripGivenUp(comic, 8)).isFalse();
+    }
+
+    @Test
     @DisplayName("learns a comic horizon after several old dates in a row are unavailable")
     void learnsComicHorizon() {
         ComicItem comic = comic(1, "Luann");
