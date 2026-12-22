@@ -11,7 +11,6 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.test.context.TestPropertySource;
 import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
@@ -31,11 +30,6 @@ import lombok.extern.slf4j.Slf4j;
  * Tests the complete flow of downloading missing avatar images.
  */
 @Slf4j
-@TestPropertySource(properties = {
-    "batch.avatar-backfill.enabled=true",
-    "batch.avatar-backfill.cron=0 15 7 * * ?",
-    "batch.avatar-backfill.delay-between-downloads-ms=0"
-})
 class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
 
     @Autowired private JobOperator jobOperator;
@@ -48,6 +42,8 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
 
     private static final int TEST_COMIC_ID = 99999;
     private static final String TEST_COMIC_NAME = "TestAvatarComic";
+    // No downloader is registered for it, so the job finds no avatar without making a request
+    private static final String UNREGISTERED_SOURCE = "no-network-test-source";
 
     private JobExecution runJob() throws Exception {
         var params = new JobParametersBuilder()
@@ -77,7 +73,7 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
                 .author("Test Author")
                 .enabled(true)
                 .avatarAvailable(false)
-                .source("gocomics")
+                .source(UNREGISTERED_SOURCE)
                 .sourceIdentifier("testavatarcomic")
                 .oldest(LocalDate.now(clock).minusDays(30))
                 .newest(LocalDate.now(clock))

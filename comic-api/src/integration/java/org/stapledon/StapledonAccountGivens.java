@@ -1,8 +1,6 @@
 package org.stapledon;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationContext;
-import org.springframework.context.ApplicationContextAware;
 import org.springframework.stereotype.Component;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
@@ -25,21 +23,13 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Component
-public class StapledonAccountGivens implements ApplicationContextAware {
+public class StapledonAccountGivens {
 
-    private static ApplicationContext applicationContext;
     private final AtomicInteger counter = new AtomicInteger(1000);
 
     @Autowired private UserConfigWriter userConfigWriter;
-
-    private static JwtTokenUtil jwtTokenUtil() {
-        return applicationContext.getBean(JwtTokenUtil.class);
-    }
-
-    @Override
-    public void setApplicationContext(ApplicationContext applicationContext) {
-        StapledonAccountGivens.applicationContext = applicationContext;
-    }
+    // Injected, never static: each Spring context signs tokens with its own secret
+    @Autowired private JwtTokenUtil jwtTokenUtil;
 
     public GivenAccountContext givenAdministrator() {
         return givenUser(AccountInfoParameters.builder()
@@ -76,7 +66,8 @@ public class StapledonAccountGivens implements ApplicationContextAware {
                 .password(parameters.getPassword())
                 .firstName(parameters.getFirstName())
                 .lastName(parameters.getLastName())
-                .email(parameters.getEmail());
+                .email(parameters.getEmail())
+                .tokenUtil(jwtTokenUtil);
     }
 
     @Setter
@@ -107,6 +98,13 @@ public class StapledonAccountGivens implements ApplicationContextAware {
         private String lastName;
         private String email;
         private List<String> roles;
+        @ToString.Exclude
+        private JwtTokenUtil tokenUtil;
+
+        public GivenAccountContext tokenUtil(JwtTokenUtil tokenUtil) {
+            this.tokenUtil = tokenUtil;
+            return this;
+        }
 
         public GivenAccountContext username(String username) {
             this.username = username;
@@ -145,7 +143,7 @@ public class StapledonAccountGivens implements ApplicationContextAware {
                     .filter(name -> !name.isBlank())
                     .collect(Collectors.joining(" "));
 
-            return jwtTokenUtil().generateToken(User.builder()
+            return tokenUtil.generateToken(User.builder()
                     .username(this.username)
                     .email(this.email)
                     .displayName(displayName.isEmpty() ? "Anonymous" : displayName)

@@ -19,15 +19,6 @@ import org.mockito.Mockito;
 public class BatchIntegrationTestConfig {
 
     /**
-     * Mock DailyJobScheduler for AvatarBackfillJob when disabled.
-     */
-    @Bean
-    @ConditionalOnProperty(name = "batch.avatar-backfill.enabled", havingValue = "false")
-    public DailyJobScheduler avatarBackfillJobScheduler() {
-        return Mockito.mock(DailyJobScheduler.class);
-    }
-
-    /**
      * Mock DailyJobScheduler for ComicBackfillJob when disabled.
      */
     @Bean
@@ -42,24 +33,6 @@ public class BatchIntegrationTestConfig {
     @Bean
     @ConditionalOnProperty(name = "batch.comic-download.enabled", havingValue = "false")
     public DailyJobScheduler comicDownloadJobScheduler() {
-        return Mockito.mock(DailyJobScheduler.class);
-    }
-
-    /**
-     * Mock DailyJobScheduler for MetricsArchiveJob when disabled.
-     */
-    @Bean
-    @ConditionalOnProperty(name = "batch.metrics-archive.enabled", havingValue = "false")
-    public DailyJobScheduler metricsArchiveJobScheduler() {
-        return Mockito.mock(DailyJobScheduler.class);
-    }
-
-    /**
-     * Mock DailyJobScheduler for RetrievalRecordPurgeJob when disabled.
-     */
-    @Bean
-    @ConditionalOnProperty(name = "batch.record-purge.enabled", havingValue = "false")
-    public DailyJobScheduler retrievalRecordPurgeJobScheduler() {
         return Mockito.mock(DailyJobScheduler.class);
     }
 }

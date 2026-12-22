@@ -82,5 +82,8 @@ Alphabetical ordering required for: enum entries, import statements, class membe
 - Use `./gradlew rewriteRun` for trivial auto-fixes (imports, spacing, formatting).
 - Zero new warnings in any PR. Clean up legacy warnings when modifying a file.
 
-## 12. Further Reading
+## 12. Integration Tests
+- Extend a base class and add no `@TestPropertySource`, `@MockitoBean` or nested `@TestConfiguration` without a reason: each one starts another Spring context. See [the integration test README](src/integration/README.md).
+
+## 13. Further Reading
 See [@~/docs/README.md](../docs/README.md) for full API reference, design decisions, and storage specifications.
