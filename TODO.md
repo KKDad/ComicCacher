@@ -32,6 +32,15 @@
 - Could be webhook, email, or in-app notification
 - Priority: Low
 
+## Rename `GetMe` and review class and function names
+
+- `GetMe` (`comic-hub/src/graphql/operations/auth.graphql`) is a bad name: it doesn't say what it returns. Rename it to say so, e.g. `GetCurrentUser`, then run codegen. Its only caller is `getSession()` in `comic-hub/src/lib/auth/session.ts`
+- Decide whether the API's `me` query it calls should be renamed too. That changes the schema, so the API and UI have to deploy in a compatible order
+- Then review the other class and function names in every module, backend and frontend. Look for names that are vague, misleading, or inconsistent with their siblings
+- List the proposed renames and agree on them first, then make them in small PRs, one module at a time
+- Renames must not change persisted JSON field names, Spring Batch job names or config property keys without a migration
+- Priority: Low
+
 ## Stop `next dev` writing `comic-hub/AGENTS.md`
 
 - Running `utils/dev-ui.sh` creates an untracked `comic-hub/AGENTS.md`, and `utils/deploy.sh prod` refuses to run with untracked files
