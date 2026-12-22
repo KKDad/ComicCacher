@@ -6,6 +6,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-21
+### Added
+- Kevin and Kell (kevinandkell.com) as a daily comic source. A strip's image URL follows from its date, so each strip is one request. It waits 10-12 s between requests, as the site's robots.txt asks, and backfills 10 strips per run, up to 365 days back (#521)
+- Questionable Content (questionablecontent.net) as a numbered comic source. The pages carry no date, so a strip is dated by its image's `Last-Modified` header in `batch.timezone`, and a missing header is an error. It starts at strip #79, as #1-78 were uploaded together and share one date (#523)
+- Comics Hub: both readers have a floating reader bar with Previous, a date picker, Next and a More menu (First, Random, Latest), replacing the header icons, the phone bottom bar and the Daily Reader's date controls. The calendar greys days with no strip, and the Daily Reader has a Comics menu that jumps to a comic (#520)
+
+### Changed
+- Comics Hub readers: left is older and right is newer for arrow keys and swipes, so the phone reader now swipes sideways instead of up and down. "Newest first" only affects the desktop list order (#520)
+- Faster Java build and tests: integration tests share one Spring context, and parallel builds, the configuration cache and the build cache are on (#522)
+- Comics Hub dependencies: Next 16.5.2, radix-ui 1.9, lucide-react 1.93, @tanstack/react-virtual 3.15, @hookform/resolvers 7.0.21, react-day-picker 10.0.3. Dev dependencies: @graphql-codegen/cli 8, typescript-operations 7, typescript-react-query 8, @testing-library/jest-dom 8 and ESLint 10.17 (#516, #517, #525)
+- Build: Gradle 9.9.4 (#515)
+
+### Fixed
+- Comics Hub: the Daily Reader showed only the first 50 comics (#520)
+- Comics Hub readers: opening the newest or oldest strip on desktop selected its neighbor, a failed image stayed "didn't load" on other dates, keys changed the date behind the full-screen view, swipes did nothing with reduced motion, and the Daily Reader could go past today (#520)
+
+### Security
+- Tomcat 11.0.29, overriding the version Spring Boot 4.2.0 ships (#524)
+- Updated minimatch (overridden to 11.x, as 10.x has no patched release), ws and semver in /comic-hub (#524)
+
 ## [2.6.4] - 2026-12-18
 ### Changed
 - Spring Boot 4.2.0, which brings Logback 1.6.6 and Jackson 2.21.8 / 3.1.8 (Tomcat stays 11.0.27). Logback 1.6 replaces any MDC value used in a file path that contains `/`, so every batch job would have logged to `batch-logs/NONE.log` instead of its own file. A `BatchLogPathDiscriminator` in `logback-spring.xml` accepts only `{jobName}/{fileName}` made of letters, digits, `_`, `-` and `.` with no `..`, and keeps the per-execution batch logs where `BatchJobLogService` reads them (#513)
