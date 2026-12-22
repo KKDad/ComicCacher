@@ -33,7 +33,7 @@ Strip images are named by date in ISO-8601 format. The name always ends in `.png
 4. Write image bytes to `{yyyy-MM-dd}.png`
 5. Add hash to `image-hashes.json` via `DuplicateHashCacheService` (non-critical)
 6. **CRITICAL:** Update `available-dates.json` via `ComicIndexService.addDateToIndex()` -- if this fails, the image file is deleted to maintain consistency
-7. For indexed comics, record the strip number via `ComicIndexService.addStripNumberToIndex()` (non-critical)
+7. For indexed comics, record the strip number via `StripNumberIndexService.addStripNumberToIndex()` (non-critical)
 8. Analyze and save metadata sidecar `{yyyy-MM-dd}.json` via `ImageMetadataRepository` (non-critical)
 
 ---
@@ -241,6 +241,7 @@ Metadata capture is non-critical -- if it fails, the strip image save still succ
 |:---|:---|
 | `FileSystemComicStorageFacade.java` | `comic-engine` |
 | `ComicIndexService.java` | `comic-engine` |
+| `StripNumberIndexService.java` | `comic-engine` |
 | `ComicDateIndex.java` | `comic-common` |
 | `DuplicateImageHashRepository.java` | `comic-engine` |
 | `DuplicateHashCacheService.java` | `comic-engine` |

@@ -13,7 +13,7 @@ The download and processing engine. Owns scrapers, Spring Batch jobs, the image 
 | `engine.storage` | `FileSystemComicStorageFacade` and supporting classes |
 | `engine.caching` | `CacheException` only (no cache implementations live here) |
 | `engine.management` | `ComicRecordService` (the comics, `comics.json`), `StripDownloadService`, `StripQueryService`, `ComicAvatarService`, plus `StripRetryService`. Inject the one you need |
-| `engine.source` | `ComicSource` per source, `SourceRegistry`, source catalogs (`source-catalog.json`), catalog thumbnails, comic validation |
+| `engine.source` | `ComicSource` per source, `SourceRegistry`, source catalogs (`source-catalog.json`): refresh, details, thumbnails, start detection; comic validation |
 | `engine.health` | Custom health indicators |
 
 ## Downloader Strategy Pattern
@@ -35,7 +35,7 @@ The download and processing engine. Owns scrapers, Spring Batch jobs, the image 
 - Backfill downloads pass `failFastOnRateLimit=true`: a 429 returns `FailureKind.RATE_LIMITED` at once instead of retrying. Indexed `downloadStrip()` never retries and reports a 429 the same way. An HTTP 403 is `FailureKind.BLOCKED`, never retried; `DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE` of them in a row stop the source for the rest of a download, backfill, start detection or details run. An HTTP 404/410 is `FailureKind.UNAVAILABLE`. Classify outcomes with `ComicDownloadResult.getFailureKind()` / `getSaveOutcome()`, not by parsing error messages.
 - Schedule by giving the job a `DailyJobScheduler` bean built from `batch.<job>.cron`: `SchedulerTriggers` registers a trigger for each one, so `batch.<job>.enabled=false` takes one job off without affecting the others. Don't add `@Scheduled` methods. Jobs auto-run is disabled (`spring.batch.job.enabled=false`).
 - Use modern `JobOperator.start(Job, JobParameters)` — never the deprecated `JobLauncher`/`SimpleJobLauncher`.
-- Execution tracking lands in `${comics.cache.location}/batch-executions.json` via `JsonBatchExecutionTracker`. Don't bypass it.
+- Execution tracking lands in `${comics.cache.location}/batch-executions.json` through the `JsonBatchExecutionTracker` listener; `BatchExecutionHistory` owns the file and the execution ids. Don't bypass them.
 - New job? Follow [@~/docs/design/adding-batch-jobs.md](../docs/design/adding-batch-jobs.md).
 
 ## Image Pipeline

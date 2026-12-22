@@ -90,7 +90,8 @@ class ComicIndexIntegrationTest {
                 hashCacheService,
                 analysisService,
                 metadataRepository,
-                indexService);
+                indexService,
+                new StripNumberIndexService(gson, cacheProperties));
     }
 
     @Test
@@ -179,7 +180,8 @@ class ComicIndexIntegrationTest {
                 hashCacheService,
                 analysisService,
                 metadataRepository,
-                newIndexService);
+                newIndexService,
+                new StripNumberIndexService(gson, cacheProperties));
 
         // Act - Save second strip after "restart"
         assertThat(newStorageFacade.saveComicStripWithResult(COMIC, date2, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();

@@ -37,16 +37,13 @@ import org.stapledon.common.util.NfsFileOperations;
  * Service to manage a persistent index of available comic dates. This avoids
  * expensive day-by-day directory scans on NFS/RAID storage.
  * <p>
- * The date index can be rebuilt from the images, so a complete scan of them replaces a date index file that is missing, corrupt or can't be read.
- * Nothing else records which strip numbers were downloaded: while that file can't be read, new numbers are kept in memory, and they are added to
- * its content once it can.
+ * The index can be rebuilt from the images, so a complete scan of them replaces an index file that is missing, corrupt or can't be read.
  */
 @Slf4j
 @Service
 @lombok.RequiredArgsConstructor
 public class ComicIndexService {
     public static final String INDEX_FILENAME = "available-dates.json";
-    public static final String STRIP_INDEX_FILENAME = "downloaded-strips.json";
 
     /** Synology NAS metadata directories - excluded from scanning. */
     private static final String SYNOLOGY_METADATA_PREFIX = "@";
@@ -59,9 +56,6 @@ public class ComicIndexService {
     // In-memory cache of the indexes to avoid repeated disk reads.
     private final Map<Integer, ComicDateIndex> indexCache = new ConcurrentHashMap<>();
 
-    // In-memory cache of downloaded strip numbers for indexed comics.
-    private final Map<Integer, Set<Integer>> stripIndexCache = new ConcurrentHashMap<>();
-
     /** Marker for comics that have been verified as legitimately empty. */
     private final Set<Integer> verifiedEmptyComics = ConcurrentHashMap.newKeySet();
 
@@ -69,7 +63,6 @@ public class ComicIndexService {
     private final Set<Integer> failedScans = ConcurrentHashMap.newKeySet();
 
     private final Map<Path, JsonStateFile<ComicDateIndex>> dateIndexFiles = new ConcurrentHashMap<>();
-    private final Map<Path, JsonStateFile<int[]>> stripIndexFiles = new ConcurrentHashMap<>();
 
     // Per-comic locks for thread-safe index updates
     private final Map<Integer, ReadWriteLock> comicLocks = new ConcurrentHashMap<>();
@@ -93,14 +86,7 @@ public class ComicIndexService {
      * Get the next available date with a comic strip.
      */
     public Optional<LocalDate> getNextDate(int comicId, String comicName, LocalDate fromDate) {
-        ComicDateIndex index = getOrLoadIndex(comicId, comicName);
-        if (index == null) {
-            return Optional.empty();
-        }
-        List<LocalDate> dates = index.getAvailableDates();
-        if (dates == null || dates.isEmpty()) {
-            return Optional.empty();
-        }
+        List<LocalDate> dates = getOrLoadIndex(comicId, comicName).getAvailableDates();
 
         int pos = Collections.binarySearch(dates, fromDate);
 
@@ -118,14 +104,7 @@ public class ComicIndexService {
      * Get the previous available date with a comic strip.
      */
     public Optional<LocalDate> getPreviousDate(int comicId, String comicName, LocalDate fromDate) {
-        ComicDateIndex index = getOrLoadIndex(comicId, comicName);
-        if (index == null) {
-            return Optional.empty();
-        }
-        List<LocalDate> dates = index.getAvailableDates();
-        if (dates == null || dates.isEmpty()) {
-            return Optional.empty();
-        }
+        List<LocalDate> dates = getOrLoadIndex(comicId, comicName).getAvailableDates();
 
         int pos = Collections.binarySearch(dates, fromDate);
 
@@ -146,45 +125,23 @@ public class ComicIndexService {
      * Get the newest available date for a comic.
      */
     public Optional<LocalDate> getNewestDate(int comicId, String comicName) {
-        ComicDateIndex index = getOrLoadIndex(comicId, comicName);
-        if (index == null) {
-            return Optional.empty();
-        }
-        List<LocalDate> dates = index.getAvailableDates();
-        if (dates == null || dates.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(dates.getLast());
+        List<LocalDate> dates = getOrLoadIndex(comicId, comicName).getAvailableDates();
+        return dates.isEmpty() ? Optional.empty() : Optional.of(dates.getLast());
     }
 
     /**
      * Get the oldest available date for a comic.
      */
     public Optional<LocalDate> getOldestDate(int comicId, String comicName) {
-        ComicDateIndex index = getOrLoadIndex(comicId, comicName);
-        if (index == null) {
-            return Optional.empty();
-        }
-        List<LocalDate> dates = index.getAvailableDates();
-        if (dates == null || dates.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(dates.getFirst());
+        List<LocalDate> dates = getOrLoadIndex(comicId, comicName).getAvailableDates();
+        return dates.isEmpty() ? Optional.empty() : Optional.of(dates.getFirst());
     }
 
     /**
      * Get all available dates for a comic, sorted in ascending order.
      */
     public List<LocalDate> getAvailableDates(int comicId, String comicName) {
-        ComicDateIndex index = getOrLoadIndex(comicId, comicName);
-        if (index == null) {
-            return List.of();
-        }
-        List<LocalDate> dates = index.getAvailableDates();
-        if (dates == null || dates.isEmpty()) {
-            return List.of();
-        }
-        return List.copyOf(dates);
+        return List.copyOf(getOrLoadIndex(comicId, comicName).getAvailableDates());
     }
 
     /**
@@ -237,67 +194,6 @@ public class ComicIndexService {
     }
 
     /**
-     * Returns the set of downloaded strip numbers for an indexed comic.
-     * Loads from disk on first access and caches in memory. While the file can't be read, it holds only the numbers recorded since, and every
-     * call tries the file again.
-     */
-    public Set<Integer> getDownloadedStripNumbers(int comicId, String comicName) {
-        JsonStateFile<int[]> indexFile = getStripIndexFile(comicId, comicName);
-        return stripIndexCache.compute(comicId, (id, cached) -> {
-            if (cached != null && !indexFile.isUnreadable()) {
-                return cached;
-            }
-            Set<Integer> strips = Optional.ofNullable(cached).orElseGet(ConcurrentHashMap::newKeySet);
-            try {
-                for (int number : indexFile.read().orElseGet(() -> new int[0])) {
-                    strips.add(number);
-                }
-            } catch (IOException _) {
-                log.debug("Strip index for {} not loaded; trying again on the next use", comicName);
-            }
-            return strips;
-        });
-    }
-
-    /**
-     * Records a downloaded strip number in the index.
-     * Thread-safe: uses write lock to prevent concurrent modification.
-     */
-    public void addStripNumberToIndex(int comicId, String comicName, int stripNumber) {
-        ReadWriteLock lock = getLock(comicId);
-        lock.writeLock().lock();
-        try {
-            Set<Integer> strips = getDownloadedStripNumbers(comicId, comicName);
-            JsonStateFile<int[]> indexFile = getStripIndexFile(comicId, comicName);
-            if (indexFile.isUnreadable()) {
-                strips.add(stripNumber);
-                return;
-            }
-
-            if (!strips.contains(stripNumber)) {
-                List<Integer> updated = new ArrayList<>(strips);
-                updated.add(stripNumber);
-                Collections.sort(updated);
-                try {
-                    indexFile.write(gson.toJson(updated));
-                } catch (IOException e) {
-                    log.error("Failed to persist strip index for {}", comicName, e);
-                    throw new RuntimeException("Failed to persist strip index to disk", e);
-                }
-                strips.add(stripNumber);
-                log.debug("Added strip #{} to index for comic {}", stripNumber, comicName);
-            }
-        } finally {
-            lock.writeLock().unlock();
-        }
-    }
-
-    private JsonStateFile<int[]> getStripIndexFile(int comicId, String comicName) {
-        Path path = NfsFileOperations.resolvePath(cacheProperties.getLocation(), sanitizeComicName(comicName, comicId), STRIP_INDEX_FILENAME);
-        return stripIndexFiles.computeIfAbsent(path, file -> new JsonStateFile<>(file, json -> gson.fromJson(json, int[].class)));
-    }
-
-    /**
      * Invalidate the cache for a comic (e.g., when comic is deleted).
      */
     public void invalidateCache(int comicId) {
@@ -305,7 +201,6 @@ public class ComicIndexService {
         lock.writeLock().lock();
         try {
             indexCache.remove(comicId);
-            stripIndexCache.remove(comicId);
             verifiedEmptyComics.remove(comicId);
             log.debug("Invalidated cache for comic {}", comicId);
         } finally {

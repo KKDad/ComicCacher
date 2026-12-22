@@ -20,6 +20,8 @@ import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.engine.batch.BackfillConfigurationService;
 import org.stapledon.engine.batch.config.SourceCatalogJobConfig;
 import org.stapledon.engine.management.ComicRecordService;
+import org.stapledon.engine.source.AvatarRequestService;
+import org.stapledon.engine.source.CatalogRefreshService;
 import org.stapledon.engine.source.CatalogThumbnailService;
 import org.stapledon.engine.source.CatalogThumbnailService.RequestOutcome;
 import org.stapledon.engine.source.ComicSource;
@@ -29,6 +31,7 @@ import org.stapledon.engine.source.SourceCatalogService.CatalogRow;
 import org.stapledon.engine.source.SourceCatalogService.SourceSummary;
 import org.stapledon.engine.source.SourceCatalogState.Entry;
 import org.stapledon.engine.source.SourceRegistry;
+import org.stapledon.engine.source.StartDetectionService;
 import org.stapledon.engine.source.StartInfo;
 
 import java.time.LocalDate;
@@ -54,6 +57,9 @@ public class SourceResolver {
 
     private final SourceRegistry sources;
     private final SourceCatalogService catalogService;
+    private final CatalogRefreshService refreshes;
+    private final AvatarRequestService avatars;
+    private final StartDetectionService starts;
     private final CatalogThumbnailService thumbnails;
     private final ComicRecordService comics;
     private final BatchJobResolver batchJobResolver;
@@ -65,11 +71,15 @@ public class SourceResolver {
     /**
      * Constructs the resolver.
      */
-    public SourceResolver(SourceRegistry sources, SourceCatalogService catalogService, CatalogThumbnailService thumbnails, ComicRecordService comics,
-            BatchJobResolver batchJobResolver, DownloaderProperties downloaderProperties, UserAgentService userAgentService,
-            BackfillConfigurationService backfillConfig, @Value("${app.external-base-url:}") String externalBaseUrl) {
+    public SourceResolver(SourceRegistry sources, SourceCatalogService catalogService, CatalogRefreshService refreshes, AvatarRequestService avatars,
+            StartDetectionService starts, CatalogThumbnailService thumbnails, ComicRecordService comics, BatchJobResolver batchJobResolver,
+            DownloaderProperties downloaderProperties, UserAgentService userAgentService, BackfillConfigurationService backfillConfig,
+            @Value("${app.external-base-url:}") String externalBaseUrl) {
         this.sources = sources;
         this.catalogService = catalogService;
+        this.refreshes = refreshes;
+        this.avatars = avatars;
+        this.starts = starts;
         this.thumbnails = thumbnails;
         this.comics = comics;
         this.batchJobResolver = batchJobResolver;
@@ -179,7 +189,7 @@ public class SourceResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "avatarPending")
     public boolean avatarPending(ComicItem comic) {
-        return catalogService.isAvatarPending(comic.getId());
+        return avatars.isAvatarPending(comic.getId());
     }
 
     /**
@@ -187,7 +197,7 @@ public class SourceResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "startPending")
     public boolean startPending(ComicItem comic) {
-        return catalogService.isStartPending(comic.getId());
+        return starts.isStartPending(comic.getId());
     }
 
     /**
@@ -195,7 +205,7 @@ public class SourceResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "reportedStartDate")
     public LocalDate reportedStartDate(ComicItem comic) {
-        return catalogService.reportedStart(comic).map(StartInfo::date).orElse(null);
+        return starts.reportedStart(comic).map(StartInfo::date).orElse(null);
     }
 
     /**
@@ -203,7 +213,7 @@ public class SourceResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "reportedStartStripNumber")
     public Integer reportedStartStripNumber(ComicItem comic) {
-        return catalogService.reportedStart(comic).map(StartInfo::stripNumber).orElse(null);
+        return starts.reportedStart(comic).map(StartInfo::stripNumber).orElse(null);
     }
 
     // =========================================================================
@@ -220,7 +230,7 @@ public class SourceResolver {
         if (found.isEmpty() || found.get().catalog().isEmpty()) {
             return new TriggerBatchJobPayload(null, List.of(new UserError("No catalog for source \"" + source + "\"", "source", ErrorCode.VALIDATION_ERROR)));
         }
-        if (catalogService.isRefreshing(source)) {
+        if (refreshes.isRefreshing(source)) {
             return new TriggerBatchJobPayload(null, List.of(new UserError(found.get().displayName() + " is already being refreshed", "source", ErrorCode.VALIDATION_ERROR)));
         }
         log.info("AUDIT source catalog refresh requested: source={}", source);
@@ -251,7 +261,7 @@ public class SourceResolver {
         if (comic.isEmpty()) {
             return new QueueComicTaskPayload(false, null, List.of(new UserError("Comic " + id + " not found", "id", ErrorCode.COMIC_NOT_FOUND)));
         }
-        boolean queued = catalogService.requestAvatar(id);
+        boolean queued = avatars.requestAvatar(id);
         log.info("AUDIT comic avatar fetch requested: id={}, name={}, queued={}", id, comic.get().getName(), queued);
         return new QueueComicTaskPayload(queued, comic.get(), queued ? List.of() : List.of(new UserError("The work queue is full; try again shortly", "id", null)));
     }
@@ -266,7 +276,7 @@ public class SourceResolver {
         if (comic.isEmpty()) {
             return new QueueComicTaskPayload(false, null, List.of(new UserError("Comic " + id + " not found", "id", ErrorCode.COMIC_NOT_FOUND)));
         }
-        boolean queued = catalogService.requestStartDetection(id);
+        boolean queued = starts.requestStartDetection(id);
         log.info("AUDIT comic start detection requested: id={}, name={}, queued={}", id, comic.get().getName(), queued);
         return new QueueComicTaskPayload(queued, comic.get(),
                 queued ? List.of() : List.of(new UserError("Its source can't report a start, or the work queue is full", "id", null)));
@@ -300,7 +310,7 @@ public class SourceResolver {
         return new SourceView(source.id(), source.displayName(), source.indexed() ? SourceKind.INDEXED : SourceKind.DAILY, source.catalog().isPresent(),
                 source.catalog().map(c -> c.catalogUrl()).orElse(null), source.startDetector().isPresent(),
                 summary.catalogCount(), summary.configuredCount(), summary.activeCount(), summary.lastRefreshed(), summary.lastAttempt(), summary.lastError(),
-                catalogService.isRefreshing(source.id()));
+                refreshes.isRefreshing(source.id()));
     }
 
     private SourceCatalogEntryView toEntry(ComicSource source, CatalogRow row) {

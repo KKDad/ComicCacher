@@ -21,16 +21,19 @@ import org.springframework.transaction.PlatformTransactionManager;
 import java.time.Duration;
 import java.util.List;
 
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition.Option;
+import org.stapledon.engine.source.CatalogDetailsService;
+import org.stapledon.engine.source.CatalogRefreshService;
+import org.stapledon.engine.source.CatalogRefreshService.RefreshResult;
+import org.stapledon.engine.source.CatalogRefreshService.RefreshStatus;
 import org.stapledon.engine.source.CatalogThumbnailService;
 import org.stapledon.engine.source.ComicSource;
-import org.stapledon.engine.source.SourceCatalogService;
-import org.stapledon.engine.source.SourceCatalogService.RefreshResult;
-import org.stapledon.engine.source.SourceCatalogService.RefreshStatus;
 import org.stapledon.engine.source.SourceRegistry;
+import org.stapledon.engine.source.StartDetectionService;
 
 /**
  * Spring Batch configuration for the source catalog job. Reads each source's list of comics (the Sources page's catalog) when it is older than
@@ -50,7 +53,9 @@ public class SourceCatalogJobConfig {
     public static final String JOB_NAME = "SourceCatalogJob";
 
     private final SourceRegistry sourceRegistry;
-    private final SourceCatalogService catalogService;
+    private final CatalogRefreshService refreshes;
+    private final StartDetectionService startDetection;
+    private final CatalogDetailsService detailsService;
     private final CatalogThumbnailService thumbnails;
 
     @Value("${batch.source-catalog.cron}")
@@ -78,12 +83,12 @@ public class SourceCatalogJobConfig {
      * Scheduler for SourceCatalogJob: runs daily, skipping runs when no catalog is due.
      */
     @Bean
-    public DailyJobScheduler sourceCatalogJobScheduler(@Qualifier("sourceCatalogJob") Job sourceCatalogJob, JobOperator jobOperator, JsonBatchExecutionTracker tracker) {
+    public DailyJobScheduler sourceCatalogJobScheduler(@Qualifier("sourceCatalogJob") Job sourceCatalogJob, JobOperator jobOperator, BatchExecutionHistory history) {
         List<JobParameterDefinition> parameters = List.of(
                 new JobParameterDefinition("source", "Source", "ENUM", false, "ALL", sourceRegistry.jobSourceOptions()),
                 new JobParameterDefinition("force", "Refresh even if recently read", "ENUM", false, "false",
                         List.of(new Option("false", "No"), new Option("true", "Yes"))));
-        DailyJobScheduler scheduler = new DailyJobScheduler(sourceCatalogJob, cronExpression, timezone, jobOperator, tracker,
+        DailyJobScheduler scheduler = new DailyJobScheduler(sourceCatalogJob, cronExpression, timezone, jobOperator, history,
                 "Reads each source's list of comics for the Sources page, with their details and thumbnails, and detects where comics start", parameters);
         scheduler.setPrecondition(this::anyWorkDue, "no source catalog, details or thumbnails are due");
         return scheduler;
@@ -93,8 +98,8 @@ public class SourceCatalogJobConfig {
      * True when a scheduled run has something to do: a catalog is due, or details or thumbnails are. Reads only {@code source-catalog.json}.
      */
     public boolean anyWorkDue() {
-        return sourceRegistry.all().stream().anyMatch(source -> catalogService.isStale(source.id(), Duration.ofDays(maxAgeDays)))
-                || catalogService.hasDueBackgroundWork();
+        return sourceRegistry.all().stream().anyMatch(source -> refreshes.isStale(source.id(), Duration.ofDays(maxAgeDays)))
+                || detailsService.hasDueBackgroundWork();
     }
 
     /**
@@ -136,11 +141,11 @@ public class SourceCatalogJobConfig {
                 if (source.catalog().isEmpty() || !all && !source.id().equals(sourceFilter)) {
                     continue;
                 }
-                if (!forced && !catalogService.isStale(source.id(), Duration.ofDays(maxAgeDays))) {
+                if (!forced && !refreshes.isStale(source.id(), Duration.ofDays(maxAgeDays))) {
                     log.info("Catalog for {} is less than {} days old; not refreshing", source.id(), maxAgeDays);
                     continue;
                 }
-                RefreshResult result = catalogService.refresh(source.id());
+                RefreshResult result = refreshes.refresh(source.id());
                 if (result.status() == RefreshStatus.REFRESHED) {
                     refreshed++;
                 } else if (result.status() == RefreshStatus.ALREADY_RUNNING) {
@@ -150,8 +155,8 @@ public class SourceCatalogJobConfig {
                 }
             }
 
-            int starts = catalogService.detectMissingStarts(startDetectPerRun);
-            int details = catalogService.fetchDueDetails(detailsPerRun);
+            int starts = startDetection.detectMissingStarts(startDetectPerRun);
+            int details = detailsService.fetchDueDetails(detailsPerRun);
             int purged = thumbnails.purge(Duration.ofDays(thumbnailMaxAgeDays));
             int downloaded = thumbnails.prefetchDue(thumbnailsPerRun);
             log.info("Source catalog job finished: {} catalogs refreshed, {} failed, {} start dates detected, {} details read, {} thumbnails downloaded, {} purged",

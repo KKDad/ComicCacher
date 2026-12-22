@@ -14,7 +14,7 @@ import java.util.Optional;
 /**
  * Service for monitoring batch job executions.
  *
- * <p>History queries are delegated to {@link JsonBatchExecutionTracker} which
+ * <p>History queries are delegated to {@link BatchExecutionHistory} which
  * persists execution data to JSON on NFS. The H2 {@link JobRepository} is only
  * used for runs since the last restart (e.g. immediately after triggering a job).
  *
@@ -26,34 +26,34 @@ import java.util.Optional;
 public class BatchJobMonitoringService {
 
     private final JobRepository jobRepository;
-    private final JsonBatchExecutionTracker executionTracker;
+    private final BatchExecutionHistory executionHistory;
 
     /**
      * Get recent job executions for a specific job from persisted JSON history.
      */
     public List<BatchExecutionSummary> getRecentJobExecutions(String jobName, int count) {
-        return executionTracker.getExecutionHistory(jobName, count);
+        return executionHistory.getExecutionHistory(jobName, count);
     }
 
     /**
      * Get job executions for a specific date range from persisted JSON history.
      */
     public List<BatchExecutionSummary> getJobExecutionsForDateRange(String jobName, LocalDate startDate, LocalDate endDate) {
-        return executionTracker.getExecutionHistoryForDateRange(jobName, startDate, endDate);
+        return executionHistory.getExecutionHistoryForDateRange(jobName, startDate, endDate);
     }
 
     /**
      * Get a persisted execution summary by execution ID from JSON history.
      */
     public Optional<BatchExecutionSummary> getExecutionSummary(long executionId) {
-        return executionTracker.getExecution(executionId);
+        return executionHistory.getExecution(executionId);
     }
 
     /**
-     * The execution ID to give out for a Spring Batch execution (see {@link JsonBatchExecutionTracker#stableExecutionId}).
+     * The execution ID to give out for a Spring Batch execution (see {@link BatchExecutionHistory#stableExecutionId}).
      */
     public long getStableExecutionId(long springBatchId) {
-        return executionTracker.stableExecutionId(springBatchId);
+        return executionHistory.stableExecutionId(springBatchId);
     }
 
     /**
@@ -61,7 +61,7 @@ public class BatchJobMonitoringService {
      * history has.
      */
     public Optional<JobExecution> getLiveExecution(long executionId) {
-        return executionTracker.findSpringBatchId(executionId).map(this::getJobExecution);
+        return executionHistory.findSpringBatchId(executionId).map(this::getJobExecution);
     }
 
     /**

@@ -57,6 +57,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     private final AnalysisService imageAnalysisService;
     private final ImageMetadataRepository imageMetadataRepository;
     private final ComicIndexService comicIndexService;
+    private final StripNumberIndexService stripNumberIndexService;
 
     @Override
     public SaveResult saveComicStripWithResult(@lombok.NonNull ComicIdentifier comic,
@@ -137,7 +138,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
         // Add to strip number index for indexed comics (non-critical)
         if (data.stripNumber() != null) {
             try {
-                comicIndexService.addStripNumberToIndex(comic.getId(), comic.getName(), data.stripNumber());
+                stripNumberIndexService.addStripNumberToIndex(comic.getId(), comic.getName(), data.stripNumber());
             } catch (Exception e) {
                 log.warn("Failed to update strip number index for {} strip #{} (non-critical): {}", comic.getName(), data.stripNumber(), e.toString());
             }
@@ -364,6 +365,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
         }
         // Keyed by id, which a new comic may get again
         comicIndexService.invalidateCache(comic.getId());
+        stripNumberIndexService.invalidateCache(comic.getId());
         duplicateHashCacheService.invalidateCache(comic.getId());
         return true;
     }
