@@ -176,9 +176,28 @@ query GetRandomStrip($comicId: Int) {
   }
 }
 
+# Which of a month's days have a strip (the reader's calendar). `strips` takes at most 30 dates.
+query GetStripAvailability($comicId: Int!, $early: [Date!]!, $late: [Date!]!) {
+  comic(id: $comicId) {
+    id
+    early: strips(dates: $early) {
+      date
+      available
+    }
+    late: strips(dates: $late) {
+      date
+      available
+    }
+  }
+}
+
 # Query for all comics with their strip for a specific date (grid reader)
-query GetComicsForDate($first: Int, $date: Date!) {
-  comics(first: $first) {
+query GetComicsForDate($first: Int, $after: String, $date: Date!) {
+  comics(first: $first, after: $after) {
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
     edges {
       node {
         id

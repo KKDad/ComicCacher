@@ -25,7 +25,7 @@ Reading a four-panel strip online usually means autoplay video, cookie banners, 
 
 - **Today.** All of your favorites for the day on one page, with the date picker a tap away.
 - **Pick up where you left off.** Your place is saved in each comic, and the address follows along, so a refresh or a shared link opens the same strip.
-- **Made for reading.** Scroll with the keyboard (PageDown, Space, J/K to step one strip) or open a strip fullscreen with **F**.
+- **Made for reading.** A floating bar steps through strips and jumps to any date; on a phone, swipe sideways. Scroll with the keyboard (PageDown, Space), step one strip with the left and right arrows, or open a strip fullscreen with **F**.
 - **Your library.** Browse, filter and ❤️ comics; favorites feed Today and the home page.
 - **Easy on the eyes.** A warm Newsprint theme and a dark Ink theme that dims bright strips, following your system setting by default.
 - **At home on a phone.** A thumb-friendly tab bar and full-width strips.

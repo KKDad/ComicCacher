@@ -314,12 +314,15 @@ describe('useReader', () => {
       expect(result.current.strips).toHaveLength(21);
     });
 
-    it('goToFirst reports already when the first strip is in view', async () => {
+    it('goToFirst reports already only on the first strip itself', async () => {
       const { result } = await renderReader({ initialDate: '2026-01-02' });
-
       let outcome: string | undefined;
-      act(() => { outcome = result.current.goToFirst(); });
 
+      act(() => { outcome = result.current.goToFirst(); });
+      expect(outcome).toBe('scrolled');
+      expect(currentDate(result)).toBe('2026-01-01');
+
+      act(() => { outcome = result.current.goToFirst(); });
       expect(outcome).toBe('already');
     });
 
@@ -346,6 +349,8 @@ describe('useReader', () => {
     it('goToLast reports already, scrolls, or loads', async () => {
       const { result } = await renderReader({ initialDate: '2026-03-30' });
       let outcome: string | undefined;
+      act(() => { outcome = result.current.goToLast(); });
+      expect(outcome).toBe('scrolled');
       act(() => { outcome = result.current.goToLast(); });
       expect(outcome).toBe('already');
 

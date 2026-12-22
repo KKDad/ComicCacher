@@ -6,6 +6,7 @@ import { usePhoneLandscape } from '@/hooks/use-phone-landscape';
 import { DesktopReader } from './desktop-reader';
 import { MobileReader } from './mobile-reader';
 import { StripSkeleton } from './strip-skeleton';
+import { todayIsoDate } from '@/lib/date-utils';
 
 interface ComicReaderProps {
   comicId: number;
@@ -20,7 +21,8 @@ export function ComicReader({ comicId, initialDate }: ComicReaderProps) {
 
   const reader = useReader({
     comicId,
-    initialDate,
+    // A future date in the URL opens on the latest strip
+    initialDate: initialDate && initialDate > todayIsoDate() ? undefined : initialDate,
     mode: isMobile ? 'snap' : 'scroll',
   });
 

@@ -66,7 +66,12 @@ vi.mock('@/hooks/use-reading-list', () => ({
   }),
 }));
 
+vi.mock('./favorite-button', () => ({
+  FavoriteButton: () => <button type="button">favorite</button>,
+}));
+
 vi.mock('@/generated/graphql', () => ({
+  useGetStripAvailabilityQuery: vi.fn().mockReturnValue({ data: undefined }),
   useGetUserPreferencesQuery: vi.fn().mockReturnValue({ data: null, isLoading: false }),
 }));
 
@@ -198,6 +203,22 @@ describe('MobileReader', () => {
     }
   });
 
+  it('keeps the controls up past the opening timer once they are in use', () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<MobileReader comicId={1} reader={createMockReader()} />);
+
+      fireEvent.pointerDown(screen.getByRole('button', { name: /pick a date/i }));
+      act(() => {
+        vi.advanceTimersByTime(3000);
+      });
+
+      expect(container.querySelector('.pointer-events-none')?.className).toContain('opacity-100');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('renders Go back button in controls overlay', async () => {
     const { container } = render(<MobileReader comicId={1} reader={createMockReader()} />);
 
@@ -210,7 +231,7 @@ describe('MobileReader', () => {
     expect(screen.getByRole('button', { name: /go back/i })).toBeInTheDocument();
   });
 
-  it('renders older and newer navigation buttons', async () => {
+  it('renders previous and next buttons', async () => {
     const { container } = render(<MobileReader comicId={1} reader={createMockReader()} />);
 
     const contentArea = container.querySelector('.flex-1.flex');
@@ -218,11 +239,11 @@ describe('MobileReader', () => {
       await userEvent.click(contentArea);
     }
 
-    expect(screen.getByRole('button', { name: /older strip/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /newer strip/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /previous strip/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /next strip/i })).toBeInTheDocument();
   });
 
-  it('disables older button at first strip with no older', async () => {
+  it('disables previous button at first strip with no older', async () => {
     const reader = createMockReader({ currentIndex: 0, hasOlder: false });
     const { container } = render(<MobileReader comicId={1} reader={reader} />);
 
@@ -231,10 +252,10 @@ describe('MobileReader', () => {
       await userEvent.click(contentArea);
     }
 
-    expect(screen.getByRole('button', { name: /older strip/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /previous strip/i })).toBeDisabled();
   });
 
-  it('disables newer button at last strip with no newer', async () => {
+  it('disables next button at last strip with no newer', async () => {
     const reader = createMockReader({ currentIndex: 2, hasNewer: false });
     const { container } = render(<MobileReader comicId={1} reader={reader} />);
 
@@ -243,7 +264,7 @@ describe('MobileReader', () => {
       await userEvent.click(contentArea);
     }
 
-    expect(screen.getByRole('button', { name: /newer strip/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /next strip/i })).toBeDisabled();
   });
 
   it('dismisses controls on Escape key', async () => {
@@ -256,6 +277,16 @@ describe('MobileReader', () => {
     // Press Escape
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(overlay?.className).toContain('opacity-0');
+  });
+
+  it('keeps the controls up when Escape only closes the calendar', async () => {
+    const { container } = render(<MobileReader comicId={1} reader={createMockReader()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /pick a date/i }));
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(container.querySelector('.pointer-events-none')?.className).toContain('opacity-100');
   });
 
   it('renders reading list drawer button', async () => {
@@ -278,24 +309,24 @@ describe('MobileReader', () => {
 
     render(<MobileReader comicId={1} reader={createMockReader()} />);
 
-    expect(capturedOptions?.onSwipeUp).toBeInstanceOf(Function);
-    expect(capturedOptions?.onSwipeDown).toBeInstanceOf(Function);
+    expect(capturedOptions?.onSwipeLeft).toBeInstanceOf(Function);
+    expect(capturedOptions?.onSwipeRight).toBeInstanceOf(Function);
     expect(capturedOptions?.threshold).toBe(50);
   });
 
-  it('calls goOlder via swipe down callback', () => {
+  it('calls goOlder via swipe right callback', () => {
     const goOlder = vi.fn();
-    let capturedOnSwipeDown: (() => void) | undefined;
+    let capturedOnSwipeRight: (() => void) | undefined;
 
     vi.mocked(useSwipe).mockImplementation((opts) => {
-      capturedOnSwipeDown = opts.onSwipeDown;
+      capturedOnSwipeRight = opts.onSwipeRight;
       return { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() };
     });
 
     render(<MobileReader comicId={1} reader={createMockReader({ goOlder, currentIndex: 1 })} />);
 
-    expect(capturedOnSwipeDown).toBeDefined();
-    capturedOnSwipeDown!();
+    expect(capturedOnSwipeRight).toBeDefined();
+    capturedOnSwipeRight!();
   });
 
   it('does not toggle controls when zoomed', async () => {
@@ -337,11 +368,11 @@ describe('MobileReader', () => {
     render(<MobileReader comicId={1} reader={createMockReader()} />);
 
     // When zoomed, swipe handlers should be undefined
-    expect(capturedOptions?.onSwipeUp).toBeUndefined();
-    expect(capturedOptions?.onSwipeDown).toBeUndefined();
+    expect(capturedOptions?.onSwipeLeft).toBeUndefined();
+    expect(capturedOptions?.onSwipeRight).toBeUndefined();
   });
 
-  it('renders older button click calls goOlder', async () => {
+  it('renders previous button click calls goOlder', async () => {
     const goOlder = vi.fn();
     const { container } = render(<MobileReader comicId={1} reader={createMockReader({ goOlder })} />);
 
@@ -351,11 +382,11 @@ describe('MobileReader', () => {
       await userEvent.click(contentArea);
     }
 
-    await userEvent.click(screen.getByRole('button', { name: /older strip/i }));
+    await userEvent.click(screen.getByRole('button', { name: /previous strip/i }));
     expect(goOlder).toHaveBeenCalledOnce();
   });
 
-  it('renders newer button click calls goNewer', async () => {
+  it('renders next button click calls goNewer', async () => {
     const goNewer = vi.fn();
     const { container } = render(<MobileReader comicId={1} reader={createMockReader({ goNewer })} />);
 
@@ -364,7 +395,7 @@ describe('MobileReader', () => {
       await userEvent.click(contentArea);
     }
 
-    await userEvent.click(screen.getByRole('button', { name: /newer strip/i }));
+    await userEvent.click(screen.getByRole('button', { name: /next strip/i }));
     expect(goNewer).toHaveBeenCalledOnce();
   });
 
@@ -537,13 +568,13 @@ describe('MobileReader', () => {
     }
   });
 
-  it('swipe up at last strip with no newer triggers rubber-band bounce', () => {
+  it('swipe left at last strip with no newer triggers rubber-band bounce', () => {
     vi.useFakeTimers();
     const goNewer = vi.fn();
-    let capturedOnSwipeUp: (() => void) | undefined;
+    let capturedOnSwipeLeft: (() => void) | undefined;
 
     vi.mocked(useSwipe).mockImplementation((opts) => {
-      capturedOnSwipeUp = opts.onSwipeUp;
+      capturedOnSwipeLeft = opts.onSwipeLeft;
       return { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() };
     });
 
@@ -558,8 +589,8 @@ describe('MobileReader', () => {
       ],
     })} />);
 
-    capturedOnSwipeUp!();
-    // After BOUNCE_SNAP_MS (100ms), translateY should snap back
+    capturedOnSwipeLeft!();
+    // After BOUNCE_SNAP_MS (100ms), the strip should snap back
     vi.advanceTimersByTime(100);
     // After SWIPE_TRANSITION_MS (200ms), animation should complete
     vi.advanceTimersByTime(200);
@@ -568,19 +599,19 @@ describe('MobileReader', () => {
     vi.useRealTimers();
   });
 
-  it('swipe up navigates to newer strip with animation', () => {
+  it('swipe left navigates to newer strip with animation', () => {
     vi.useFakeTimers();
     const goNewer = vi.fn();
-    let capturedOnSwipeUp: (() => void) | undefined;
+    let capturedOnSwipeLeft: (() => void) | undefined;
 
     vi.mocked(useSwipe).mockImplementation((opts) => {
-      capturedOnSwipeUp = opts.onSwipeUp;
+      capturedOnSwipeLeft = opts.onSwipeLeft;
       return { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() };
     });
 
     render(<MobileReader comicId={1} reader={createMockReader({ goNewer, currentIndex: 1 })} />);
 
-    capturedOnSwipeUp!();
+    capturedOnSwipeLeft!();
     // After SWIPE_TRANSITION_MS (200ms), goNewer should be called
     vi.advanceTimersByTime(200);
 
@@ -588,13 +619,13 @@ describe('MobileReader', () => {
     vi.useRealTimers();
   });
 
-  it('swipe down at first strip with no older triggers rubber-band bounce', () => {
+  it('swipe right at first strip with no older triggers rubber-band bounce', () => {
     vi.useFakeTimers();
     const goOlder = vi.fn();
-    let capturedOnSwipeDown: (() => void) | undefined;
+    let capturedOnSwipeRight: (() => void) | undefined;
 
     vi.mocked(useSwipe).mockImplementation((opts) => {
-      capturedOnSwipeDown = opts.onSwipeDown;
+      capturedOnSwipeRight = opts.onSwipeRight;
       return { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() };
     });
 
@@ -604,7 +635,7 @@ describe('MobileReader', () => {
       hasOlder: false,
     })} />);
 
-    capturedOnSwipeDown!();
+    capturedOnSwipeRight!();
     vi.advanceTimersByTime(100);
     vi.advanceTimersByTime(200);
 
@@ -612,19 +643,19 @@ describe('MobileReader', () => {
     vi.useRealTimers();
   });
 
-  it('swipe down navigates to older strip with animation', () => {
+  it('swipe right navigates to older strip with animation', () => {
     vi.useFakeTimers();
     const goOlder = vi.fn();
-    let capturedOnSwipeDown: (() => void) | undefined;
+    let capturedOnSwipeRight: (() => void) | undefined;
 
     vi.mocked(useSwipe).mockImplementation((opts) => {
-      capturedOnSwipeDown = opts.onSwipeDown;
+      capturedOnSwipeRight = opts.onSwipeRight;
       return { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() };
     });
 
     render(<MobileReader comicId={1} reader={createMockReader({ goOlder, currentIndex: 1 })} />);
 
-    capturedOnSwipeDown!();
+    capturedOnSwipeRight!();
     vi.advanceTimersByTime(200);
 
     expect(goOlder).toHaveBeenCalledOnce();
@@ -655,49 +686,31 @@ describe('MobileReader', () => {
     expect(mockGoBack).toHaveBeenCalledWith('/comics');
   });
 
-  describe('newest first', () => {
-    beforeEach(() => {
-      usePreferencesStore.setState({ settings: { ...DEFAULT_DISPLAY_SETTINGS, readerScrollOrder: 'newest-first' } });
-    });
-    afterEach(() => {
-      usePreferencesStore.setState({ settings: DEFAULT_DISPLAY_SETTINGS });
-      vi.useRealTimers();
-    });
+  it('adds a favorite button to the top bar', () => {
+    render(<MobileReader comicId={1} reader={createMockReader()} />);
+    expect(screen.getByRole('button', { name: 'favorite' })).toBeInTheDocument();
+  });
 
-    function captureSwipes() {
-      const captured: { up?: () => void; down?: () => void } = {};
-      vi.mocked(useSwipe).mockImplementation((opts: Parameters<typeof useSwipe>[0]) => {
-        captured.up = opts.onSwipeUp;
-        captured.down = opts.onSwipeDown;
+  it('keeps the same swipe directions with "Newest first", which is about list order', () => {
+    vi.useFakeTimers();
+    usePreferencesStore.setState({ settings: { ...DEFAULT_DISPLAY_SETTINGS, readerScrollOrder: 'newest-first' } });
+    try {
+      let swipes: SwipeOptions | undefined;
+      vi.mocked(useSwipe).mockImplementation((opts) => {
+        swipes = opts;
         return { onTouchStart: vi.fn(), onTouchMove: vi.fn(), onTouchEnd: vi.fn() };
       });
-      return captured;
-    }
-
-    it('swipes up to the older strip and down to the newer one', () => {
-      vi.useFakeTimers();
-      const swipes = captureSwipes();
       const reader = createMockReader();
       render(<MobileReader comicId={1} reader={reader} />);
 
-      swipes.up!();
+      swipes!.onSwipeRight!();
       vi.advanceTimersByTime(200);
       expect(reader.goOlder).toHaveBeenCalledOnce();
-      swipes.down!();
-      vi.advanceTimersByTime(200);
-      expect(reader.goNewer).toHaveBeenCalledOnce();
-    });
-
-    it('bounces when swiping up past the oldest strip', () => {
-      vi.useFakeTimers();
-      const swipes = captureSwipes();
-      const reader = createMockReader({ currentIndex: 0, hasOlder: false });
-      render(<MobileReader comicId={1} reader={reader} />);
-
-      swipes.up!();
-      vi.advanceTimersByTime(500);
-      expect(reader.goOlder).not.toHaveBeenCalled();
-    });
+      expect(reader.goNewer).not.toHaveBeenCalled();
+    } finally {
+      usePreferencesStore.setState({ settings: DEFAULT_DISPLAY_SETTINGS });
+      vi.useRealTimers();
+    }
   });
 
   describe('full screen', () => {

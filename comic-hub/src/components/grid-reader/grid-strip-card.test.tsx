@@ -124,4 +124,16 @@ describe('GridStripCard', () => {
     expect(screen.getByText('Statistics')).toBeInTheDocument();
     expect(screen.getByText('Batch refresh')).toBeInTheDocument();
   });
+
+  it('forgets a failed image when the date changes', () => {
+    const { rerender } = render(<GridStripCard comic={mockComic} date="2026-03-29" onImageClick={vi.fn()} />);
+    fireEvent.error(screen.getByAltText(/Garfield/));
+    expect(screen.getByText(/didn’t load/)).toBeInTheDocument();
+
+    const nextDay = { ...mockComic, strip: { ...mockComic.strip!, date: '2026-03-30', imageUrl: '/strip/1/2026-03-30' } };
+    rerender(<GridStripCard comic={nextDay} date="2026-03-30" onImageClick={vi.fn()} />);
+
+    expect(screen.queryByText(/didn’t load/)).not.toBeInTheDocument();
+    expect(imageSrc(screen.getByAltText(/Garfield/))).toBe('/strip/1/2026-03-30');
+  });
 });
