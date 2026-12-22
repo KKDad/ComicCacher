@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { DashboardClient } from './dashboard-client';
 import { useGetUserPreferencesQuery, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/generated/graphql';
 import { usePreferencesStore } from '@/stores/preferences-store';
@@ -380,5 +380,30 @@ describe('DashboardClient', () => {
     mockAllComics([], { isLoading: true });
     renderWithProviders(<DashboardClient />);
     expect(screen.queryByText('No favorite comics yet')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['showContinueReading', 'Continue Where You Left Off'],
+    ['showFavorites', 'Your Favorites'],
+    ['showRecentlyAdded', 'Latest Updates'],
+  ])('takes %s from the preferences until the store is synced, then from the store', (setting, heading) => {
+    usePreferencesStore.setState({ settings: DEFAULT_DISPLAY_SETTINGS, isHydrated: false });
+    vi.mocked(useGetUserPreferencesQuery).mockReturnValue(mockQueryResult({
+      data: { preferences: { displaySettings: { [setting]: false } } },
+      isLoading: false,
+      error: null,
+    }));
+    renderWithProviders(<DashboardClient />);
+    expect(screen.queryByText(heading)).not.toBeInTheDocument();
+
+    act(() => usePreferencesStore.setState({ settings: DEFAULT_DISPLAY_SETTINGS, isHydrated: true }));
+    expect(screen.getByText(heading)).toBeInTheDocument();
+  });
+
+  it('keeps the stored settings while the preferences are still loading', () => {
+    usePreferencesStore.setState({ settings: { ...DEFAULT_DISPLAY_SETTINGS, showFavorites: false }, isHydrated: false });
+    vi.mocked(useGetUserPreferencesQuery).mockReturnValue(mockQueryResult({ data: undefined, isLoading: true, error: null }));
+    renderWithProviders(<DashboardClient />);
+    expect(screen.queryByText('Your Favorites')).not.toBeInTheDocument();
   });
 });

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - A server render looks up the signed-in user and a comic once, however many layouts, pages and titles need them. The comic detail page is rendered on the server, and the dashboard greeting no longer asks for the user again
+- The dashboard's first load arrives with its comics in the HTML: the server fetches them and the saved preferences, so the browser no longer requests them after the JavaScript loads. A section you have hidden never flashes into view
 
 ## [2.7.2] - 2026-12-22
 ### Added

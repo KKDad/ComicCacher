@@ -2,9 +2,7 @@
 
 import { useEffect, useMemo } from 'react';
 import { useInfiniteGetComicsQuery } from '@/generated/graphql';
-
-/** The backend caps `comics(first:)` at 50. */
-const PAGE_SIZE = 50;
+import { ALL_COMICS_OPTIONS, ALL_COMICS_VARIABLES } from '@/lib/all-comics-query';
 
 /**
  * Loads every comic by following the connection's cursor until the last page.
@@ -13,17 +11,7 @@ const PAGE_SIZE = 50;
  */
 export function useAllComics() {
   const { data, error, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useInfiniteGetComicsQuery(
-      { first: PAGE_SIZE },
-      {
-        getNextPageParam: (lastPage) =>
-          lastPage.comics.pageInfo.hasNextPage
-            ? { after: lastPage.comics.pageInfo.endCursor }
-            : undefined,
-        initialPageParam: {},
-        staleTime: 5 * 60 * 1000,
-      },
-    );
+    useInfiniteGetComicsQuery(ALL_COMICS_VARIABLES, ALL_COMICS_OPTIONS);
 
   useEffect(() => {
     if (hasNextPage && !isFetchingNextPage && !error) {

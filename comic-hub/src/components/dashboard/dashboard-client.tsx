@@ -5,6 +5,7 @@ import { useUser } from '@/contexts/user-context';
 import { useAllComics } from '@/hooks/use-all-comics';
 import { useFavorites } from '@/hooks/use-favorite';
 import { compareByName } from '@/lib/sort';
+import { mergeWithDefaults } from '@/lib/preferences-defaults';
 import { PageHeader } from '@/components/dashboard/page-header';
 import { ContinueReading } from '@/components/dashboard/continue-reading';
 import { FavoritesSection } from '@/components/dashboard/favorites-section';
@@ -23,7 +24,11 @@ export function DashboardClient() {
 
   const { data: prefsData, isLoading: prefsLoading, error: prefsError } = useGetUserPreferencesQuery();
 
-  const { showContinueReading, showFavorites, showRecentlyAdded } = usePreferencesStore((s) => s.settings);
+  const storeSettings = usePreferencesStore((s) => s.settings);
+  const isStoreSynced = usePreferencesStore((s) => s.isHydrated);
+  // Until PreferencesSync has filled the store, it lacks the account's hidden sections, which would flash into view
+  const { showContinueReading, showFavorites, showRecentlyAdded } =
+    !isStoreSynced && prefsData ? mergeWithDefaults(prefsData.preferences?.displaySettings) : storeSettings;
 
   const { favoriteIds, toggle: toggleFavorite } = useFavorites();
 
