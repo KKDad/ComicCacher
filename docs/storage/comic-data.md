@@ -175,6 +175,8 @@ In both cases, `replaceHashes()` overwrites the file atomically. While the file 
 
 `DuplicateImageHashRepository` maintains a `ConcurrentHashMap` keyed by `"{comicId}:{year}"`. Loaded on first access per comic/year. `invalidateCache(comicId)` drops a comic's entries.
 
+A missing or outdated file is rebuilt from the year's images. If some of them can't be read, the hashes are only used from memory and are rebuilt at the next check, so a saved file always covers every image that can be hashed.
+
 ---
 
 ## Metadata Sidecars

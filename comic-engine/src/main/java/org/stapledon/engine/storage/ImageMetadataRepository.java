@@ -1,6 +1,7 @@
 package org.stapledon.engine.storage;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
 import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
@@ -104,6 +105,9 @@ public class ImageMetadataRepository {
             return Optional.ofNullable(metadata);
         } catch (IOException e) {
             log.error("Failed to load metadata for {}: {}", imageFilePath, e.getMessage(), e);
+            return Optional.empty();
+        } catch (JsonParseException e) {
+            log.warn("Ignoring corrupt metadata file {}: {}", metadataFile, e.toString());
             return Optional.empty();
         }
     }

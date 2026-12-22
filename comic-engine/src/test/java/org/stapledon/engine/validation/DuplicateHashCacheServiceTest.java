@@ -2,6 +2,7 @@ package org.stapledon.engine.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -29,6 +30,7 @@ import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.HashAlgorithm;
 import org.stapledon.common.dto.ImageHashRecord;
 import org.stapledon.common.service.ImageHasher;
+import org.stapledon.common.util.GsonUtils;
 import org.stapledon.engine.storage.DuplicateImageHashRepository;
 
 /**
@@ -81,7 +83,7 @@ class DuplicateHashCacheServiceTest {
         // Then
         assertThat(result).as("Result should not be null").isNotNull();
         assertThat(result.isEmpty()).as("Result should be empty when no images exist").isTrue();
-        verify(hashRepository, never()).replaceHashes(anyInt(), anyString(), anyInt(), any());
+        verify(hashRepository, never()).replaceHashes(anyInt(), anyString(), anyInt(), any(), anyBoolean());
     }
 
     @Test
@@ -110,7 +112,7 @@ class DuplicateHashCacheServiceTest {
         // Then
         assertThat(result).as("Result should not be null").isNotNull();
         assertThat(result.size()).as("Should have backfilled 2 images").isEqualTo(2);
-        verify(hashRepository).replaceHashes(eq(COMIC_ID), eq(COMIC_NAME), eq(YEAR), any());
+        verify(hashRepository).replaceHashes(eq(COMIC_ID), eq(COMIC_NAME), eq(YEAR), any(), eq(true));
         verify(imageHasher, times(2)).calculateHash(any(byte[].class));
     }
 
@@ -146,7 +148,7 @@ class DuplicateHashCacheServiceTest {
         // Then
         assertThat(result).as("Result should not be null").isNotNull();
         assertThat(result.containsKey("new-hash")).as("Should have new hash with current algorithm").isTrue();
-        verify(hashRepository).replaceHashes(eq(COMIC_ID), eq(COMIC_NAME), eq(YEAR), any());
+        verify(hashRepository).replaceHashes(eq(COMIC_ID), eq(COMIC_NAME), eq(YEAR), any(), eq(true));
         verify(imageHasher).calculateHash(any(byte[].class));
     }
 
@@ -173,7 +175,7 @@ class DuplicateHashCacheServiceTest {
         assertThat(result).as("Result should not be null").isNotNull();
         assertThat(result.size()).as("Should return existing cache").isEqualTo(1);
         assertThat(result.containsKey(TEST_HASH)).as("Should contain existing hash").isTrue();
-        verify(hashRepository, never()).replaceHashes(anyInt(), anyString(), anyInt(), any());
+        verify(hashRepository, never()).replaceHashes(anyInt(), anyString(), anyInt(), any(), anyBoolean());
     }
 
     @Test
@@ -354,5 +356,29 @@ class DuplicateHashCacheServiceTest {
         // Then
         assertThat(result).as("Should handle null algorithm gracefully").isNotNull();
         assertThat(result.size()).as("Should still return the existing cache").isEqualTo(1);
+    }
+
+    @Test
+    void anUnreadableImageIsHashedOnceItCanBeRead() throws Exception {
+        DuplicateImageHashRepository files = new DuplicateImageHashRepository(GsonUtils.createGson(), CacheProperties.builder().location(tempDir.toString()).build());
+        service = new DuplicateHashCacheService(files, imageHasherFactory, cacheProperties);
+        when(cacheProperties.getHashAlgorithm()).thenReturn(CURRENT_ALGORITHM);
+        when(imageHasherFactory.getImageHasher()).thenReturn(imageHasher);
+        when(imageHasher.calculateHash(any(byte[].class))).thenAnswer(inv -> "hash of " + new String(inv.<byte[]>getArgument(0)));
+        Path yearDir = Files.createDirectories(files.getYearDirectory(COMIC_ID, COMIC_NAME, YEAR));
+        Files.writeString(yearDir.resolve("2023-01-15.png"), "one");
+        // Reading a directory fails with an IOException, like a file on storage that isn't answering
+        Path unreadable = Files.createDirectory(yearDir.resolve("2023-01-16.png"));
+
+        assertThat(service.loadHashesWithBackfill(COMIC_ID, COMIC_NAME, YEAR)).containsOnlyKeys("hash of one");
+        // A new strip must not save the list while it is missing one
+        service.addImageToCache(COMIC_ID, COMIC_NAME, LocalDate.of(2023, 1, 17), "three".getBytes(), "2023-01-17.png");
+        assertThat(yearDir.resolve("image-hashes.json")).doesNotExist();
+
+        Files.delete(unreadable);
+        Files.writeString(unreadable, "two");
+
+        assertThat(service.findByHash(COMIC_ID, COMIC_NAME, YEAR, "hash of two")).isPresent();
+        assertThat(yearDir.resolve("image-hashes.json")).content().contains("hash of one", "hash of two");
     }
 }
