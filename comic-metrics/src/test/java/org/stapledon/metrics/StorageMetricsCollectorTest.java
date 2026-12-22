@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +63,15 @@ class StorageMetricsCollectorTest {
         byte[] data = new byte[size];
         Arrays.fill(data, (byte) 1);
         Files.write(imageFile.toPath(), data);
+    }
+
+    @Test
+    void cacheStats_saysWhenTheScanFinished() {
+        OffsetDateTime before = OffsetDateTime.now(ZoneOffset.UTC);
+
+        cacheStatsUpdater.updateStats();
+
+        assertThat(cacheStatsUpdater.cacheStats().getLastUpdated()).isBetween(before, OffsetDateTime.now(ZoneOffset.UTC));
     }
 
     @Test

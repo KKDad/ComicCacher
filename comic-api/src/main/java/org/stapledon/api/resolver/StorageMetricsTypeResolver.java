@@ -6,6 +6,7 @@ import org.stapledon.api.dto.metrics.ComicStorageMetricView;
 import org.stapledon.api.dto.metrics.StorageMetricsView;
 import org.stapledon.common.dto.ComicStorageMetrics;
 import org.stapledon.common.dto.ImageCacheStats;
+import org.stapledon.metrics.service.MetricsUpdateService;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -71,8 +72,8 @@ public class StorageMetricsTypeResolver {
      */
     @SchemaMapping(typeName = "StorageMetrics", field = "lastUpdated")
     public OffsetDateTime lastUpdated(Object source) {
-        if (source instanceof ImageCacheStats) {
-            return null;
+        if (source instanceof ImageCacheStats stats) {
+            return stats.getLastUpdated();
         }
         if (source instanceof StorageMetricsView view) {
             return view.lastUpdated();
@@ -90,7 +91,7 @@ public class StorageMetricsTypeResolver {
                     entry.getKey(),
                     (double) m.getStorageBytes(),
                     m.getImageCount(),
-                    m.getStorageByYear()));
+                    MetricsUpdateService.buildYearlyStorage(m)));
         }
         return result;
     }

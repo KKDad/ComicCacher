@@ -10,6 +10,8 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -117,7 +119,8 @@ public class StorageMetricsCollector {
                 .oldestImage(oldestImage == null ? "" : oldestImage)
                 .newestImage(newestImage == null ? "" : newestImage)
                 .totalStorageBytes(totalStorageBytes).perComicMetrics(perComicMetrics)
-                .imageCountByYear(imageCountByYear).storageBytesByYear(storageBytesByYear).build();
+                .imageCountByYear(imageCountByYear).storageBytesByYear(storageBytesByYear)
+                .lastUpdated(OffsetDateTime.now(ZoneOffset.UTC)).build();
 
         long duration = System.currentTimeMillis() - startTime;
         log.info("Storage metrics scan completed in {}ms: {} comics, {} total bytes", duration, perComicMetrics.size(),

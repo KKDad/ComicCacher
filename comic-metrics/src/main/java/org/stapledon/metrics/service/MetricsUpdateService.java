@@ -204,9 +204,9 @@ public class MetricsUpdateService {
     }
 
     /**
-     * Build yearly storage metrics from comic storage metrics.
+     * A comic's storage and image count by year, from a storage scan.
      */
-    private Map<String, YearlyStorageMetrics> buildYearlyStorage(ComicStorageMetrics storageMetric) {
+    public static Map<String, YearlyStorageMetrics> buildYearlyStorage(ComicStorageMetrics storageMetric) {
         Map<String, YearlyStorageMetrics> yearlyStorage = new HashMap<>();
 
         if (storageMetric.getStorageByYear() != null) {

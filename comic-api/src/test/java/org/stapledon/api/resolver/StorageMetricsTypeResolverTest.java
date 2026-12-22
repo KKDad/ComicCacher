@@ -3,6 +3,7 @@ package org.stapledon.api.resolver;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.stapledon.api.dto.metrics.ComicStorageMetricView;
@@ -138,9 +139,9 @@ class StorageMetricsTypeResolverTest {
         var now = OffsetDateTime.now();
 
         return Stream.of(
-                new LastUpdatedCase("ImageCacheStats returns null",
-                        ImageCacheStats.builder().build(),
-                        null),
+                new LastUpdatedCase("ImageCacheStats",
+                        ImageCacheStats.builder().lastUpdated(now).build(),
+                        now),
                 new LastUpdatedCase("StorageMetricsView with lastUpdated",
                         new StorageMetricsView(0, 0, List.of(), now),
                         now),
@@ -157,5 +158,19 @@ class StorageMetricsTypeResolverTest {
     @MethodSource("lastUpdatedCases")
     void lastUpdated(LastUpdatedCase tc) {
         assertThat(resolver.lastUpdated(tc.source)).isEqualTo(tc.expected);
+    }
+
+    // =========================================================================
+    // yearlyBreakdown
+    // =========================================================================
+
+    @Test
+    void yearlyBreakdownCarriesTheImageCountOfEachYear() {
+        var stats = ImageCacheStats.builder().perComicMetrics(Map.of("Garfield", ComicStorageMetrics.builder()
+                .storageByYear(Map.of("2023", 500L)).imageCountByYear(Map.of("2023", 7)).build())).build();
+
+        ComicStorageMetricView garfield = resolver.comics(stats).getFirst();
+
+        assertThat(new ComicStorageMetricTypeResolver().yearlyBreakdown(garfield)).containsExactly(Map.of("year", 2023, "bytes", 500.0, "imageCount", 7));
     }
 }
