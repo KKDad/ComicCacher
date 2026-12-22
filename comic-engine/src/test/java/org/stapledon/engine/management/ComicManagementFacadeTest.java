@@ -15,8 +15,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -28,6 +30,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -35,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicDownloadRequest;
@@ -174,25 +178,6 @@ class ComicManagementFacadeTest {
     }
 
     @Test
-    void shouldGetComicByName() {
-        // Act
-        Optional<ComicItem> comic = facade.getComicByName("Test Comic");
-
-        // Assert
-        assertThat(comic.isPresent()).isTrue();
-        assertThat(comic.get()).isEqualTo(testComic);
-    }
-
-    @Test
-    void shouldReturnEmptyWhenComicNameIsNull() {
-        // Act
-        Optional<ComicItem> comic = facade.getComicByName(null);
-
-        // Assert
-        assertThat(comic.isPresent()).isFalse();
-    }
-
-    @Test
     void shouldHandleComicItemWithNullName() {
         // Arrange - create comic with null name
         ComicItem nullNameComic = ComicItem.builder().id(123).name(null).build();
@@ -212,7 +197,6 @@ class ComicManagementFacadeTest {
         // Act and Assert - this shouldn't throw an NPE
         assertThat(nullNameFacade.getAllComics().size()).isEqualTo(1);
         assertThat(nullNameFacade.getComic(123).get()).isEqualTo(nullNameComic);
-        assertThat(nullNameFacade.getComicByName("AnyName").stream().count()).isEqualTo(0);
     }
 
     @Test
@@ -348,25 +332,6 @@ class ComicManagementFacadeTest {
     }
 
     @Test
-    void shouldGetComicStripFromDate() {
-        // Arrange
-        LocalDate from = LocalDate.now().minusDays(15);
-        LocalDate next = LocalDate.now().minusDays(14);
-        ImageDto imageDto = new ImageDto();
-
-        when(storageFacade.getNextDateWithComic(any(ComicIdentifier.class), eq(from))).thenReturn(Optional.of(next));
-        when(storageFacade.getComicStripInfo(any(ComicIdentifier.class), eq(next))).thenReturn(Optional.of(imageDto));
-
-        // Act
-        ComicNavigationResult result = facade.getComicStrip(1, Direction.FORWARD, from);
-
-        // Assert
-        assertThat(result.isFound()).isTrue();
-        assertThat(result.getImage()).isNotNull();
-        assertThat(result.getImage()).isEqualTo(imageDto);
-    }
-
-    @Test
     void shouldGetComicStripOnDate() {
         // Arrange
         LocalDate date = LocalDate.now();
@@ -398,7 +363,7 @@ class ComicManagementFacadeTest {
     }
 
     @Test
-    void shouldUpdateAllComics() {
+    void shouldDownloadAndSaveEveryComicOfADate() {
         // Arrange
         ComicDownloadRequest request = ComicDownloadRequest.builder().comicId(1).comicName("Test Comic")
                 .source("gocomics").sourceIdentifier("testcomic").date(LocalDate.now()).build();
@@ -417,10 +382,10 @@ class ComicManagementFacadeTest {
                 .thenReturn(SaveResult.saved());
 
         // Act
-        boolean updated = facade.updateAllComics();
+        List<ComicDownloadResult> results = facade.updateComicsForDate(LocalDate.now(), null);
 
         // Assert
-        assertThat(updated).isTrue();
+        assertThat(results).containsExactly(result);
         verify(storageFacade).comicStripExists(any(ComicIdentifier.class), any());
         verify(downloaderFacade).downloadComic(any());
         verify(storageFacade).saveComicStripWithResult(any(ComicIdentifier.class), any(),
@@ -429,34 +394,38 @@ class ComicManagementFacadeTest {
     }
 
     @Test
-    void shouldUpdateSingleComic() {
-        // Arrange
-        ComicDownloadResult result = ComicDownloadResult.builder().request(ComicDownloadRequest.builder().build())
-                .successful(true).imageData(testImageData).build();
-
-        when(downloaderFacade.downloadComic(any())).thenReturn(result);
-        when(storageFacade.saveComicStripWithResult(any(ComicIdentifier.class), any(), any(ComicSaveData.class)))
-                .thenReturn(SaveResult.saved());
-
-        // Act
-        boolean updated = facade.updateComic(1);
-
-        // Assert
-        assertThat(updated).isTrue();
-        verify(downloaderFacade).downloadComic(any());
-        verify(storageFacade).saveComicStripWithResult(any(ComicIdentifier.class), any(),
-                argThat((ComicSaveData data) -> data.imageData() == testImageData));
-        verify(configFacade).saveComicConfig(any());
-    }
-
-    @Test
-    void updateComicReturnsFalseWhenDownloadFails() {
+    void downloadComicForDateSavesNothingWhenTheDownloadFails() {
         ComicDownloadResult failed = ComicDownloadResult.failure(ComicDownloadRequest.builder().build(), "HTTP 503");
         when(downloaderFacade.downloadComic(any())).thenReturn(failed);
 
-        // The interface promises false on failure; this used to return true regardless
-        assertThat(facade.updateComic(1)).isFalse();
+        assertThat(facade.downloadComicForDate(testComic, LocalDate.now(), false)).contains(failed);
         verify(storageFacade, never()).saveComicStripWithResult(any(ComicIdentifier.class), any(), any(ComicSaveData.class));
+    }
+
+    // 2026-10-08 is a Thursday
+    static Stream<Arguments> comicsForThursday() {
+        return Stream.of(
+                Arguments.of("active, published every day", true, null, true),
+                Arguments.of("active, no publication days listed", true, List.of(), true),
+                Arguments.of("active, published on Thursdays", true, List.of(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), true),
+                Arguments.of("active, not published on Thursdays", true, List.of(DayOfWeek.SUNDAY), false),
+                Arguments.of("inactive", false, null, false),
+                Arguments.of("inactive, published on Thursdays", false, List.of(DayOfWeek.THURSDAY), false));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("comicsForThursday")
+    void updateComicsForDateSkipsInactiveComicsAndNonPublicationDays(String name, boolean active, List<DayOfWeek> publicationDays, boolean downloaded) {
+        LocalDate thursday = LocalDate.of(2026, 10, 8);
+        facade.updateComic(1, current -> current.toBuilder().active(active).publicationDays(publicationDays).build());
+        if (downloaded) {
+            when(downloaderFacade.downloadComic(any())).thenAnswer(invocation -> ComicDownloadResult.failure(invocation.getArgument(0), "HTTP 503"));
+        }
+
+        List<ComicDownloadResult> results = facade.updateComicsForDate(thursday, null);
+
+        assertThat(results).hasSize(downloaded ? 1 : 0);
+        verify(downloaderFacade, times(downloaded ? 1 : 0)).downloadComic(any());
     }
 
     @Test
@@ -487,7 +456,6 @@ class ComicManagementFacadeTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("2026-09-24")
                 .hasRootCauseMessage("config unreadable");
-        assertThat(facade.updateAllComics()).isFalse();
     }
 
     @Test
@@ -501,7 +469,7 @@ class ComicManagementFacadeTest {
                 .thenReturn(SaveResult.ioError("disk full"));
 
         // Act
-        facade.updateComic(1);
+        facade.downloadComicForDate(testComic, LocalDate.now(), false);
 
         // Assert - the downloader's SUCCESS record is replaced with STORAGE_ERROR, and newest is not advanced
         ArgumentCaptor<ComicRetrievalRecord> record = ArgumentCaptor.forClass(ComicRetrievalRecord.class);
@@ -515,19 +483,6 @@ class ComicManagementFacadeTest {
     // Moved the reconcile test to a separate test class to avoid
     // UnnecessaryStubbingException
     // See ComicManagementFacadeReconcileTest.java
-
-    @Test
-    void shouldPurgeOldImages() {
-        // Arrange
-        when(storageFacade.purgeOldImages(any(ComicIdentifier.class), anyInt())).thenReturn(true);
-
-        // Act
-        boolean purged = facade.purgeOldImages(7);
-
-        // Assert
-        assertThat(purged).isTrue();
-        verify(storageFacade).purgeOldImages(any(ComicIdentifier.class), eq(7));
-    }
 
     @Test
     void shouldGetNewestDateWithComic() {
@@ -715,43 +670,6 @@ class ComicManagementFacadeTest {
 
         assertThat(result).isPresent();
         assertThat(result.get()).isEqualTo(onlyDate);
-    }
-
-    // =========================================================================
-    // Navigation
-    // =========================================================================
-
-    @Test
-    void shouldNavigateBackwardConsecutively() {
-        // Arrange: 3 days of comics
-        LocalDate today = LocalDate.now();
-        LocalDate yesterday = today.minusDays(1);
-        LocalDate dayBeforeYesterday = today.minusDays(2);
-
-        ImageDto img2 = ImageDto.builder().imageDate(yesterday).build();
-        ImageDto img3 = ImageDto.builder().imageDate(dayBeforeYesterday).build();
-
-        // 1. From today, previous is yesterday
-        when(storageFacade.getPreviousDateWithComic(any(ComicIdentifier.class), eq(today)))
-                .thenReturn(Optional.of(yesterday));
-        when(storageFacade.getComicStripInfo(any(ComicIdentifier.class), eq(yesterday))).thenReturn(Optional.of(img2));
-
-        // 2. From yesterday, previous is dayBeforeYesterday
-        when(storageFacade.getPreviousDateWithComic(any(ComicIdentifier.class), eq(yesterday)))
-                .thenReturn(Optional.of(dayBeforeYesterday));
-        when(storageFacade.getComicStripInfo(any(ComicIdentifier.class), eq(dayBeforeYesterday)))
-                .thenReturn(Optional.of(img3));
-
-        // Act & Assert
-        // First navigation back
-        ComicNavigationResult res1 = facade.getComicStrip(1, Direction.BACKWARD, today);
-        assertThat(res1.isFound()).isTrue();
-        assertThat(res1.getCurrentDate()).isEqualTo(yesterday);
-
-        // Second navigation back
-        ComicNavigationResult res2 = facade.getComicStrip(1, Direction.BACKWARD, yesterday);
-        assertThat(res2.isFound()).isTrue();
-        assertThat(res2.getCurrentDate()).isEqualTo(dayBeforeYesterday);
     }
 
     // =========================================================================
@@ -963,8 +881,7 @@ class ComicManagementFacadeTest {
         INDEXED_DAILY_RUN,
         LATEST_INDEXED,
         INDEXED_STRIP,
-        ONE_DATE,
-        SINGLE_COMIC
+        ONE_DATE
     }
 
     /** Runs a download of a strip dated {@code date}, doing {@code meanwhile} while the source is answering. */
@@ -982,12 +899,12 @@ class ComicManagementFacadeTest {
         switch (path) {
             case DAILY_RUN -> {
                 when(downloaderFacade.downloadComic(any())).thenAnswer(answer);
-                facade.updateComicsForDate(date);
+                facade.updateComicsForDate(date, null);
             }
             case INDEXED_DAILY_RUN -> {
                 when(downloaderFacade.isIndexedSource("gocomics")).thenReturn(true);
                 when(downloaderFacade.downloadLatestStrip(any())).thenAnswer(answer);
-                facade.updateComicsForDate(date);
+                facade.updateComicsForDate(date, null);
             }
             case LATEST_INDEXED -> {
                 when(downloaderFacade.downloadLatestStrip(any())).thenAnswer(answer);
@@ -997,14 +914,10 @@ class ComicManagementFacadeTest {
                 when(downloaderFacade.downloadStrip(any(), eq(7))).thenAnswer(answer);
                 facade.downloadComicByStripNumber(snapshot, 7);
             }
-            case ONE_DATE -> {
-                when(downloaderFacade.downloadComic(any())).thenAnswer(answer);
-                facade.downloadComicForDate(snapshot, date, true);
-            }
-            // SINGLE_COMIC
+            // ONE_DATE
             default -> {
                 when(downloaderFacade.downloadComic(any())).thenAnswer(answer);
-                facade.updateComic(1);
+                facade.downloadComicForDate(snapshot, date, true);
             }
         }
     }

@@ -53,7 +53,7 @@ class ImageMetadataJobIT extends AbstractBatchJobIntegrationTest {
         log.info("Setting up test images for ImageMetadataJob tests");
 
         // Only a configured comic's strips get metadata
-        if (managementFacade.getComicByName("TestComic").isEmpty()) {
+        if (managementFacade.getAllComics().stream().noneMatch(comic -> "TestComic".equalsIgnoreCase(comic.getName()))) {
             managementFacade.createComic(ComicItem.builder().name("TestComic").build());
         }
 

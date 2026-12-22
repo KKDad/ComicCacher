@@ -10,7 +10,6 @@ import java.util.function.UnaryOperator;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicNavigationResult;
-import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.StripLoaderKey;
 import org.stapledon.common.util.Direction;
@@ -33,11 +32,6 @@ public interface ManagementFacade {
     Optional<ComicItem> getComic(int comicId);
 
     /**
-     * Gets a specific comic by its name.
-     */
-    Optional<ComicItem> getComicByName(String comicName);
-
-    /**
      * Creates a new comic with the provided details.
      * Returns the created comic if successful, empty otherwise.
      */
@@ -49,18 +43,6 @@ public interface ManagementFacade {
      * Returns the comic as saved, or empty when it doesn't exist.
      */
     Optional<ComicItem> updateComic(int comicId, UnaryOperator<ComicItem> change);
-
-    /**
-     * Updates a specific comic by downloading its latest strip.
-     * Returns true if the comic was successfully updated, false otherwise.
-     */
-    boolean updateComic(int comicId);
-
-    /**
-     * Updates a specific comic by downloading its latest strip.
-     * Returns true if the comic was successfully updated, false otherwise.
-     */
-    boolean updateComic(String comicName);
 
     /**
      * Deletes a comic and its strips.
@@ -77,23 +59,9 @@ public interface ManagementFacade {
     ComicNavigationResult getComicStrip(int comicId, Direction direction);
 
     /**
-     * Gets a comic strip for the specified comic in the given direction,
-     * starting from the specified date.
-     * Returns a ComicNavigationResult with image data if found, or boundary
-     * information if not.
-     */
-    ComicNavigationResult getComicStrip(int comicId, Direction direction, LocalDate from);
-
-    /**
      * Gets a comic strip for the specified comic on the exact date requested.
      */
     Optional<ImageDto> getComicStripOnDate(int comicId, LocalDate date);
-
-    /**
-     * Gets a comic strip for the specified comic by name on the exact date
-     * requested.
-     */
-    Optional<ImageDto> getComicStripOnDate(String comicName, LocalDate date);
 
     /**
      * Gets a comic strip for the specified comic on the exact date requested,
@@ -116,36 +84,10 @@ public interface ManagementFacade {
     Optional<ImageDto> getAvatar(int comicId);
 
     /**
-     * Gets the avatar image for the specified comic by name.
-     */
-    Optional<ImageDto> getAvatar(String comicName);
-
-    /**
-     * Updates all comics by downloading the latest strips.
-     * Returns true if all comics were successfully updated, false otherwise.
-     */
-    boolean updateAllComics();
-
-    /**
-     * Updates all comics by downloading strips for the specified date.
-     * Downloads and saves each comic strip to disk.
-     */
-    List<ComicDownloadResult> updateComicsForDate(LocalDate date);
-
-    /**
      * Updates comics by downloading strips for the specified date, filtered by source.
-     * When sourceFilter is null or "ALL", downloads from all sources (same as {@link #updateComicsForDate(LocalDate)}).
+     * When sourceFilter is null or "ALL", downloads from all sources.
      */
     List<ComicDownloadResult> updateComicsForDate(LocalDate date, String sourceFilter);
-
-    /**
-     * Downloads and saves a specific comic strip for the specified date.
-     * This is more efficient for backfill operations where the comic is already
-     * known and pre-validated, as it bypasses the full comics list iteration.
-     */
-    default Optional<ComicDownloadResult> downloadComicForDate(ComicItem comic, LocalDate date) {
-        return downloadComicForDate(comic, date, false);
-    }
 
     /**
      * Downloads and saves a specific comic strip for the specified date. The result's {@code saveOutcome} says whether the image was saved or skipped as a
@@ -173,12 +115,6 @@ public interface ManagementFacade {
     void refreshComicList();
 
     /**
-     * Purges old comic images that are older than the specified number of days.
-     * Returns true if the purge was successful, false otherwise.
-     */
-    boolean purgeOldImages(int daysToKeep);
-
-    /**
      * Gets a window of strips centered on a date.
      * Returns up to `before` older strips + the center strip + up to `after` newer strips,
      * in chronological order.
@@ -199,16 +135,6 @@ public interface ManagementFacade {
      * Gets the oldest date with a comic strip for the specified comic.
      */
     Optional<LocalDate> getOldestDateWithComic(int comicId);
-
-    /**
-     * Gets retrieval records for a specific comic.
-     */
-    List<ComicRetrievalRecord> getRetrievalRecords(String comicName, int limit);
-
-    /**
-     * Gets retrieval summary statistics.
-     */
-    Map<String, Object> getRetrievalSummary(LocalDate fromDate, LocalDate toDate);
 
     /**
      * Purges old retrieval records.

@@ -230,34 +230,6 @@ public class ComicIndexService {
         }
     }
 
-    /**
-     * Remove a date from the index (e.g., when an image is deleted).
-     */
-    public void removeDateFromIndex(int comicId, String comicName, LocalDate date) {
-        ReadWriteLock lock = getLock(comicId);
-        lock.writeLock().lock();
-        try {
-            ComicDateIndex index = indexCache.get(comicId);
-            if (index == null) {
-                return;
-            }
-
-            List<LocalDate> dates = new ArrayList<>(index.getAvailableDates());
-            if (dates.remove(date)) {
-                ComicDateIndex updated = withDates(index, dates);
-                try {
-                    saveIndex(updated, comicName);
-                } catch (IOException e) {
-                    log.error("Failed to persist index after removing date {} for {}", date, comicName, e);
-                    throw new RuntimeException("Failed to persist index to disk", e);
-                }
-                indexCache.put(comicId, updated);
-            }
-        } finally {
-            lock.writeLock().unlock();
-        }
-    }
-
     /** A changed copy, so readers of the cached index never see a change that isn't saved. */
     private ComicDateIndex withDates(ComicDateIndex index, List<LocalDate> dates) {
         return ComicDateIndex.builder().comicId(index.getComicId()).comicName(index.getComicName()).availableDates(dates)

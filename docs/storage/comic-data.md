@@ -81,7 +81,6 @@ The `availableDates` list is always maintained in sorted order. `ComicIndexServi
 - **`getNewestDate(comicId, comicName)`** -- returns the last element
 - **`getOldestDate(comicId, comicName)`** -- returns the first element
 - **`addDateToIndex(comicId, comicName, date)`** -- inserts at the correct sorted position (no-op if already present)
-- **`removeDateFromIndex(comicId, comicName, date)`** -- removes a date (used during purge)
 
 ### Lazy Load and In-Memory Cache
 

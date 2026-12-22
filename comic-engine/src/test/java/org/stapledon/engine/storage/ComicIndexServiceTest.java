@@ -9,9 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -27,7 +24,6 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
@@ -258,21 +254,14 @@ class ComicIndexServiceTest {
     private static final LocalDate D1 = LocalDate.of(2023, 1, 1);
     private static final LocalDate D2 = LocalDate.of(2023, 1, 2);
 
-    static Stream<Arguments> indexChanges() {
-        return Stream.of(
-                Arguments.of("add", (Consumer<ComicIndexService>) service -> service.addDateToIndex(1, "TestComic", D2)),
-                Arguments.of("remove", (Consumer<ComicIndexService>) service -> service.removeDateFromIndex(1, "TestComic", D1)));
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @MethodSource("indexChanges")
-    void aChangeThatIsNotSavedIsNotKeptInMemory(String name, Consumer<ComicIndexService> change) throws IOException {
+    @Test
+    void aDateThatIsNotSavedIsNotKeptInMemory() throws IOException {
         setupIndex(1, "TestComic", List.of(D1));
         assertThat(indexService.getAvailableDates(1, "TestComic")).containsExactly(D1);
         Path comicDir = tempDir.resolve("TestComic");
 
         permissions(comicDir, "r-x------");
-        assertThatThrownBy(() -> change.accept(indexService)).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> indexService.addDateToIndex(1, "TestComic", D2)).isInstanceOf(RuntimeException.class);
         permissions(comicDir, "rwx------");
 
         assertThat(indexService.getAvailableDates(1, "TestComic")).containsExactly(D1);

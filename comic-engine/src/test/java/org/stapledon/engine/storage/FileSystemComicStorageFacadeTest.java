@@ -23,7 +23,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -31,6 +30,7 @@ import java.util.Optional;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
+import org.stapledon.common.dto.ComicSaveData;
 import org.stapledon.common.dto.DuplicateValidationResult;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
@@ -86,7 +86,7 @@ class FileSystemComicStorageFacadeTest {
 
         storageFacade = new FileSystemComicStorageFacade(cacheProperties, imageValidationService,
                 duplicateValidationService, duplicateHashCacheService, imageAnalysisService, imageMetadataRepository,
-                comicIndexService, Clock.systemDefaultZone());
+                comicIndexService);
 
         // Create test directory structure
         createTestDirectoryStructure();
@@ -156,7 +156,7 @@ class FileSystemComicStorageFacadeTest {
         byte[] imageData = "Test image data".getBytes();
 
         // Act
-        boolean result = storageFacade.saveComicStrip(COMIC_IDENTIFIER, date, imageData);
+        boolean result = storageFacade.saveComicStripWithResult(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert
         assertThat(result).isTrue();
@@ -370,7 +370,7 @@ class FileSystemComicStorageFacadeTest {
         byte[] imageData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
 
         // Act
-        boolean result = storageFacade.saveComicStrip(COMIC_IDENTIFIER, date, imageData);
+        boolean result = storageFacade.saveComicStripWithResult(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert
         assertThat(result).isTrue();
@@ -402,7 +402,7 @@ class FileSystemComicStorageFacadeTest {
                         "/path/to/duplicate.png"));
 
         // Act
-        boolean result = storageFacade.saveComicStrip(COMIC_IDENTIFIER, date, imageData);
+        boolean result = storageFacade.saveComicStripWithResult(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert
         assertThat(result).isTrue(); // Returns true because download was successful
@@ -428,7 +428,7 @@ class FileSystemComicStorageFacadeTest {
                 .thenReturn(ImageValidationResult.failure("Validation failed"));
 
         // Act
-        boolean result = storageFacade.saveComicStrip(COMIC_IDENTIFIER, date, imageData);
+        boolean result = storageFacade.saveComicStripWithResult(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert
         assertThat(result).isFalse();

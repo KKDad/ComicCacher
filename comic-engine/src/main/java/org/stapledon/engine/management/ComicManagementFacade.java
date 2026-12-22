@@ -127,19 +127,6 @@ public class ComicManagementFacade implements ManagementFacade {
         return Optional.ofNullable(comics.get(comicId));
     }
 
-    @Override
-    public Optional<ComicItem> getComicByName(String comicName) {
-        if (comicName == null) {
-            return Optional.empty();
-        }
-
-        return comics.values().stream()
-                .filter(comic -> Optional.ofNullable(comic.getName())
-                                        .map(name -> name.equalsIgnoreCase(comicName))
-                                        .orElse(false))
-                .findFirst();
-    }
-
     /**
      * {@inheritDoc}
      * <p>
@@ -168,42 +155,6 @@ public class ComicManagementFacade implements ManagementFacade {
                 return changed == current ? current : persist(changed);
             });
         }
-    }
-
-    @Override
-    public boolean updateComic(int comicId) {
-        // Check if comic exists, return false if not
-        Optional<ComicItem> comicOpt = getComic(comicId);
-        if (comicOpt.isEmpty()) {
-            log.warn("Comic with ID {} not found, cannot update", comicId);
-            return false;
-        }
-
-        try {
-            ComicItem comic = comicOpt.get();
-            // Create download request
-            ComicDownloadRequest request = ComicDownloadRequest.builder().comicId(comic.getId())
-                    .comicName(comic.getName()).source(comic.getSource())
-                    .sourceIdentifier(comic.getSourceIdentifier()).date(LocalDate.now(clock)).build();
-
-            // Download the comic
-            ComicDownloadResult result = downloaderFacade.downloadComic(request);
-
-            if (!result.isSuccessful()) {
-                // The strategy already logged the cause at the right level
-                log.debug("Failed to download comic {}: {}", comic.getName(), result.getErrorMessage());
-                return false;
-            }
-            return saveDownloadedStrip(comic, request.getDate(), result).isPresent();
-        } catch (Exception e) {
-            log.error("Error occurred while updating comic with ID {}", comicId, e);
-            return false;
-        }
-    }
-
-    @Override
-    public boolean updateComic(String comicName) {
-        return getComicByName(comicName).map(comic -> updateComic(comic.getId())).orElse(false);
     }
 
     /**
@@ -301,13 +252,6 @@ public class ComicManagementFacade implements ManagementFacade {
                 .orElseGet(() -> ComicNavigationResult.notFound("NO_COMICS_AVAILABLE", null, null, null));
     }
 
-    @Override
-    public ComicNavigationResult getComicStrip(int comicId, Direction direction, LocalDate from) {
-        return getComic(comicId)
-                .map(comic -> getComicStripInternal(comicId, comic.getName(), direction, from))
-                .orElseGet(() -> ComicNavigationResult.notFound("NO_COMICS_AVAILABLE", from, null, null));
-    }
-
     private ComicNavigationResult getComicStripForDirection(ComicItem comic, Direction direction) {
         try {
             ComicIdentifier identifier = ComicIdentifier.from(comic);
@@ -333,73 +277,9 @@ public class ComicManagementFacade implements ManagementFacade {
         }
     }
 
-    /**
-     * Internal implementation of getComicStrip.
-     */
-    private ComicNavigationResult getComicStripInternal(int comicId, String comicName, Direction direction,
-            LocalDate from) {
-        log.debug("getComicStrip: comicId={}, comicName={}, direction={}, from={}", comicId, comicName, direction, from);
-
-        ComicIdentifier identifier = new ComicIdentifier(comicId, comicName);
-
-        try {
-            // Get the next/previous date
-            Optional<LocalDate> dateOpt = direction == Direction.FORWARD
-                    ? storageFacade.getNextDateWithComic(identifier, from)
-                    : storageFacade.getPreviousDateWithComic(identifier, from);
-
-            log.debug("get{}DateWithComic returned: {} (from: {})",
-                    direction == Direction.FORWARD ? "Next" : "Previous",
-                    dateOpt.orElse(null), from);
-
-            if (dateOpt.isEmpty()) {
-                String reason = direction == Direction.FORWARD ? "AT_END" : "AT_BEGINNING";
-                log.debug("No comic found going {} from {}, reason={}", direction, from, reason);
-
-                // Get the nearest dates for navigation hints
-                LocalDate nearestPrev = storageFacade.getPreviousDateWithComic(identifier, from).orElse(null);
-                LocalDate nearestNext = storageFacade.getNextDateWithComic(identifier, from).orElse(null);
-
-                log.debug("Returning navigation result: found=false, currentDate=null, nearestPrev={}, nearestNext={}",
-                        nearestPrev, nearestNext);
-                return ComicNavigationResult.notFound(reason, from, nearestPrev, nearestNext);
-            }
-
-            // Get the image for the found date
-            LocalDate targetDate = dateOpt.get();
-            log.debug("Found comic at {}, loading image and calculating boundaries...", targetDate);
-
-            return storageFacade.getComicStripInfo(identifier, targetDate)
-                    .map(image -> {
-                        // Get boundary dates for navigation hints
-                        LocalDate nearestPrev = storageFacade.getPreviousDateWithComic(identifier, targetDate)
-                                .orElse(null);
-                        LocalDate nearestNext = storageFacade.getNextDateWithComic(identifier, targetDate)
-                                .orElse(null);
-
-                        log.debug("Returning navigation result: found=true, currentDate={}, nearestPrev={}, nearestNext={}",
-                                targetDate, nearestPrev, nearestNext);
-                        return ComicNavigationResult.found(image, nearestPrev, nearestNext);
-                    })
-                    .orElseGet(() -> {
-                        log.warn("Image date exists but image couldn't be loaded for {} on {}", comicName, targetDate);
-                        return ComicNavigationResult.notFound("ERROR", targetDate, null, null);
-                    });
-        } catch (Exception e) {
-            log.error("Error retrieving comic strip for {}", comicName, e);
-            return ComicNavigationResult.notFound("ERROR", from, null, null);
-        }
-    }
-
     @Override
     public Optional<ImageDto> getComicStripOnDate(int comicId, LocalDate date) {
         return getComic(comicId).flatMap(comic -> storageFacade.getComicStrip(ComicIdentifier.from(comic), date));
-    }
-
-    @Override
-    public Optional<ImageDto> getComicStripOnDate(String comicName, LocalDate date) {
-        return getComicByName(comicName)
-                .flatMap(comic -> storageFacade.getComicStrip(ComicIdentifier.from(comic), date));
     }
 
     @Override
@@ -476,27 +356,6 @@ public class ComicManagementFacade implements ManagementFacade {
     @Override
     public Optional<ImageDto> getAvatar(int comicId) {
         return getComic(comicId).flatMap(comic -> storageFacade.getAvatar(ComicIdentifier.from(comic)));
-    }
-
-    @Override
-    public Optional<ImageDto> getAvatar(String comicName) {
-        return getComicByName(comicName).flatMap(comic -> storageFacade.getAvatar(ComicIdentifier.from(comic)));
-    }
-
-    @Override
-    public boolean updateAllComics() {
-        try {
-            updateComicsForDate(LocalDate.now(clock));
-            return true;
-        } catch (Exception e) {
-            log.error("Error occurred while updating all comics", e);
-            return false;
-        }
-    }
-
-    @Override
-    public List<ComicDownloadResult> updateComicsForDate(LocalDate date) {
-        return updateComicsForDate(date, null);
     }
 
     @Override
@@ -821,21 +680,6 @@ public class ComicManagementFacade implements ManagementFacade {
     }
 
     @Override
-    public boolean purgeOldImages(int daysToKeep) {
-        boolean allSucceeded = true;
-
-        for (ComicItem comic : comics.values()) {
-            boolean success = storageFacade.purgeOldImages(ComicIdentifier.from(comic), daysToKeep);
-            if (!success) {
-                log.error("Failed to purge old images for comic {}", comic.getName());
-                allSucceeded = false;
-            }
-        }
-
-        return allSucceeded;
-    }
-
-    @Override
     public List<ComicNavigationResult> getStripWindow(int comicId, LocalDate center, int before, int after) {
         return getComic(comicId)
                 .map(comic -> {
@@ -896,16 +740,6 @@ public class ComicManagementFacade implements ManagementFacade {
     @Override
     public Optional<LocalDate> getOldestDateWithComic(int comicId) {
         return getComic(comicId).flatMap(comic -> storageFacade.getOldestDateWithComic(ComicIdentifier.from(comic)));
-    }
-
-    @Override
-    public List<ComicRetrievalRecord> getRetrievalRecords(String comicName, int limit) {
-        return retrievalStatusService.getRetrievalRecords(comicName, null, null, null, limit);
-    }
-
-    @Override
-    public Map<String, Object> getRetrievalSummary(LocalDate fromDate, LocalDate toDate) {
-        return retrievalStatusService.getRetrievalSummary(fromDate, toDate);
     }
 
     @Override
