@@ -11,7 +11,7 @@ interface ReadingListDrawerProps {
 }
 
 export function ReadingListDrawer({ comicId }: ReadingListDrawerProps) {
-  const { comics, navigateToComic, isLoading } = useReadingList(comicId);
+  const { comics, navigateToComic, isLoading } = useReadingList();
 
   return (
     <Sheet>

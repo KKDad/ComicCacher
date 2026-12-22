@@ -43,11 +43,8 @@ function createScheduler(overrides?: Partial<BatchSchedulerInfo>): BatchSchedule
     cronExpression: '0 0 6 * * ?',
     timezone: 'America/Toronto',
     nextRunTime: new Date(Date.now() + 3_600_000 * 14).toISOString(),
-    enabled: true,
     paused: false,
     description: null,
-    lastToggled: null,
-    toggledBy: null,
     availableParameters: [],
     ...overrides,
   };
@@ -59,24 +56,8 @@ function createExecution(overrides?: Partial<BatchJob>): BatchJob {
     jobName: 'ComicDownloadJob',
     status: 'COMPLETED' as BatchStatusEnum,
     startTime: new Date(Date.now() - 3_600_000).toISOString(),
-    endTime: new Date(Date.now() - 3_500_000).toISOString(),
     durationMs: 100_000,
-    exitCode: 'COMPLETED',
     exitDescription: null,
-    steps: [
-      {
-        stepName: 'comicRetrievalStep',
-        status: 'COMPLETED' as BatchStatusEnum,
-        readCount: 50,
-        writeCount: 50,
-        filterCount: 0,
-        skipCount: 2,
-        commitCount: 50,
-        rollbackCount: 0,
-        startTime: null,
-        endTime: null,
-      },
-    ],
     ...overrides,
   };
 }
@@ -407,7 +388,7 @@ describe('JobCard', () => {
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: /show details/i }));
-    // The main card badge renders RUNNING from getStatusBadge, the details section uses getSmallStatusBadge
+    // The main card badge renders RUNNING from getStatusBadge, the details section uses getRunBadge
     const runningBadges = screen.getAllByText('RUNNING');
     expect(runningBadges.length).toBeGreaterThanOrEqual(1);
   });
@@ -444,7 +425,6 @@ describe('JobCard', () => {
         scheduler={createScheduler()}
         recentExecutions={[createExecution({
           startTime: fiveMinutesAgo,
-          endTime: new Date(Date.now() - 200_000).toISOString(),
         })]}
       />,
     );
@@ -466,7 +446,6 @@ describe('JobCard', () => {
           name: 'source',
           label: 'Source Filter',
           type: 'ENUM' as BatchJobParameterType,
-          required: false,
           defaultValue: 'ALL',
           options: [
             { value: 'ALL', label: 'All Sources' },
@@ -495,7 +474,6 @@ describe('JobCard', () => {
           name: 'source',
           label: 'Source Filter',
           type: 'ENUM' as BatchJobParameterType,
-          required: false,
           defaultValue: 'ALL',
           options: [
             { value: 'ALL', label: 'All Sources' },

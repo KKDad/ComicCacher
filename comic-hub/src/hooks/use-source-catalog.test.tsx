@@ -52,7 +52,7 @@ describe('useSourceCatalog', () => {
     expect(fetchNextPage).toHaveBeenCalled();
     expect(result.current.isLoading).toBe(true);
     const getNextPageParam = vi.mocked(useInfiniteGetSourceCatalogQuery).mock.lastCall?.[1].getNextPageParam as (page: GetSourceCatalogQuery) => unknown;
-    const more = mockCatalogSource([], { catalog: { totalCount: 900, pageInfo: { hasNextPage: true, endCursor: 'abc' }, edges: [] } });
+    const more = mockCatalogSource([], { catalog: { pageInfo: { hasNextPage: true, endCursor: 'abc' }, edges: [] } });
     expect(getNextPageParam({ source: more })).toEqual({ after: 'abc' });
     expect(getNextPageParam({ source: mockCatalogSource([]) })).toBeUndefined();
   });

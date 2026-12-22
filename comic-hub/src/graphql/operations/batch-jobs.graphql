@@ -5,15 +5,11 @@ query GetBatchSchedulers {
     description
     timezone
     nextRunTime
-    enabled
     paused
-    lastToggled
-    toggledBy
     availableParameters {
       name
       label
       type
-      required
       defaultValue
       options {
         value
@@ -29,22 +25,8 @@ query GetRecentBatchJobs($count: Int = 10) {
     jobName
     status
     startTime
-    endTime
     durationMs
-    exitCode
     exitDescription
-    steps {
-      stepName
-      status
-      readCount
-      writeCount
-      filterCount
-      skipCount
-      commitCount
-      rollbackCount
-      startTime
-      endTime
-    }
   }
 }
 

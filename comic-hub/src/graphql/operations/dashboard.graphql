@@ -3,7 +3,6 @@
 # Query for user preferences (favorites and last read dates)
 query GetUserPreferences {
   preferences {
-    username
     favoriteComics
     lastReadDates {
       comicId
@@ -17,12 +16,9 @@ query GetUserPreferences {
 query GetComics($first: Int, $after: String) {
   comics(first: $first, after: $after) {
     edges {
-      cursor
       node {
         id
         name
-        description
-        oldest
         newest
         avatarUrl
         lastStrip {
@@ -33,11 +29,8 @@ query GetComics($first: Int, $after: String) {
     }
     pageInfo {
       hasNextPage
-      hasPreviousPage
-      startCursor
       endCursor
     }
-    totalCount
   }
 }
 
@@ -49,7 +42,6 @@ query GetComic($id: Int!) {
     description
     author
     source
-    sourceIdentifier
     oldest
     newest
     avatarUrl
@@ -58,10 +50,6 @@ query GetComic($id: Int!) {
       date
       width
       height
-    }
-    firstStrip {
-      imageUrl
-      date
     }
   }
 }
@@ -72,8 +60,6 @@ query SearchComics($query: String!) {
     comics {
       id
       name
-      description
-      oldest
       newest
       avatarUrl
       lastStrip {
@@ -163,16 +149,10 @@ query GetStripWindow($comicId: Int!, $center: Date!, $before: Int!, $after: Int!
   }
 }
 
-# Query for a random strip
+# Query for a random strip's date
 query GetRandomStrip($comicId: Int) {
   randomStrip(comicId: $comicId) {
     date
-    available
-    imageUrl
-    width
-    height
-    transcript
-    altText
   }
 }
 
@@ -216,7 +196,6 @@ query GetComicsForDate($first: Int, $after: String, $date: Date!) {
         }
       }
     }
-    totalCount
   }
 }
 
@@ -232,13 +211,7 @@ query GetCombinedMetrics {
         comicName
         totalBytes
         imageCount
-        yearlyBreakdown {
-          year
-          bytes
-          imageCount
-        }
       }
-      lastUpdated
     }
     access {
       totalAccesses
@@ -250,7 +223,6 @@ query GetCombinedMetrics {
         averageAccessTimeMs
         lastAccessed
       }
-      lastUpdated
     }
     lastUpdated
   }

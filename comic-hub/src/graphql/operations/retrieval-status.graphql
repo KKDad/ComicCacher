@@ -25,7 +25,6 @@ query GetRetrievalHealth($days: Int, $errorLimit: Int) {
       jobName
       status
       startTime
-      endTime
       durationMs
     }
     sources {

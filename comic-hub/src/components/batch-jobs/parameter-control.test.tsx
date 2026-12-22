@@ -9,7 +9,6 @@ function createParam(overrides: Partial<BatchJobParameter> & Pick<BatchJobParame
   return {
     name: 'testParam',
     label: 'Test Parameter',
-    required: false,
     defaultValue: null,
     options: null,
     ...overrides,
