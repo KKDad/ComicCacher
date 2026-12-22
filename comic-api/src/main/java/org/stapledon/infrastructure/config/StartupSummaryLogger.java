@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.config.properties.DownloaderProperties;
+import org.stapledon.engine.batch.BatchJobBaseConfig;
+import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -25,13 +27,11 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class StartupSummaryLogger {
 
-    private static final List<String> JOBS = List.of("comic-download", "comic-backfill", "avatar-backfill", "image-backfill", "metrics-archive",
-            "record-purge");
-
     private final Environment environment;
     private final BuildVersion buildVersion;
     private final CacheProperties cacheProperties;
     private final DownloaderProperties downloaderProperties;
+    private final List<DailyJobScheduler> schedulers;
 
     @EventListener(ApplicationReadyEvent.class)
     public void logSummary() {
@@ -44,10 +44,7 @@ public class StartupSummaryLogger {
         log.info("  Cache root: {}", cacheRoot);
         log.info("  Config files: comics={}, users={}, preferences={}", cacheRoot.resolve(cacheProperties.getConfig()).normalize(),
                 cacheRoot.resolve(cacheProperties.getUsersConfig()).normalize(), cacheRoot.resolve(cacheProperties.getPreferencesConfig()).normalize());
-        for (String job : JOBS) {
-            log.info("  Job {}: enabled={}, cron={}", job, environment.getProperty("batch." + job + ".enabled", "false"),
-                    environment.getProperty("batch." + job + ".cron", "-"));
-        }
+        logJobs();
         Map<String, DownloaderProperties.Source> sources = downloaderProperties.getSources() == null ? Map.of()
                 : new TreeMap<>(downloaderProperties.getSources());
         sources.keySet().forEach(source -> {
@@ -61,5 +58,15 @@ public class StartupSummaryLogger {
         String mailHost = environment.getProperty("spring.mail.host");
         log.info("  Mail: {}", StringUtils.hasText(mailHost) ? "configured (" + mailHost + ")" : "not configured, password reset emails are not sent");
         log.info("===================================");
+    }
+
+    /**
+     * One line per job in name order. A job switched off in configuration has no scheduler, so its name comes from {@link BatchJobBaseConfig#KNOWN_JOBS}.
+     */
+    private void logJobs() {
+        Map<String, String> jobs = new TreeMap<>();
+        BatchJobBaseConfig.KNOWN_JOBS.forEach(job -> jobs.put(job, "disabled"));
+        schedulers.forEach(scheduler -> jobs.put(scheduler.getJobName(), "cron=" + scheduler.getCronExpression() + " (" + scheduler.getTimezone() + ")"));
+        jobs.forEach((job, schedule) -> log.info("  Job {}: {}", job, schedule));
     }
 }

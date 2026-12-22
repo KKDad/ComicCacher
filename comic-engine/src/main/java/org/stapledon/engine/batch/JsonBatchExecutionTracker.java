@@ -38,6 +38,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.slf4j.MDC;
 import org.stapledon.common.config.CacheProperties;
@@ -54,7 +55,8 @@ import org.stapledon.engine.batch.dto.BatchStepSummary;
  * Uses gsonWithLocalDate bean for proper OffsetDateTime serialization.
  *
  * <p>Keeps each job's executions from the last {@code batch.tracking.history-days} days (default 30), and always its newest one,
- * so a job that runs rarely still shows its last run. History for a job that no longer exists is dropped. Handles migration from
+ * so a job that runs rarely still shows its last run. History for a job that no longer exists is dropped; a job that is only switched off
+ * in configuration keeps its history. Handles migration from
  * the legacy single-entry format automatically on read.
  *
  * <p>Spring Batch returns {@link LocalDateTime} from {@code JobExecution} and
@@ -84,7 +86,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
 
     /**
      * Constructor with configurable history retention. The jobs are looked up when history is pruned, not at construction: each job
-     * bean depends on this listener.
+     * bean depends on this listener. A job switched off in configuration has no bean, so {@link BatchJobBaseConfig#KNOWN_JOBS} adds its name.
      */
     @Autowired
     public JsonBatchExecutionTracker(
@@ -94,7 +96,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
             Clock clock,
             ObjectProvider<Job> jobs) {
         this(cacheProperties, gson, historyDays, MAX_HISTORY_PER_JOB, clock.getZone().getId(), clock,
-                () -> jobs.stream().map(Job::getName).collect(Collectors.toSet()));
+                () -> Stream.concat(BatchJobBaseConfig.KNOWN_JOBS.stream(), jobs.stream().map(Job::getName)).collect(Collectors.toSet()));
     }
 
     JsonBatchExecutionTracker(CacheProperties cacheProperties, Gson gson, int historyDays, int maxHistoryPerJob, String batchTimezone, Clock clock,

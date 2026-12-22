@@ -107,13 +107,11 @@ class BatchJobResolverIT extends AbstractHttpGraphQlIntegrationTest {
         public List<DailyJobScheduler> schedulers() {
             var comicDownloadJob = Mockito.mock(DailyJobScheduler.class);
             when(comicDownloadJob.getJobName()).thenReturn("ComicDownloadJob");
-            when(comicDownloadJob.getScheduleType()).thenReturn(DailyJobScheduler.ScheduleType.DAILY);
             when(comicDownloadJob.getCronExpression()).thenReturn("0 0 6 * * ?");
             when(comicDownloadJob.getTimezone()).thenReturn("America/Toronto");
 
             var comicBackfillJob = Mockito.mock(DailyJobScheduler.class);
             when(comicBackfillJob.getJobName()).thenReturn("ComicBackfillJob");
-            when(comicBackfillJob.getScheduleType()).thenReturn(DailyJobScheduler.ScheduleType.DAILY);
             when(comicBackfillJob.getCronExpression()).thenReturn("0 0 7 * * ?");
             when(comicBackfillJob.getTimezone()).thenReturn("America/Toronto");
 

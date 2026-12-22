@@ -42,9 +42,6 @@ public class AvatarBackfillJobConfig {
     @Value("${batch.timezone}")
     private String timezone;
 
-    @Value("${batch.avatar-backfill.delay-between-downloads-ms:2000}")
-    private long delayBetweenDownloads;
-
     /**
      * Scheduler for AvatarBackfillJob - runs at configured cron time.
      */
@@ -90,7 +87,7 @@ public class AvatarBackfillJobConfig {
     @Bean
     public Tasklet avatarBackfillTasklet() {
         return (contribution, chunkContext) -> {
-            log.info("Starting avatar backfill job (delay between downloads: {}ms)", delayBetweenDownloads);
+            log.info("Starting avatar backfill job");
 
             long startTime = System.currentTimeMillis();
             int downloaded = managementFacade.downloadMissingAvatars();

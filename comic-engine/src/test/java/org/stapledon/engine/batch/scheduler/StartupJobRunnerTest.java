@@ -138,6 +138,11 @@ class StartupJobRunnerTest {
     static class WeightedSchedulers {
 
         @Bean
+        SchedulerStateService schedulerStateService() {
+            return mock(SchedulerStateService.class);
+        }
+
+        @Bean
         @CatchUpWeight(-10)
         DailyJobScheduler weightedScheduler() {
             return mock(DailyJobScheduler.class);
