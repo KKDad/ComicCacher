@@ -7,12 +7,16 @@ import static org.stapledon.common.dto.ComicRetrievalStatus.RATE_LIMITED;
 import static org.stapledon.common.dto.ComicRetrievalStatus.STORAGE_ERROR;
 import static org.stapledon.common.dto.ComicRetrievalStatus.SUCCESS;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonDeserializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicRetrievalRecord;
+import org.stapledon.common.dto.ComicRetrievalRecordStorage;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.util.GsonUtils;
@@ -20,12 +24,24 @@ import org.stapledon.common.util.GsonUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 class JsonRetrievalStatusRepositoryTest {
@@ -152,5 +168,128 @@ class JsonRetrievalStatusRepositoryTest {
 
     private static OffsetDateTime at(int hour) {
         return OffsetDateTime.parse("2026-10-02T01:00:00Z").plusHours(hour);
+    }
+
+    @Test
+    void recordsSavedWhileTheFileCannotBeReadAreAddedToItLater() throws Exception {
+        repository().saveRecord(attempt(RATE_LIMITED).toBuilder().attemptedAt(at(0)).build());
+        repository().saveRecord(ComicRetrievalRecord.success(8, "Dilbert", LocalDate.of(2026, 10, 1), "gocomics", 100, 2000L));
+        Path file = cacheRoot.resolve("retrieval-status.json");
+        String before = Files.readString(file);
+        JsonRetrievalStatusRepository repository = repository();
+
+        setReadable(file, false);
+        repository.saveRecord(attempt(NETWORK_ERROR).toBuilder().attemptedAt(at(1)).build());
+        repository.saveRecord(attempt(SUCCESS).toBuilder().attemptedAt(at(2)).build());
+        ComicRetrievalRecord deleted = ComicRetrievalRecord.success(9, "Luann", LocalDate.of(2026, 10, 1), "gocomics", 100, 2000L);
+        repository.saveRecord(deleted);
+        assertThat(repository.deleteRecord(deleted.getId())).isTrue();
+        assertThat(repository.getRecords(null, null, null, null, 10)).extracting(ComicRetrievalRecord::getComicName).containsExactly("Garfield");
+
+        setReadable(file, true);
+        assertThat(Files.readString(file)).isEqualTo(before);
+        assertThat(repository.getRecords(null, null, null, null, 10)).extracting(ComicRetrievalRecord::getComicName)
+                .containsExactlyInAnyOrder("Garfield", "Dilbert");
+        // Saved as well, with the history a readable file would have given it
+        assertThat(repository().getRecords("Garfield", null, null, null, 10)).singleElement().satisfies(read -> {
+            assertThat(read.getStatus()).isEqualTo(SUCCESS);
+            assertThat(read.getAttempts()).isEqualTo(3);
+            assertThat(read.getFirstFailure()).isEqualTo(new FirstFailure(RATE_LIMITED, at(0)));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{not json", "null", "{\"records\": null}"})
+    void aCorruptFileIsKeptAsideWhenANewOneIsSaved(String content) throws Exception {
+        Files.writeString(cacheRoot.resolve("retrieval-status.json"), content);
+
+        repository().saveRecord(attempt(SUCCESS));
+
+        assertThat(repository().getRecords(null, null, null, null, 10)).hasSize(1);
+        try (Stream<Path> files = Files.list(cacheRoot)) {
+            assertThat(files.filter(file -> file.getFileName().toString().startsWith("retrieval-status.json.corrupt-"))).singleElement()
+                    .satisfies(aside -> assertThat(Files.readString(aside)).isEqualTo(content));
+        }
+    }
+
+    record Operation(String label, Consumer<JsonRetrievalStatusRepository> run) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    static Stream<Operation> operations() {
+        return Stream.of(
+                new Operation("getRecord", repository -> repository.getRecord("7_2026-10-01")),
+                new Operation("getRecords", repository -> repository.getRecords(null, null, null, null, 10)),
+                new Operation("deleteRecord", repository -> repository.deleteRecord("7_2026-10-01")),
+                new Operation("purgeOldRecords", repository -> repository.purgeOldRecords(30)));
+    }
+
+    @ParameterizedTest
+    @MethodSource("operations")
+    void aRecordIsNotSavedWhileAnotherOperationUsesTheRecords(Operation operation) throws Exception {
+        MeetingList records = new MeetingList();
+        Gson gson = GsonUtils.createGsonBuilder().registerTypeAdapter(ComicRetrievalRecordStorage.class, (JsonDeserializer<ComicRetrievalRecordStorage>) (_, _, _) -> {
+            ComicRetrievalRecordStorage storage = new ComicRetrievalRecordStorage();
+            storage.setRecords(records);
+            return storage;
+        }).create();
+        Files.writeString(cacheRoot.resolve("retrieval-status.json"), "{}");
+        JsonRetrievalStatusRepository repository = new JsonRetrievalStatusRepository(gson, CacheProperties.builder().location(cacheRoot.toString()).build(), CLOCK);
+        repository.saveRecord(attempt(NETWORK_ERROR));
+        records.meeting = new CyclicBarrier(2);
+
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            // In this order: a save already under way holds off the others when they load the records
+            Future<?> other = threads.submit(() -> operation.run().accept(repository));
+            assertThat(records.inUse.await(5, TimeUnit.SECONDS)).isTrue();
+            Future<?> save = threads.submit(() -> repository.saveRecord(attempt(SUCCESS)));
+            other.get();
+            save.get();
+        }
+
+        assertThat(records.met).isFalse();
+    }
+
+    /**
+     * Once {@code meeting} is set, a thread using the list waits in it for a second one. Two threads only meet there when nothing keeps them apart.
+     */
+    private static final class MeetingList extends ArrayList<ComicRetrievalRecord> {
+        private final transient CountDownLatch inUse = new CountDownLatch(1);
+        private transient volatile CyclicBarrier meeting;
+        private volatile boolean met;
+
+        @Override
+        public Stream<ComicRetrievalRecord> stream() {
+            meet();
+            return super.stream();
+        }
+
+        @Override
+        public boolean removeIf(Predicate<? super ComicRetrievalRecord> filter) {
+            meet();
+            return super.removeIf(filter);
+        }
+
+        private void meet() {
+            if (meeting == null || met) {
+                return;
+            }
+            inUse.countDown();
+            try {
+                meeting.await(500, TimeUnit.MILLISECONDS);
+                met = true;
+            } catch (TimeoutException | BrokenBarrierException _) {
+                // Alone in the list, as it should be. The barrier stays broken, so later calls don't wait
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    private static void setReadable(Path file, boolean readable) throws IOException {
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(readable ? "rw-------" : "---------"));
     }
 }

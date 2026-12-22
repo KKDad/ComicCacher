@@ -1,7 +1,6 @@
 package org.stapledon.engine.source;
 
 import com.google.gson.Gson;
-import com.google.gson.JsonSyntaxException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -22,13 +21,15 @@ import java.util.Set;
 import java.util.TreeMap;
 
 import org.stapledon.common.config.CacheProperties;
-import org.stapledon.common.util.NfsFileOperations;
+import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.engine.source.SourceCatalogState.Entry;
 import org.stapledon.engine.source.SourceCatalogState.SourceEntries;
 
 /**
  * Reads and writes {@code source-catalog.json} in the cache root. The state is loaded once and kept in memory; every change is written straight
  * back, atomically. Readers get copies, so a refresh running on another thread never changes what they hold.
+ * <p>
+ * While the file can't be read, changes stay in memory. Once it can, its content replaces them: the next refresh reads the sources again anyway.
  */
 @Slf4j
 @Repository
@@ -36,9 +37,9 @@ public class SourceCatalogRepository {
 
     static final String FILENAME = "source-catalog.json";
 
-    private final CacheProperties cacheProperties;
     private final Gson gson;
     private final Clock clock;
+    private final JsonStateFile<SourceCatalogState> file;
 
     private SourceCatalogState state;
 
@@ -48,9 +49,9 @@ public class SourceCatalogRepository {
     }
 
     SourceCatalogRepository(CacheProperties cacheProperties, Gson gson, Clock clock) {
-        this.cacheProperties = cacheProperties;
         this.gson = gson;
         this.clock = clock;
+        this.file = new JsonStateFile<>(Path.of(cacheProperties.getLocation(), FILENAME), this::parse);
     }
 
     /**
@@ -224,41 +225,37 @@ public class SourceCatalogRepository {
     }
 
     private SourceCatalogState load() {
-        if (state != null) {
-            return state;
-        }
-        Path file = file();
-        state = new SourceCatalogState();
-        if (!NfsFileOperations.exists(file)) {
+        if (state != null && !file.isUnreadable()) {
             return state;
         }
         try {
-            SourceCatalogState loaded = gson.fromJson(NfsFileOperations.readAsString(file), SourceCatalogState.class);
-            if (loaded != null && loaded.getSources() != null) {
-                loaded.getSources().forEach((source, entries) -> {
-                    if (entries.getEntries() == null) {
-                        entries.setEntries(new TreeMap<>());
-                    }
-                    state.getSources().put(source, entries);
-                });
-            }
-        } catch (IOException | JsonSyntaxException e) {
-            log.error("Failed to read {}, starting with an empty source catalog", file, e);
+            state = file.read().orElseGet(SourceCatalogState::new);
+        } catch (IOException _) {
+            state = Optional.ofNullable(state).orElseGet(SourceCatalogState::new);
         }
         return state;
     }
 
-    private void save() {
-        Path file = file();
-        try {
-            NfsFileOperations.atomicWrite(file, gson.toJson(load()));
-        } catch (IOException e) {
-            log.error("Failed to write the source catalog {}", file, e);
+    private SourceCatalogState parse(String json) {
+        SourceCatalogState loaded = gson.fromJson(json, SourceCatalogState.class);
+        if (loaded == null || loaded.getSources() == null) {
+            return null;
         }
+        loaded.getSources().values().stream()
+                .filter(entries -> entries.getEntries() == null)
+                .forEach(entries -> entries.setEntries(new TreeMap<>()));
+        return loaded;
     }
 
-    private Path file() {
-        return Path.of(cacheProperties.getLocation(), FILENAME);
+    private void save() {
+        if (file.isUnreadable()) {
+            return;
+        }
+        try {
+            file.write(gson.toJson(state));
+        } catch (IOException e) {
+            log.error("Failed to write the source catalog", e);
+        }
     }
 
     private static SourceEntries copy(SourceEntries entries) {

@@ -8,8 +8,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -242,6 +244,39 @@ class BackfillStateServiceTest {
         Files.writeString(tempDir.resolve(BackfillStateService.STATE_FILENAME), "{not json");
 
         assertThat(service.isGivenUp(comic(1, "BC"), TODAY)).isFalse();
+    }
+
+    @Test
+    @DisplayName("an unreadable state file is kept, and its content replaces what was learned meanwhile")
+    void unreadableFileIsKept() throws Exception {
+        ComicItem comic = comic(1, "BC");
+        LocalDate givenUp = LocalDate.of(2025, 6, 29);
+        service.recordUnavailable(comic, givenUp, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, givenUp, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.flush();
+        Path file = tempDir.resolve(BackfillStateService.STATE_FILENAME);
+        String before = Files.readString(file);
+        BackfillStateService restarted = new BackfillStateService(cacheProperties, gson, config, clock);
+
+        setReadable(file, false);
+        restarted.recordAttempt("gocomics");
+        restarted.flush();
+        restarted.reset();
+        assertThat(restarted.attemptsToday("gocomics")).isEqualTo(1);
+
+        setReadable(file, true);
+        assertThat(Files.readString(file)).isEqualTo(before);
+        assertThat(restarted.isGivenUp(comic, givenUp)).isTrue();
+        assertThat(restarted.attemptsToday("gocomics")).isZero();
+        restarted.recordAttempt("gocomics");
+        restarted.flush();
+        BackfillStateService reloaded = new BackfillStateService(cacheProperties, gson, config, clock);
+        assertThat(reloaded.isGivenUp(comic, givenUp)).isTrue();
+        assertThat(reloaded.attemptsToday("gocomics")).isEqualTo(1);
+    }
+
+    private static void setReadable(Path file, boolean readable) throws IOException {
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(readable ? "rw-------" : "---------"));
     }
 
     private void hitWall(ComicItem comic, int daysBack) {

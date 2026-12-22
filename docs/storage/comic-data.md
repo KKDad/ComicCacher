@@ -96,15 +96,19 @@ Load sequence in `getOrLoadIndex()`:
 5. If not verified empty, trigger filesystem rebuild
 6. If still empty after rebuild, mark as verified empty
 
+A change is written to disk first and reaches the in-memory index only once that worked, so a strip whose index update failed (and whose image is deleted) never shows up.
+
 ### Rebuild from Filesystem
 
-When the index is missing or empty, `ComicIndexService` scans the filesystem to regenerate it:
+When the index is missing, empty, corrupt or can't be read, `ComicIndexService` scans the filesystem to regenerate it:
 
 1. Resolve comic directory: `{CacheRoot}/{ComicDirName}/`
 2. Iterate year directories (skip `@`-prefixed Synology metadata dirs)
 3. For each `*.png` file, parse the date from the filename (`yyyy-MM-dd`)
 4. Collect into a sorted list
 5. Write to disk, then update the in-memory cache
+
+If any directory can't be read, the scan counts as failed: nothing is cached or written, and the next use tries again.
 
 The `invalidateCache(comicId)` method evicts the in-memory entry, forcing a reload on next access.
 
@@ -166,7 +170,7 @@ Duplicate detection can be disabled entirely via `comics.cache.duplicate-detecti
 1. **Empty cache with existing images:** If `image-hashes.json` is empty or missing but the year directory contains `*.png` files, all images are hashed and the cache is populated.
 2. **Algorithm change:** If the `algorithm` field in existing records differs from the configured `comics.cache.hash-algorithm`, the entire year's cache is rebuilt with the new algorithm.
 
-In both cases, `replaceHashes()` overwrites the file atomically.
+In both cases, `replaceHashes()` overwrites the file atomically. While the file can't be read, the rebuilt hashes stay in memory, and they are added to its content once it can (see [Reading State Files](overview.md#reading-state-files)).
 
 ### In-Memory Cache
 

@@ -250,4 +250,17 @@ class StorageMetricsCollectorTest {
             dir.delete();
         }
     }
+
+    @Test
+    void updateStats_ignoresFilesMovedAsideAsCorrupt() throws IOException {
+        cacheStatsUpdater.updateStats();
+        ImageCacheStats before = cacheStatsUpdater.cacheStats();
+        for (String aside : new String[] {"access-metrics.json", "Garfield/available-dates.json", "Garfield/2020/image-hashes.json"}) {
+            Files.writeString(tempDir.resolve(aside + ".corrupt-20261222T101530Z"), "{not json");
+        }
+
+        cacheStatsUpdater.updateStats();
+
+        assertThat(cacheStatsUpdater.cacheStats()).usingRecursiveComparison().isEqualTo(before);
+    }
 }

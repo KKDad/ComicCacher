@@ -1,6 +1,8 @@
 package org.stapledon.engine.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -23,8 +25,11 @@ import org.stapledon.common.util.GsonUtils;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonParseException;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -36,6 +41,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 class JsonBatchExecutionTrackerTest {
 
@@ -387,9 +393,10 @@ class JsonBatchExecutionTrackerTest {
     }
 
     @Test
-    void parseWithMigrationHandlesEmptyJson() {
+    void parseWithMigrationTellsAnEmptyHistoryFromNoDocument() {
         assertThat(tracker.parseWithMigration("{}")).isEmpty();
-        assertThat(tracker.parseWithMigration("null")).isEmpty();
+        assertThat(tracker.parseWithMigration("")).isNull();
+        assertThatThrownBy(() -> tracker.parseWithMigration("null")).isInstanceOf(JsonParseException.class);
     }
 
     @Test
@@ -498,6 +505,73 @@ class JsonBatchExecutionTrackerTest {
         assertThat(result).isPresent();
         assertThat(result.get().getStatus()).isEqualTo("STARTED");
         assertThat(result.get().getEndTime()).isNull();
+    }
+
+    @Test
+    void executionsDuringAnOutageAreAddedToTheFileAfterwards() throws Exception {
+        Path file = tempDir.resolve("batch-executions.json");
+        runJob("TestJob", 1L);
+        runJob("OtherJob", 2L);
+        JobExecution running = createJobExecution("TestJob", 3L, BatchStatus.COMPLETED);
+        tracker.beforeJob(running);
+        String before = Files.readString(file);
+
+        setReadable(file, false);
+        tracker.afterJob(running);
+        runJob("TestJob", 4L);
+        assertThat(tracker.getExecutionHistory("TestJob", 10)).extracting(BatchExecutionSummary::getStatus)
+                .containsExactly("COMPLETED", "COMPLETED", "COMPLETED");
+        assertThat(tracker.getLastExecution("OtherJob")).as("last known content").isPresent();
+
+        setReadable(file, true);
+        assertThat(Files.readString(file)).isEqualTo(before);
+        runJob("OtherJob", 5L);
+
+        JsonBatchExecutionTracker reloaded = trackerWith(Clock.system(TORONTO));
+        assertThat(reloaded.getExecutionHistory("TestJob", 10)).extracting(BatchExecutionSummary::getExecutionId).containsExactly(4L, 3L, 1L);
+        assertThat(reloaded.getExecutionHistory("TestJob", 10)).extracting(BatchExecutionSummary::getStatus).containsOnly("COMPLETED");
+        assertThat(reloaded.getExecutionHistory("OtherJob", 10)).extracting(BatchExecutionSummary::getExecutionId).containsExactly(5L, 2L);
+    }
+
+    @Test
+    void aJobStartedAfterARestartDuringAnOutageGetsAFreeIdOnceTheFileIsRead() throws Exception {
+        Path file = tempDir.resolve("batch-executions.json");
+        runJob("TestJob", 1L);
+        setReadable(file, false);
+        JsonBatchExecutionTracker restarted = trackerWith(Clock.system(TORONTO));
+        JobExecution execution = createJobExecution("TestJob", 1L, BatchStatus.FAILED);
+        restarted.beforeJob(execution);
+
+        setReadable(file, true);
+        restarted.afterJob(execution);
+
+        assertThat(trackerWith(Clock.system(TORONTO)).getExecutionHistory("TestJob", 10))
+                .extracting(BatchExecutionSummary::getExecutionId, BatchExecutionSummary::getStatus)
+                .containsExactly(tuple(2L, "FAILED"), tuple(1L, "COMPLETED"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{not json", "", "null", "[]"})
+    void aCorruptFileIsKeptAside(String content) throws Exception {
+        Files.writeString(tempDir.resolve("batch-executions.json"), content);
+
+        runJob("TestJob", 1L);
+
+        assertThat(tracker.getExecutionHistory("TestJob", 10)).hasSize(1);
+        try (Stream<Path> files = Files.list(tempDir)) {
+            assertThat(files.filter(file -> file.getFileName().toString().startsWith("batch-executions.json.corrupt-"))).singleElement()
+                    .satisfies(aside -> assertThat(Files.readString(aside)).isEqualTo(content));
+        }
+    }
+
+    private void runJob(String jobName, long h2Id) {
+        JobExecution execution = createJobExecution(jobName, h2Id, BatchStatus.COMPLETED);
+        tracker.beforeJob(execution);
+        tracker.afterJob(execution);
+    }
+
+    private static void setReadable(Path file, boolean readable) throws IOException {
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(readable ? "rw-------" : "---------"));
     }
 
     // =========================================================================

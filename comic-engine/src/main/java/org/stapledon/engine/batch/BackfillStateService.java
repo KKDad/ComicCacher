@@ -1,14 +1,12 @@
 package org.stapledon.engine.batch;
 
 import com.google.gson.Gson;
-import com.google.gson.JsonSyntaxException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -21,6 +19,7 @@ import java.util.Optional;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.common.util.NfsFileOperations;
 import org.stapledon.engine.batch.BackfillState.ComicState;
 import org.stapledon.engine.batch.BackfillState.DateFailure;
@@ -39,7 +38,8 @@ import org.stapledon.engine.batch.BackfillState.SourceState;
  * horizon clears it.
  * <p>
  * State is kept in memory and written to {@code backfill-state.json} in the cache root by {@link #flush()} (the backfill job calls it after each chunk), atomically
- * and with expired entries dropped.
+ * and with expired entries dropped. While the file can't be read, what the backfill learns stays in memory; once it can, the file's content replaces
+ * it, and anything lost is learned again.
  */
 @Slf4j
 @Service
@@ -49,20 +49,20 @@ public class BackfillStateService {
     public static final String OUTCOME_UNAVAILABLE = "UNAVAILABLE";
     public static final String OUTCOME_DUPLICATE = "DUPLICATE";
 
-    private final CacheProperties cacheProperties;
     private final Gson gson;
     private final BackfillConfigurationService config;
     private final Clock clock;
+    private final JsonStateFile<BackfillState> stateFile;
 
     private BackfillState state;
     private boolean dirty;
 
     @Autowired
     public BackfillStateService(CacheProperties cacheProperties, @Qualifier("gsonWithLocalDate") Gson gson, BackfillConfigurationService config, Clock clock) {
-        this.cacheProperties = cacheProperties;
         this.gson = gson;
         this.config = config;
         this.clock = clock;
+        this.stateFile = new JsonStateFile<>(NfsFileOperations.resolvePath(cacheProperties.getLocation(), STATE_FILENAME), this::parse);
     }
 
     /**
@@ -181,9 +181,15 @@ public class BackfillStateService {
     }
 
     /**
-     * Forgets everything learned (given-up dates, horizons and attempt counts).
+     * Forgets everything learned (given-up dates, horizons and attempt counts). Does nothing while the state file can't be read: its content would
+     * come back.
      */
     public synchronized void reset() {
+        load();
+        if (stateFile.isUnreadable()) {
+            log.warn("Backfill state not reset: its file can't be read");
+            return;
+        }
         state = new BackfillState();
         save();
         log.info("Backfill state reset");
@@ -291,44 +297,39 @@ public class BackfillStateService {
     }
 
     private BackfillState load() {
-        if (state != null) {
-            return state;
-        }
-        Path file = stateFile();
-        state = new BackfillState();
-        if (!NfsFileOperations.exists(file)) {
+        if (state != null && !stateFile.isUnreadable()) {
             return state;
         }
         try {
-            BackfillState loaded = gson.fromJson(NfsFileOperations.readAsString(file), BackfillState.class);
-            if (loaded != null) {
-                if (loaded.getSources() != null) {
-                    state.getSources().putAll(loaded.getSources());
-                }
-                if (loaded.getComics() != null) {
-                    loaded.getComics().values().stream()
-                            .filter(c -> c.getFailures() == null)
-                            .forEach(c -> c.setFailures(new HashMap<>()));
-                    state.getComics().putAll(loaded.getComics());
-                }
-            }
-        } catch (IOException | JsonSyntaxException e) {
-            log.error("Failed to read {}, starting with empty backfill state", file, e);
+            state = stateFile.read().orElseGet(BackfillState::new);
+        } catch (IOException _) {
+            state = Optional.ofNullable(state).orElseGet(BackfillState::new);
         }
         return state;
     }
 
-    private void save() {
-        Path file = stateFile();
-        try {
-            NfsFileOperations.atomicWrite(file, gson.toJson(load()));
-            dirty = false;
-        } catch (IOException e) {
-            log.error("Failed to write backfill state {}; it stays dirty and is retried on the next flush", file, e);
+    private BackfillState parse(String json) {
+        BackfillState loaded = gson.fromJson(json, BackfillState.class);
+        if (loaded == null) {
+            return null;
         }
+        loaded.setSources(Optional.ofNullable(loaded.getSources()).orElseGet(HashMap::new));
+        loaded.setComics(Optional.ofNullable(loaded.getComics()).orElseGet(HashMap::new));
+        loaded.getComics().values().stream()
+                .filter(c -> c.getFailures() == null)
+                .forEach(c -> c.setFailures(new HashMap<>()));
+        return loaded;
     }
 
-    private Path stateFile() {
-        return NfsFileOperations.resolvePath(cacheProperties.getLocation(), STATE_FILENAME);
+    private void save() {
+        if (stateFile.isUnreadable()) {
+            return;
+        }
+        try {
+            stateFile.write(gson.toJson(state));
+            dirty = false;
+        } catch (IOException e) {
+            log.error("Failed to write the backfill state; it stays dirty and is retried on the next flush", e);
+        }
     }
 }

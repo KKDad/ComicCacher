@@ -19,6 +19,9 @@ import lombok.extern.slf4j.Slf4j;
  * performance monitoring. Access is recorded via {@link #trackAccess} and
  * persisted to disk after a configurable number of accesses.
  *
+ * The saved history is loaded at startup. While its file can't be read, accesses are only counted in memory; once it can, the history is added
+ * to those counts and saving starts.
+ *
  * Note: This class is configured as a @Bean in MetricsConfiguration, not
  * as @Component
  */
@@ -38,6 +41,9 @@ public class AccessMetricsCollector {
     private final AtomicInteger accessSinceLastPersist = new AtomicInteger(0);
     private final int persistThreshold;
 
+    /** True once the saved history is part of the counts, which must happen exactly once before they are saved. */
+    private boolean historyLoaded;
+
     /**
      * Creates a collector that persists to the given repository after every {@code persistThreshold} accesses.
      */
@@ -53,7 +59,7 @@ public class AccessMetricsCollector {
      * Initialize by loading persisted access metrics from disk.
      */
     @jakarta.annotation.PostConstruct
-    public void init() {
+    public synchronized void init() {
         loadAccessMetrics();
     }
 
@@ -67,26 +73,34 @@ public class AccessMetricsCollector {
     }
 
     /**
-     * Load access metrics from persistent storage into in-memory maps.
+     * Add the saved access metrics to the in-memory maps, if they can be read.
      */
     private void loadAccessMetrics() {
-        AccessMetricsData data = accessMetricsRepository.get();
-        if (data != null && data.getComicMetrics() != null) {
+        accessMetricsRepository.read().ifPresent(data -> {
             data.getComicMetrics().forEach((comicName, metrics) -> {
-                accessCounters.put(comicName, new AtomicInteger(metrics.getAccessCount()));
-                lastAccessTime.put(comicName, metrics.getLastAccess());
-                totalAccessTime.put(comicName, metrics.getTotalAccessTimeMs());
-                cacheHits.put(comicName, new AtomicInteger(metrics.getCacheHits()));
-                cacheMisses.put(comicName, new AtomicInteger(metrics.getCacheMisses()));
+                accessCounters.computeIfAbsent(comicName, k -> new AtomicInteger(0)).addAndGet(metrics.getAccessCount());
+                // An access counted before the history could be read is newer
+                lastAccessTime.putIfAbsent(comicName, metrics.getLastAccess());
+                totalAccessTime.merge(comicName, metrics.getTotalAccessTimeMs(), Long::sum);
+                cacheHits.computeIfAbsent(comicName, k -> new AtomicInteger(0)).addAndGet(metrics.getCacheHits());
+                cacheMisses.computeIfAbsent(comicName, k -> new AtomicInteger(0)).addAndGet(metrics.getCacheMisses());
             });
+            historyLoaded = true;
             log.info("Loaded access metrics for {} comics from persistent storage", data.getComicMetrics().size());
-        }
+        });
     }
 
     /**
-     * Persist current in-memory access metrics to disk.
+     * Persist current in-memory access metrics to disk, unless the saved history still can't be read.
      */
-    public void persistAccessMetrics() {
+    public synchronized void persistAccessMetrics() {
+        if (!historyLoaded) {
+            loadAccessMetrics();
+        }
+        if (!historyLoaded) {
+            log.debug("Access metrics not saved: the saved history can't be read");
+            return;
+        }
         AccessMetricsData data = AccessMetricsData.builder().build();
 
         Map<String, AccessMetricsData.ComicAccessMetrics> comicMetrics = new HashMap<>();

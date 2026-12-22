@@ -14,6 +14,8 @@ Six JSON files and the daily metrics snapshots track runtime state, job history 
 | `access-metrics.json` | Per-comic access statistics | `comic-metrics` | `AccessMetricsRepository` | Yes |
 | `metrics-history/{yyyy-MM-dd}.json` | Daily snapshot of combined metrics | `comic-metrics` | `MetricsArchiver` | Yes |
 
+A corrupt file is moved aside and an unreadable one is never overwritten: see [Reading State Files](overview.md#reading-state-files).
+
 ---
 
 ## 1. batch-executions.json

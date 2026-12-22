@@ -2,16 +2,12 @@ package org.stapledon.engine.storage;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
-import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Repository;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.lang.reflect.Type;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
@@ -20,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ImageHashRecord;
+import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.common.util.NfsFileOperations;
 
 /**
@@ -30,16 +27,17 @@ import org.stapledon.common.util.NfsFileOperations;
  *
  * Uses an in-memory cache for performance - loaded on first access per
  * comic/year.
+ *
+ * While a hash file can't be read, its records are kept in memory only (DuplicateHashCacheService rebuilds them from the images). Once it can,
+ * they are added to the file's records.
  */
 @Slf4j
 @ToString
 @Repository
-@RequiredArgsConstructor
 public class DuplicateImageHashRepository {
 
     private static final String HASH_FILE_NAME = "image-hashes.json";
 
-    @Qualifier("gsonWithLocalDate")
     private final Gson gson;
 
     private final CacheProperties cacheProperties;
@@ -49,6 +47,13 @@ public class DuplicateImageHashRepository {
      * map.
      */
     private final Map<String, Map<String, ImageHashRecord>> cache = new ConcurrentHashMap<>();
+
+    private final Map<Path, JsonStateFile<Map<String, ImageHashRecord>>> hashFiles = new ConcurrentHashMap<>();
+
+    public DuplicateImageHashRepository(@Qualifier("gsonWithLocalDate") Gson gson, CacheProperties cacheProperties) {
+        this.gson = gson;
+        this.cacheProperties = cacheProperties;
+    }
 
     /**
      * Finds an image hash record by hash value for a specific comic and year.
@@ -75,68 +80,54 @@ public class DuplicateImageHashRepository {
 
     /**
      * Loads all hash records for a specific comic and year.
-     * Returns from cache if available, otherwise loads from disk.
+     * Returns from cache if available, otherwise loads from disk, trying again when the last read failed.
      */
     public Map<String, ImageHashRecord> loadHashes(int comicId, String comicName, int year) {
-        String cacheKey = getCacheKey(comicId, year);
-
-        // Check in-memory cache first
-        if (cache.containsKey(cacheKey)) {
-            return cache.get(cacheKey);
-        }
-
-        // Load from disk
-        Path hashFile = getHashFile(comicId, comicName, year);
-        Map<String, ImageHashRecord> hashes = new ConcurrentHashMap<>();
-
-        if (NfsFileOperations.exists(hashFile)) {
-            try (Reader reader = Files.newBufferedReader(hashFile)) {
-                Type type = new TypeToken<Map<String, ImageHashRecord>>() {
-                }.getType();
-                Map<String, ImageHashRecord> loaded = gson.fromJson(reader, type);
-                if (loaded != null) {
-                    hashes.putAll(loaded);
-                }
-                log.debug("Loaded {} hash records for comic {} year {} from {}", hashes.size(), comicName, year,
-                        hashFile.toAbsolutePath());
-            } catch (IOException e) {
-                log.error("Failed to load hash file {}", hashFile.toAbsolutePath(), e);
+        JsonStateFile<Map<String, ImageHashRecord>> hashFile = getHashFile(comicId, comicName, year);
+        return cache.compute(getCacheKey(comicId, year), (key, cached) -> {
+            if (cached != null && !hashFile.isUnreadable()) {
+                return cached;
             }
-        } else {
-            log.info("No existing hash file for comic {} year {}, creating new hash cache", comicName, year);
-        }
+            Map<String, ImageHashRecord> inMemory = Optional.ofNullable(cached).orElseGet(ConcurrentHashMap::new);
+            try {
+                Map<String, ImageHashRecord> hashes = hashFile.read().orElseGet(ConcurrentHashMap::new);
+                log.debug("Loaded {} hash records for comic {} year {}", hashes.size(), comicName, year);
+                hashes.putAll(inMemory);
+                return hashes;
+            } catch (IOException _) {
+                return inMemory;
+            }
+        });
+    }
 
-        // Store in cache
-        cache.put(cacheKey, hashes);
-
-        return hashes;
+    private Map<String, ImageHashRecord> parse(String json) {
+        return Optional.ofNullable(gson.fromJson(json, new TypeToken<Map<String, ImageHashRecord>>() {
+        })).map(ConcurrentHashMap::new).orElse(null);
     }
 
     /**
-     * Saves hash records to disk for a specific comic and year using atomic write
-     * for NFS safety.
+     * Saves hash records to disk for a specific comic and year. Returns false when they are only in memory.
      */
     private boolean saveHashes(int comicId, String comicName, int year, Map<String, ImageHashRecord> hashes) {
-        Path hashFile = getHashFile(comicId, comicName, year);
-
+        JsonStateFile<Map<String, ImageHashRecord>> hashFile = getHashFile(comicId, comicName, year);
+        if (hashFile.isUnreadable()) {
+            return false;
+        }
         try {
-            String json = gson.toJson(hashes);
-            NfsFileOperations.atomicWrite(hashFile, json);
-            log.debug("Saved {} hash records to {}", hashes.size(), hashFile.toAbsolutePath());
+            hashFile.write(gson.toJson(hashes));
+            log.debug("Saved {} hash records for comic {} year {}", hashes.size(), comicName, year);
             return true;
         } catch (IOException e) {
-            log.error("Failed to save hash file {}", hashFile.toAbsolutePath(), e);
+            log.error("Failed to save the hash file for comic {} year {}", comicName, year, e);
             return false;
         }
     }
 
     /**
-     * Gets the Path for the hash JSON file.
+     * Gets the hash JSON file.
      */
-    private Path getHashFile(int comicId, String comicName, int year) {
-        String comicNameParsed = getComicNameParsed(comicId, comicName);
-        String yearPath = String.valueOf(year);
-        return NfsFileOperations.resolvePath(cacheProperties.getLocation(), comicNameParsed, yearPath, HASH_FILE_NAME);
+    private JsonStateFile<Map<String, ImageHashRecord>> getHashFile(int comicId, String comicName, int year) {
+        return hashFiles.computeIfAbsent(getYearDirectory(comicId, comicName, year).resolve(HASH_FILE_NAME), path -> new JsonStateFile<>(path, this::parse));
     }
 
     private String getComicNameParsed(int comicId, String comicName) {

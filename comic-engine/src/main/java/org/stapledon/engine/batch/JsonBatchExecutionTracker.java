@@ -17,9 +17,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.lang.reflect.Type;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -42,7 +40,7 @@ import java.util.stream.Collectors;
 import org.slf4j.MDC;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.util.DateTimeUtils;
-import org.stapledon.common.util.NfsFileOperations;
+import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
 import org.stapledon.engine.batch.dto.BatchStepSummary;
 
@@ -61,19 +59,27 @@ import org.stapledon.engine.batch.dto.BatchStepSummary;
  * {@code StepExecution}, recorded in the JVM's default zone. Those
  * values are converted to {@link OffsetDateTime} in {@code batch.timezone} at this
  * boundary (see {@link DateTimeUtils#toOffset}) so persisted data carries an explicit offset.
+ *
+ * <p>Queries read the file each time. While it can't be read they answer from its last known content plus the executions finished since,
+ * which are added to the file with the next job once it can be read. A job that starts meanwhile is recorded when it ends.
  */
 @Slf4j
 @Component
 public class JsonBatchExecutionTracker extends LoggingJobExecutionListener implements JobExecutionListener {
 
-    private final CacheProperties cacheProperties;
     private final Gson gson;
+    private final JsonStateFile<Map<String, List<BatchExecutionSummary>>> executionsFile;
     private final int historyDays;
     private final int maxHistoryPerJob;
     private final Supplier<Set<String>> knownJobNames;
     private final ZoneId batchZone;
     private final Clock clock;
     private final ConcurrentHashMap<Long, Long> h2ToStableId = new ConcurrentHashMap<>();
+
+    /** The file's content when it was last read or written. */
+    private Map<String, List<BatchExecutionSummary>> lastKnown = Map.of();
+    /** Finished executions that aren't in the file yet, oldest first. One without an id gets it when it is added. */
+    private final List<BatchExecutionSummary> unsaved = new ArrayList<>();
 
     private static final String BATCH_EXECUTIONS_FILENAME = "batch-executions.json";
     /** Size guard: no job keeps more executions than this, however recent. */
@@ -99,8 +105,8 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
 
     JsonBatchExecutionTracker(CacheProperties cacheProperties, Gson gson, int historyDays, int maxHistoryPerJob, String batchTimezone, Clock clock,
             Supplier<Set<String>> knownJobNames) {
-        this.cacheProperties = cacheProperties;
         this.gson = gson;
+        this.executionsFile = new JsonStateFile<>(Path.of(cacheProperties.getLocation(), BATCH_EXECUTIONS_FILENAME), this::parseWithMigration);
         this.historyDays = historyDays;
         this.maxHistoryPerJob = maxHistoryPerJob;
         this.knownJobNames = knownJobNames;
@@ -125,8 +131,12 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
         super.beforeJob(jobExecution);
 
         try {
-            long stableId = nextStableId();
-            h2ToStableId.put(jobExecution.getId(), stableId);
+            Map<String, List<BatchExecutionSummary>> executions = readExecutions();
+            if (executionsFile.isUnreadable()) {
+                // The next free id is unknown; afterJob records the execution without one
+                return;
+            }
+            long stableId = nextStableId(executions);
 
             BatchExecutionSummary summary = BatchExecutionSummary.builder()
                     .executionId(stableId)
@@ -137,12 +147,9 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
                     .logFileName(logFileName + ".log")
                     .build();
 
-            Map<String, List<BatchExecutionSummary>> executions = readExecutions();
-            List<BatchExecutionSummary> jobHistory = executions.computeIfAbsent(jobName, k -> new ArrayList<>());
-            jobHistory.addFirst(summary);
-            prune(executions);
-
+            executions.computeIfAbsent(jobName, k -> new ArrayList<>()).addFirst(summary);
             writeExecutions(executions);
+            h2ToStableId.put(jobExecution.getId(), stableId);
             log.info("Batch job started: {} - Stable execution ID: {}", jobName, stableId);
         } catch (Exception e) {
             log.error("Failed to write STARTED entry to JSON", e);
@@ -162,29 +169,12 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
                 summary.setLogFileName(logPath.substring(logPath.lastIndexOf('/') + 1) + ".log");
             }
 
+            unsaved.add(summary);
             Map<String, List<BatchExecutionSummary>> executions = readExecutions();
-            String jobName = jobExecution.getJobInstance().getJobName();
-            List<BatchExecutionSummary> jobHistory = executions.computeIfAbsent(jobName, k -> new ArrayList<>());
-
-            if (stableId != null) {
-                // Find and update the STARTED entry written by beforeJob()
-                Optional<BatchExecutionSummary> existing = jobHistory.stream()
-                        .filter(s -> stableId.equals(s.getExecutionId()))
-                        .findFirst();
-                if (existing.isPresent()) {
-                    updateSummaryInPlace(existing.get(), summary);
-                } else {
-                    jobHistory.addFirst(summary);
-                }
-            } else {
-                // Fallback: no beforeJob() entry (beforeJob failed, or the entry predates it)
-                jobHistory.addFirst(summary);
+            if (!executionsFile.isUnreadable()) {
+                writeExecutions(executions);
             }
-
-            prune(executions);
-
-            writeExecutions(executions);
-            logExecutionSummary(jobName, summary);
+            logExecutionSummary(summary.getJobName(), summary);
 
         } catch (Exception e) {
             log.error("Failed to export batch execution to JSON", e);
@@ -219,11 +209,9 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Derive the next stable execution ID from the JSON file.
-     * Must be called within a synchronized context.
+     * The lowest execution id above every one in {@code executions}.
      */
-    private long nextStableId() {
-        Map<String, List<BatchExecutionSummary>> executions = readExecutions();
+    private static long nextStableId(Map<String, List<BatchExecutionSummary>> executions) {
         return executions.values().stream()
                 .flatMap(List::stream)
                 .filter(s -> s.getExecutionId() != null)
@@ -249,11 +237,10 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Create execution summary from JobExecution.
+     * Create execution summary from JobExecution. {@code stableId} is null when beforeJob recorded nothing.
      */
     private BatchExecutionSummary createSummary(JobExecution jobExecution, Long stableId) {
         String jobName = jobExecution.getJobInstance().getJobName();
-        long effectiveId = Optional.ofNullable(stableId).orElse(nextStableId());
 
         Map<String, Object> params = new LinkedHashMap<>();
         jobExecution.getJobParameters().parameters()
@@ -274,7 +261,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
                 .toList();
 
         BatchExecutionSummary summary = BatchExecutionSummary.builder()
-                .executionId(effectiveId)
+                .executionId(stableId)
                 .jobName(jobName)
                 .status(jobExecution.getStatus().name())
                 .exitCode(jobExecution.getExitStatus().getExitCode())
@@ -294,33 +281,40 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Read existing executions from JSON file, handling migration from legacy single-entry format.
+     * The file's executions, or its last known ones while it can't be read, plus those not saved yet. The lists are the caller's to change.
      */
-    private Map<String, List<BatchExecutionSummary>> readExecutions() {
-        Path filePath = getExecutionsFilePath();
-
-        if (!Files.exists(filePath)) {
-            return new HashMap<>();
-        }
-
+    private synchronized Map<String, List<BatchExecutionSummary>> readExecutions() {
         try {
-            String json = Files.readString(filePath);
-            return parseWithMigration(json);
-        } catch (IOException e) {
-            log.error("Failed to read batch executions from JSON file", e);
-            return new HashMap<>();
+            lastKnown = executionsFile.read().orElseGet(HashMap::new);
+        } catch (IOException _) {
+            log.debug("Using the last known batch executions");
         }
+        Map<String, List<BatchExecutionSummary>> executions = new HashMap<>();
+        lastKnown.forEach((jobName, history) -> executions.put(jobName, new ArrayList<>(history)));
+        unsaved.forEach(summary -> record(executions, summary));
+        return executions;
     }
 
     /**
-     * Parse JSON, detecting legacy single-entry format and migrating to list format.
+     * Adds a finished execution: over the STARTED entry beforeJob wrote for it, or as the job's newest when there is none.
+     */
+    private void record(Map<String, List<BatchExecutionSummary>> executions, BatchExecutionSummary summary) {
+        List<BatchExecutionSummary> jobHistory = executions.computeIfAbsent(summary.getJobName(), k -> new ArrayList<>());
+        Optional<Long> stableId = Optional.ofNullable(summary.getExecutionId());
+        stableId.flatMap(id -> jobHistory.stream().filter(s -> id.equals(s.getExecutionId())).findFirst())
+                .ifPresentOrElse(started -> updateSummaryInPlace(started, summary),
+                        // A copy: the id could be taken in the file by the time it can be read, so it isn't kept
+                        () -> jobHistory.addFirst(summary.toBuilder().executionId(stableId.orElseGet(() -> nextStableId(executions))).build()));
+    }
+
+    /**
+     * Parse JSON, detecting legacy single-entry format and migrating to list format. Null for an empty document, which makes the file corrupt.
      */
     Map<String, List<BatchExecutionSummary>> parseWithMigration(String json) {
-        JsonElement parsed = gson.fromJson(json, JsonElement.class);
-        if (parsed == null || !parsed.isJsonObject()) {
-            return new HashMap<>();
+        JsonObject root = gson.fromJson(json, JsonObject.class);
+        if (root == null) {
+            return null;
         }
-        JsonObject root = parsed.getAsJsonObject();
 
         // Detect format: if any top-level value is an array, it's the new format
         boolean isNewFormat = root.entrySet().stream()
@@ -355,20 +349,13 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Write executions to JSON file using atomic write for NFS safety.
+     * Prunes the executions and writes them to the file. They came from readExecutions(), so they hold the unsaved ones too.
      */
     private void writeExecutions(Map<String, List<BatchExecutionSummary>> executions) throws IOException {
-        Path filePath = getExecutionsFilePath();
-        String json = gson.toJson(executions);
-        NfsFileOperations.atomicWrite(filePath, json);
-        log.debug("Batch executions exported to: {}", filePath);
-    }
-
-    /**
-     * Get path to batch executions JSON file.
-     */
-    private Path getExecutionsFilePath() {
-        return Paths.get(cacheProperties.getLocation(), BATCH_EXECUTIONS_FILENAME);
+        prune(executions);
+        executionsFile.write(gson.toJson(executions));
+        lastKnown = executions;
+        unsaved.clear();
     }
 
     /**

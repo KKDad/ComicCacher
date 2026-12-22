@@ -1,22 +1,17 @@
 package org.stapledon.engine.storage;
 
 import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
-import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Repository;
 
 import java.io.IOException;
-import java.io.Reader;
-import java.lang.reflect.Type;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,78 +24,83 @@ import org.stapledon.common.dto.ComicRetrievalRecordStorage;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.repository.RetrievalStatusRepository;
+import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.common.util.NfsFileOperations;
 
+/**
+ * Keeps the retrieval records in memory and writes every change to {@code retrieval-status.json} in the cache root.
+ * <p>
+ * While the file can't be read, records are kept in memory only. Once it can, they are saved again on top of the file's records, in order, so
+ * attempt counts come out as if the file had been there all along.
+ */
 @Slf4j
 @ToString
 @Repository
-@RequiredArgsConstructor
 public class JsonRetrievalStatusRepository implements RetrievalStatusRepository {
     private static final String STORAGE_FILE = "retrieval-status.json";
 
-    @Qualifier("gsonWithLocalDate")
     private final Gson gson;
-    private final CacheProperties cacheProperties;
     private final Clock clock;
+    private final JsonStateFile<ComicRetrievalRecordStorage> storageFile;
+
+    /** Records saved while the file couldn't be read. */
+    private final List<ComicRetrievalRecord> unsaved = new ArrayList<>();
 
     private ComicRetrievalRecordStorage recordStorage;
+
+    public JsonRetrievalStatusRepository(@Qualifier("gsonWithLocalDate") Gson gson, CacheProperties cacheProperties, Clock clock) {
+        this.gson = gson;
+        this.clock = clock;
+        this.storageFile = new JsonStateFile<>(NfsFileOperations.resolvePath(cacheProperties.getLocation(), STORAGE_FILE), this::parse);
+    }
+
+    private ComicRetrievalRecordStorage parse(String json) {
+        return Optional.ofNullable(gson.fromJson(json, ComicRetrievalRecordStorage.class))
+                .filter(storage -> storage.getRecords() != null)
+                .orElse(null);
+    }
 
     /**
      * Reset the records (for testing purposes).
      */
+    @Override
     public synchronized void resetRecords() {
         recordStorage = new ComicRetrievalRecordStorage();
+        unsaved.clear();
     }
 
     /**
-     * Load records from storage file.
+     * The records, read from the file on first use and again after a failed read. Callers hold the lock.
      */
-    private synchronized ComicRetrievalRecordStorage loadRecords() {
-        if (recordStorage != null) {
+    private ComicRetrievalRecordStorage loadRecords() {
+        if (recordStorage != null && !storageFile.isUnreadable()) {
             return recordStorage;
         }
-
-        Path storageFile = NfsFileOperations.resolvePath(cacheProperties.getLocation(), STORAGE_FILE);
-
-        if (!NfsFileOperations.exists(storageFile)) {
-            recordStorage = new ComicRetrievalRecordStorage();
-            return recordStorage;
-        }
-
-        try (Reader reader = Files.newBufferedReader(storageFile)) {
-            Type storageType = new TypeToken<ComicRetrievalRecordStorage>() {
-            }.getType();
-            recordStorage = gson.fromJson(reader, storageType);
-
-            if (recordStorage == null) {
-                recordStorage = new ComicRetrievalRecordStorage();
+        try {
+            recordStorage = storageFile.read().orElseGet(ComicRetrievalRecordStorage::new);
+            if (!unsaved.isEmpty()) {
+                unsaved.forEach(record -> merge(recordStorage, record));
+                unsaved.clear();
+                saveRecords();
             }
-
-            return recordStorage;
-        } catch (IOException e) {
-            log.error("Failed to load retrieval records: {}", e.getMessage(), e);
-            recordStorage = new ComicRetrievalRecordStorage();
-            return recordStorage;
+        } catch (IOException _) {
+            recordStorage = Optional.ofNullable(recordStorage).orElseGet(ComicRetrievalRecordStorage::new);
         }
+        return recordStorage;
     }
 
     /**
-     * Save records to storage file using atomic write for NFS safety.
+     * Writes the records to the file, unless it can't be read. Callers hold the lock.
      */
-    private synchronized void saveRecords() {
-        if (recordStorage == null) {
+    private void saveRecords() {
+        if (storageFile.isUnreadable()) {
             return;
         }
-
         recordStorage.setLastUpdated(OffsetDateTime.now(ZoneOffset.UTC));
-
-        Path storageFile = NfsFileOperations.resolvePath(cacheProperties.getLocation(), STORAGE_FILE);
-
         try {
-            String json = gson.toJson(recordStorage);
-            NfsFileOperations.atomicWrite(storageFile, json);
+            storageFile.write(gson.toJson(recordStorage));
         } catch (IOException e) {
-            log.error("Failed to save retrieval records to {}", storageFile, e);
+            log.error("Failed to save retrieval records", e);
         }
     }
 
@@ -115,15 +115,22 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
 
         ComicRetrievalRecord stamped = record.getAttemptedAt() != null ? record
                 : record.toBuilder().attemptedAt(OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC)).build();
-        Predicate<ComicRetrievalRecord> sameStrip = r -> r.getId().equals(stamped.getId())
-                || Objects.equals(r.getComicName(), stamped.getComicName()) && Objects.equals(r.getComicDate(), stamped.getComicDate());
+        merge(storage, stamped);
+        if (storageFile.isUnreadable()) {
+            unsaved.add(stamped);
+        }
+        saveRecords();
+    }
+
+    private static void merge(ComicRetrievalRecordStorage storage, ComicRetrievalRecord record) {
+        Predicate<ComicRetrievalRecord> sameStrip = r -> r.getId().equals(record.getId())
+                || Objects.equals(r.getComicName(), record.getComicName()) && Objects.equals(r.getComicDate(), record.getComicDate());
         Optional<ComicRetrievalRecord> previous = storage.getRecords().stream()
                 .filter(sameStrip)
                 .findFirst();
-        ComicRetrievalRecord merged = withHistory(stamped, previous);
+        ComicRetrievalRecord merged = withHistory(record, previous);
         storage.getRecords().removeIf(sameStrip);
         storage.getRecords().add(merged);
-        saveRecords();
     }
 
     private static ComicRetrievalRecord withHistory(ComicRetrievalRecord record, Optional<ComicRetrievalRecord> previous) {
@@ -150,7 +157,7 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
     }
 
     @Override
-    public Optional<ComicRetrievalRecord> getRecord(String id) {
+    public synchronized Optional<ComicRetrievalRecord> getRecord(String id) {
         ComicRetrievalRecordStorage storage = loadRecords();
 
         return storage.getRecords().stream()
@@ -159,7 +166,7 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
     }
 
     @Override
-    public List<ComicRetrievalRecord> getRecords(
+    public synchronized List<ComicRetrievalRecord> getRecords(
             String comicName,
             ComicRetrievalStatus status,
             LocalDate fromDate,
@@ -181,11 +188,12 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
     }
 
     @Override
-    public boolean deleteRecord(String id) {
+    public synchronized boolean deleteRecord(String id) {
         ComicRetrievalRecordStorage storage = loadRecords();
 
         int initialSize = storage.getRecords().size();
         storage.getRecords().removeIf(record -> record.getId().equals(id));
+        unsaved.removeIf(record -> record.getId().equals(id));
 
         if (storage.getRecords().size() < initialSize) {
             saveRecords();
@@ -196,7 +204,7 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
     }
 
     @Override
-    public int purgeOldRecords(int daysToKeep) {
+    public synchronized int purgeOldRecords(int daysToKeep) {
         ComicRetrievalRecordStorage storage = loadRecords();
 
         int initialSize = storage.getRecords().size();
