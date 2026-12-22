@@ -6,17 +6,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
-import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicItem;
@@ -44,64 +42,24 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      */
     @Override
     public ComicDownloadResult downloadComic(ComicDownloadRequest request) {
-        Instant startTime = Instant.now();
-
-        // Validate request has a source
-        if (request.getSource() == null || request.getSource().isEmpty()) {
-            String errorMsg = String.format("Comic '%s' has null or empty source", request.getComicName());
-            log.error(errorMsg);
-            recordFailure(request, ComicRetrievalStatus.UNKNOWN_ERROR, errorMsg, startTime, null);
-            return ComicDownloadResult.failure(request, errorMsg);
+        String source = request.getSource();
+        if (source == null || source.isEmpty()) {
+            return reject(request, String.format("Comic '%s' has null or empty source", request.getComicName()));
         }
 
-        // Attempt to find the appropriate strategy
-        ComicDownloaderStrategy strategy = downloaderStrategies.get(request.getSource());
-        if (strategy == null) {
-            String errorMsg = String.format("No downloader strategy registered for source: %s", request.getSource());
-            log.error(errorMsg);
-            recordFailure(request, ComicRetrievalStatus.UNKNOWN_ERROR, errorMsg, startTime, null);
-            return ComicDownloadResult.failure(request, errorMsg);
-        }
-
-        try {
-            ComicDownloadResult result = switch (strategy) {
-                case DailyComicDownloaderStrategy daily -> {
-                    log.debug("Downloading comic {} for date {} from source {}",
-                            request.getComicName(), request.getDate(), request.getSource());
-                    yield daily.downloadComic(request);
-                }
-                case IndexedComicDownloaderStrategy indexed -> {
-                    // For indexed comics called via the date-based path, download the latest strip
-                    log.debug("Downloading latest strip for indexed comic {} from source {}",
-                            request.getComicName(), request.getSource());
-                    ComicItem comic = ComicItem.builder()
-                            .id(request.getComicId())
-                            .name(request.getComicName())
-                            .source(request.getSource())
-                            .sourceIdentifier(request.getSourceIdentifier())
-                            .build();
-                    yield indexed.downloadLatestStrip(comic);
-                }
-                default -> null;
-            };
-            if (result == null) {
-                String errorMsg = String.format("Strategy for source '%s' does not implement a known download interface",
-                        request.getSource());
-                log.error(errorMsg);
-                recordFailure(request, ComicRetrievalStatus.UNKNOWN_ERROR, errorMsg, startTime, null);
-                return ComicDownloadResult.failure(request, errorMsg);
-            }
-
-            recordResult(request, result, startTime);
-            return result;
-        } catch (Exception e) {
-            String errorMessage = String.format("Error downloading comic %s for date %s: %s",
-                    request.getComicName(), request.getDate(), e.getMessage());
-            log.error(errorMessage, e);
-            ComicRetrievalStatus status = determineErrorStatus(e);
-            recordFailure(request, status, errorMessage, startTime, null);
-            return ComicDownloadResult.failure(request, errorMessage);
-        }
+        String what = String.format("comic %s for date %s", request.getComicName(), request.getDate());
+        return switch (downloaderStrategies.get(source)) {
+            case null -> reject(request, String.format("No downloader strategy registered for source: %s", source));
+            case DailyComicDownloaderStrategy daily -> attempt(request, what, _ -> request, () -> daily.downloadComic(request));
+            // An indexed comic asked for by date gets its latest strip, recorded under the date asked for
+            case IndexedComicDownloaderStrategy indexed -> attempt(request, what, _ -> request, () -> indexed.downloadLatestStrip(ComicItem.builder()
+                    .id(request.getComicId())
+                    .name(request.getComicName())
+                    .source(source)
+                    .sourceIdentifier(request.getSourceIdentifier())
+                    .build()));
+            default -> reject(request, String.format("Strategy for source '%s' does not implement a known download interface", source));
+        };
     }
 
     /**
@@ -128,87 +86,8 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      * {@inheritDoc}
      */
     @Override
-    public List<ComicDownloadResult> downloadComicsForDate(ComicConfig config, LocalDate date) {
-        List<ComicDownloadResult> results = new ArrayList<>();
-
-        if (config == null || config.getComics() == null) {
-            log.warn("Comic configuration is null or empty");
-            return results;
-        }
-
-        DayOfWeek dayOfWeek = date.getDayOfWeek();
-
-        for (ComicItem comic : config.getComics()) {
-            // Skip comics with null or empty source
-            if (comic.getSource() == null || comic.getSource().isEmpty()) {
-                log.warn("Skipping comic '{}' - has null or empty source", comic.getName());
-                continue;
-            }
-
-            // Skip inactive comics (discontinued/delisted)
-            if (!comic.isActive()) {
-                log.info("Skipping comic '{}' - comic is inactive/discontinued", comic.getName());
-                continue;
-            }
-
-            // Skip if comic doesn't publish on this day
-            if (comic.getPublicationDays() != null && !comic.getPublicationDays().isEmpty()) {
-                if (!comic.getPublicationDays().contains(dayOfWeek)) {
-                    log.info("Skipping comic '{}' - not published on {} (publishes: {})",
-                            comic.getName(), dayOfWeek, comic.getPublicationDays());
-                    continue;
-                }
-            }
-
-            ComicDownloadRequest request = ComicDownloadRequest.builder()
-                    .comicId(comic.getId())
-                    .comicName(comic.getName())
-                    .source(comic.getSource())
-                    .sourceIdentifier(comic.getSourceIdentifier())
-                    .date(date)
-                    .build();
-
-            ComicDownloadResult result = downloadComic(request);
-            results.add(result);
-
-            if (!result.isSuccessful()) {
-                // The strategy already logged the cause at the right level
-                log.debug("Failed to download comic {}: {}", comic.getName(), result.getErrorMessage());
-            }
-        }
-
-        return results;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    @Override
     public ComicDownloadResult downloadLatestStrip(ComicItem comic) {
-        Instant startTime = Instant.now();
-        ComicDownloaderStrategy strategy = downloaderStrategies.get(comic.getSource());
-
-        if (!(strategy instanceof IndexedComicDownloaderStrategy indexed)) {
-            String errorMsg = String.format("No indexed downloader strategy for source: %s", comic.getSource());
-            log.error(errorMsg);
-            ComicDownloadRequest request = buildRequestFromComic(comic);
-            recordFailure(request, ComicRetrievalStatus.UNKNOWN_ERROR, errorMsg, startTime, null);
-            return ComicDownloadResult.failure(request, errorMsg);
-        }
-
-        try {
-            ComicDownloadResult result = indexed.downloadLatestStrip(comic);
-            recordResult(result.getRequest(), result, startTime);
-            return result;
-        } catch (Exception e) {
-            String errorMessage = String.format("Error downloading latest strip for %s: %s",
-                    comic.getName(), e.getMessage());
-            log.error(errorMessage, e);
-            ComicDownloadRequest request = buildRequestFromComic(comic);
-            ComicRetrievalStatus status = determineErrorStatus(e);
-            recordFailure(request, status, errorMessage, startTime, null);
-            return ComicDownloadResult.failure(request, errorMessage);
-        }
+        return downloadIndexed(comic, "latest strip for " + comic.getName(), indexed -> indexed.downloadLatestStrip(comic));
     }
 
     /**
@@ -216,30 +95,44 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      */
     @Override
     public ComicDownloadResult downloadStrip(ComicItem comic, int stripNumber) {
-        Instant startTime = Instant.now();
-        ComicDownloaderStrategy strategy = downloaderStrategies.get(comic.getSource());
+        return downloadIndexed(comic, String.format("strip #%d for %s", stripNumber, comic.getName()), indexed -> indexed.downloadStrip(comic, stripNumber));
+    }
 
-        if (!(strategy instanceof IndexedComicDownloaderStrategy indexed)) {
-            String errorMsg = String.format("No indexed downloader strategy for source: %s", comic.getSource());
-            log.error(errorMsg);
-            ComicDownloadRequest request = buildRequestFromComic(comic);
-            recordFailure(request, ComicRetrievalStatus.UNKNOWN_ERROR, errorMsg, startTime, null);
-            return ComicDownloadResult.failure(request, errorMsg);
+    private ComicDownloadResult downloadIndexed(ComicItem comic, String what, Function<IndexedComicDownloaderStrategy, ComicDownloadResult> download) {
+        ComicDownloadRequest request = buildRequestFromComic(comic);
+        if (!(downloaderStrategies.get(comic.getSource()) instanceof IndexedComicDownloaderStrategy indexed)) {
+            return reject(request, String.format("No indexed downloader strategy for source: %s", comic.getSource()));
         }
+        // The result's own request carries the strip's date
+        return attempt(request, what, ComicDownloadResult::getRequest, () -> download.apply(indexed));
+    }
 
+    /**
+     * Runs one download and records how it went. {@code what} names it in the error when the strategy throws, and {@code recordedAs} picks the
+     * request (and so the date) its result is recorded under.
+     */
+    private ComicDownloadResult attempt(ComicDownloadRequest request, String what, Function<ComicDownloadResult, ComicDownloadRequest> recordedAs,
+            Supplier<ComicDownloadResult> download) {
+        Instant startTime = Instant.now();
         try {
-            ComicDownloadResult result = indexed.downloadStrip(comic, stripNumber);
-            recordResult(result.getRequest(), result, startTime);
+            ComicDownloadResult result = download.get();
+            recordResult(recordedAs.apply(result), result, startTime);
             return result;
         } catch (Exception e) {
-            String errorMessage = String.format("Error downloading strip #%d for %s: %s",
-                    stripNumber, comic.getName(), e.getMessage());
+            String errorMessage = String.format("Error downloading %s: %s", what, e.getMessage());
             log.error(errorMessage, e);
-            ComicDownloadRequest request = buildRequestFromComic(comic);
-            ComicRetrievalStatus status = determineErrorStatus(e);
-            recordFailure(request, status, errorMessage, startTime, null);
+            recordFailure(request, determineErrorStatus(e), errorMessage, startTime, null);
             return ComicDownloadResult.failure(request, errorMessage);
         }
+    }
+
+    /**
+     * Records and returns the failure of a download that no strategy can run.
+     */
+    private ComicDownloadResult reject(ComicDownloadRequest request, String errorMessage) {
+        log.error(errorMessage);
+        recordFailure(request, ComicRetrievalStatus.UNKNOWN_ERROR, errorMessage, Instant.now(), null);
+        return ComicDownloadResult.failure(request, errorMessage);
     }
 
     /**
@@ -301,7 +194,6 @@ public class ComicDownloaderFacade implements DownloaderFacade {
             case BLOCKED -> ComicRetrievalStatus.NETWORK_ERROR;
             case ERROR -> result.getHttpStatus() != null ? ComicRetrievalStatus.NETWORK_ERROR : ComicRetrievalStatus.UNKNOWN_ERROR;
             case UNAVAILABLE -> ComicRetrievalStatus.COMIC_UNAVAILABLE;
-            case null -> ComicRetrievalStatus.COMIC_UNAVAILABLE;
         };
         recordFailure(request, status, result.getErrorMessage(), startTime, result.getHttpStatus());
     }

@@ -1,0 +1,64 @@
+package org.stapledon.engine.source;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.mockito.Mockito.mock;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.io.IOException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.stapledon.common.dto.ComicItem;
+import org.stapledon.engine.downloader.FreefallDownloaderStrategy;
+import org.stapledon.engine.downloader.KevinAndKellDownloaderStrategy;
+import org.stapledon.engine.downloader.PennyArcadeDownloaderStrategy;
+import org.stapledon.engine.downloader.QuestionableContentDownloaderStrategy;
+import org.stapledon.engine.downloader.XkcdDownloaderStrategy;
+
+class SingleComicSourceTest {
+
+    private static final List<DayOfWeek> MON_WED_FRI = List.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY);
+
+    static Stream<Arguments> sources() {
+        LocalDate kevinAndKellStart = LocalDate.of(1995, 9, 3);
+        LocalDate pennyArcadeStart = LocalDate.of(1998, 11, 18);
+        return Stream.of(
+                arguments(new FreefallSource(mock(FreefallDownloaderStrategy.class)), true, "https://freefall.purrsia.com/", List.of(),
+                        new SourceCatalogEntry("freefall", "Freefall", "Mark Stanley", null, null), StartInfo.ofStripNumber(1)),
+                arguments(new XkcdSource(mock(XkcdDownloaderStrategy.class)), true, "https://xkcd.com/", List.of(),
+                        new SourceCatalogEntry("xkcd", "xkcd", "Randall Munroe", null, null), StartInfo.ofStripNumber(1)),
+                arguments(new QuestionableContentSource(mock(QuestionableContentDownloaderStrategy.class)), true, "https://www.questionablecontent.net/", List.of(),
+                        new SourceCatalogEntry("questionablecontent", "Questionable Content", "Jeph Jacques", null, null), StartInfo.ofStripNumber(79)),
+                arguments(new KevinAndKellSource(mock(KevinAndKellDownloaderStrategy.class)), false, "https://www.kevinandkell.com/", List.of(),
+                        new SourceCatalogEntry("kevinandkell", "Kevin and Kell", "Bill Holbrook", null, kevinAndKellStart), StartInfo.ofDate(kevinAndKellStart)),
+                arguments(new PennyArcadeSource(mock(PennyArcadeDownloaderStrategy.class)), false, "https://www.penny-arcade.com/comic", MON_WED_FRI,
+                        new SourceCatalogEntry("pennyarcade", "Penny Arcade", "Mike Krahulik and Jerry Holkins", null, pennyArcadeStart),
+                        StartInfo.ofDate(pennyArcadeStart)));
+    }
+
+    @ParameterizedTest(name = "{4}")
+    @MethodSource("sources")
+    void describesItsOneComic(ComicSource source, boolean indexed, String siteUrl, List<DayOfWeek> publicationDays, SourceCatalogEntry comic, StartInfo start)
+            throws IOException {
+        // Whatever the configured comic is called, it is this source's one comic
+        ComicItem configured = ComicItem.builder().id(42).name("Renamed").source(comic.identifier()).build();
+
+        assertThat(source.id()).isEqualTo(comic.identifier());
+        assertThat(source.displayName()).isEqualTo(comic.name());
+        assertThat(source.indexed()).isEqualTo(indexed);
+        assertThat(source.identifierFor(configured)).isEqualTo(comic.identifier());
+        assertThat(source.comicPageUrl(comic.identifier())).isEqualTo(siteUrl);
+        assertThat(source.imageHosts()).isEmpty();
+        assertThat(source.publicationDays()).isEqualTo(publicationDays);
+        assertThat(source.catalog().orElseThrow().catalogUrl()).isEqualTo(siteUrl);
+        assertThat(source.catalog().orElseThrow().fetch()).containsExactly(comic);
+        assertThat(source.startDetector().orElseThrow().detect(configured)).contains(start);
+        assertThat(source.detailsFetcher()).isEmpty();
+    }
+}

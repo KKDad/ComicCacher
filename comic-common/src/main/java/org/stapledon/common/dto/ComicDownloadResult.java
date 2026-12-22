@@ -59,7 +59,7 @@ public class ComicDownloadResult {
     private final StripText text = StripText.NONE;
 
     /**
-     * Why the download failed. Null for successful results, and for failures that were not classified.
+     * Why the download failed. Null only for successful results: a failure nobody classified is an {@link FailureKind#ERROR}.
      */
     @ToString.Include
     private final FailureKind failureKind;
@@ -111,10 +111,10 @@ public class ComicDownloadResult {
     }
 
     /**
-     * Factory method to create a failed result.
+     * A failure with no known cause, filed as {@link FailureKind#ERROR}.
      */
     public static ComicDownloadResult failure(ComicDownloadRequest request, String errorMessage) {
-        return failure(request, errorMessage, null);
+        return failure(request, errorMessage, FailureKind.ERROR);
     }
 
     /**

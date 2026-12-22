@@ -3,9 +3,6 @@ package org.stapledon.engine.downloader;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 
-import java.time.Duration;
-import java.util.Optional;
-
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
@@ -39,91 +36,44 @@ public abstract class AbstractDailyDownloaderStrategy extends AbstractComicDownl
      */
     @Override
     public ComicDownloadResult downloadComic(ComicDownloadRequest request) {
+        String what = String.format("comic %s for date %s", request.getComicName(), request.getDate());
+        int maxAttempts = throttleService.maxAttempts(getSource());
         try {
-            DownloadedStrip strip;
-            int maxAttempts = throttleService.maxAttempts(getSource());
-            for (int attempt = 1; ; attempt++) {
-                throttleService.await(getSource());
-                log.info("Downloading comic {} for date {} from {}",
-                        request.getComicName(), request.getDate(), getSource());
-                try {
-                    strip = downloadStrip(request);
-                    break;
-                } catch (RateLimitedException e) {
-                    if (request.isFailFastOnRateLimit()) {
-                        // Still slow the whole source down, but let the caller decide when to try again
-                        Duration backoff = throttleService.backOff(getSource(), attempt, e.getRetryAfter());
-                        String errorMessage = String.format("Rate limited (HTTP 429) downloading comic %s for date %s; not retrying (source backing off %ds): %s",
-                                request.getComicName(), request.getDate(), backoff.toSeconds(), e.getMessage());
-                        log.warn(errorMessage);
-                        return ComicDownloadResult.failure(request, errorMessage, FailureKind.RATE_LIMITED, RateLimitedException.HTTP_TOO_MANY_REQUESTS);
-                    }
-                    if (attempt >= maxAttempts) {
-                        String errorMessage = String.format("Rate limited (HTTP 429) downloading comic %s for date %s after %d attempt(s): %s",
-                                request.getComicName(), request.getDate(), attempt, e.getMessage());
-                        log.error(errorMessage);
-                        return ComicDownloadResult.failure(request, errorMessage, FailureKind.RATE_LIMITED, RateLimitedException.HTTP_TOO_MANY_REQUESTS);
-                    }
-                    Duration backoff = throttleService.backOff(getSource(), attempt, e.getRetryAfter());
-                    log.warn("Rate limited (HTTP 429) on {} for {} {}, attempt {}/{}; Retry-After={}; backing off {}s",
-                            e.getUrl(), request.getComicName(), request.getDate(), attempt, maxAttempts,
-                            e.getRetryAfter().map(d -> d.toSeconds() + "s").orElse("none"),
-                            backoff.toSeconds());
-                }
+            DownloadedStrip strip = RateLimitRetries.send(throttleService, getSource(), what, request.isFailFastOnRateLimit() ? 1 : maxAttempts, () -> {
+                log.info("Downloading {} from {}", what, getSource());
+                return downloadStrip(request);
+            });
+            return toResult(request, strip);
+        } catch (RateLimitedException e) {
+            if (request.isFailFastOnRateLimit()) {
+                // Still slows the whole source down, but the caller decides when to try again
+                return failureFor(request, what, e);
             }
-
-            byte[] imageData = strip != null ? strip.imageData() : null;
-            if (imageData == null || imageData.length == 0) {
-                String errorMessage = String.format("Downloaded image data is empty for %s on %s", request.getComicName(), request.getDate());
-                log.warn(errorMessage);
-                return ComicDownloadResult.failure(request, errorMessage, FailureKind.UNAVAILABLE);
-            }
-
-            // Validate image integrity using shared helper
-            ImageValidationResult validation = validateImage(imageData,
-                    request.getComicName(), request.getDate().toString());
-            if (validation == null || !validation.isValid()) {
-                String detail = validation != null ? validation.getErrorMessage() : "unknown";
-                return ComicDownloadResult.failure(request,
-                        String.format("Invalid image for %s on %s: %s",
-                                request.getComicName(), request.getDate(), detail),
-                        FailureKind.UNAVAILABLE);
-            }
-
-            return ComicDownloadResult.success(request, imageData, strip.text());
+            String errorMessage = String.format("Rate limited (HTTP 429) downloading %s after %d attempt(s): %s", what, maxAttempts, e.getMessage());
+            log.error(errorMessage);
+            return ComicDownloadResult.failure(request, errorMessage, FailureKind.RATE_LIMITED, RateLimitedException.HTTP_TOO_MANY_REQUESTS);
         } catch (Exception e) {
-            int status = httpStatus(e);
-            if (status == RateLimitedException.HTTP_TOO_MANY_REQUESTS) {
-                // A 429 raised as a plain HTTP error (e.g. by Jsoup's get()) rather than a RateLimitedException: back off, don't retry
-                Duration backoff = throttleService.backOff(getSource(), 1, Optional.empty());
-                String errorMessage = String.format("Rate limited (HTTP 429) downloading comic %s for date %s (source backing off %ds): %s",
-                        request.getComicName(), request.getDate(), backoff.toSeconds(), e.getMessage());
-                log.warn(errorMessage);
-                return ComicDownloadResult.failure(request, errorMessage, FailureKind.RATE_LIMITED, status);
-            }
-            if (status == DownloaderConstants.HTTP_FORBIDDEN) {
-                String errorMessage = String.format("Blocked (HTTP 403) downloading comic %s for date %s: %s",
-                        request.getComicName(), request.getDate(), e.getMessage());
-                log.warn(errorMessage);
-                return ComicDownloadResult.failure(request, errorMessage, FailureKind.BLOCKED, status);
-            }
-            if (isNotFoundStatus(status)) {
-                String errorMessage = String.format("Comic %s for date %s not found at source (HTTP %d)",
-                        request.getComicName(), request.getDate(), status);
-                log.warn(errorMessage);
-                return ComicDownloadResult.failure(request, errorMessage, FailureKind.UNAVAILABLE, status);
-            }
-            Integer knownStatus = status > 0 ? status : null;
-            String errorMessage = String.format("Error downloading comic %s for date %s%s: %s",
-                    request.getComicName(), request.getDate(), knownStatus != null ? " (HTTP " + knownStatus + ")" : "", e.getMessage());
-            if (knownStatus != null) {
-                // The source answered with an error status: the message says everything, a stack trace would not help
-                log.warn(errorMessage);
-            } else {
-                log.error(errorMessage, e);
-            }
-            return ComicDownloadResult.failure(request, errorMessage, FailureKind.ERROR, knownStatus);
+            return failureFor(request, what, e);
         }
+    }
+
+    private ComicDownloadResult toResult(ComicDownloadRequest request, DownloadedStrip strip) {
+        byte[] imageData = strip != null ? strip.imageData() : null;
+        if (imageData == null || imageData.length == 0) {
+            String errorMessage = String.format("Downloaded image data is empty for %s on %s", request.getComicName(), request.getDate());
+            log.warn(errorMessage);
+            return ComicDownloadResult.failure(request, errorMessage, FailureKind.UNAVAILABLE);
+        }
+
+        // Validate image integrity using shared helper
+        ImageValidationResult validation = validateImage(imageData, request.getComicName(), request.getDate().toString());
+        if (validation == null || !validation.isValid()) {
+            String detail = validation != null ? validation.getErrorMessage() : "unknown";
+            return ComicDownloadResult.failure(request,
+                    String.format("Invalid image for %s on %s: %s", request.getComicName(), request.getDate(), detail), FailureKind.UNAVAILABLE);
+        }
+
+        return ComicDownloadResult.success(request, imageData, strip.text());
     }
 
     /**

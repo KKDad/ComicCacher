@@ -18,11 +18,12 @@ The download and processing engine. Owns scrapers, Spring Batch jobs, the image 
 
 ## Downloader Strategy Pattern
 
-- A source is a downloader strategy plus one `ComicSource` bean (`engine.source`); `SourceRegistry` registers it everywhere. See [@~/docs/design/source-catalog.md](../docs/design/source-catalog.md).
+- A source is a downloader strategy plus one `ComicSource` bean (`engine.source`); `SourceRegistry` registers it everywhere. The site of a single comic extends `SingleComicSource`. See [@~/docs/design/source-catalog.md](../docs/design/source-catalog.md).
 - Daily-strip sources extend `AbstractDailyDownloaderStrategy`. Indexed/archive-walk sources extend `AbstractIndexedDownloaderStrategy`. New sources should extend one of these — never `AbstractComicDownloaderStrategy` directly unless implementing a fundamentally different access pattern.
 - All production strategies (GoComics, ComicsKingdom, Freefall, xkcd, Kevin and Kell, Questionable Content, Penny Arcade) use Jsoup or a plain HTTP image request; xkcd reads its JSON API through Jsoup too. GoComics sits behind a bot-protecting CDN, so its pages are fetched with `BrowserFetcher`, which sends desktop-Chrome headers with `Sec-Ch-Ua` client hints derived from the configured UA. GoComics strips come from the date page's Next.js RSC payload (`BrowserFetcher.fetchNextJsFlight()`), never the HTML page, which its firewall refuses with 403 from our IP. See [GoComics page data](../docs/design/downloader-strategies.md#throttling-and-rate-limits).
 - Throttling is mandatory. Pace each request via `SourceThrottleService` using the `downloader.sources.<source>.throttle.min-delay-ms`/`max-delay-ms` properties. GoComics in particular needs aggressive jitter (8–20 s) to stay under Cloudflare's bot threshold.
-- HTTP 429 handling: throw `RateLimitedException` (see `downloadImageData()` and `BrowserFetcher`); outside a strategy, wrap the request in `SourceThrottleService.withRetries()`. `AbstractDailyDownloaderStrategy` retries it via `SourceThrottleService.backOff()`, which honours `Retry-After` and pauses the whole source. Configure with `downloader.sources.<source>.retry.max-attempts` / `initial-backoff-ms` / `max-backoff-ms`; unset means no retries.
+- HTTP 429 handling: throw `RateLimitedException` (see `downloadImageData()` and `BrowserFetcher`); outside a strategy, wrap the request in `SourceThrottleService.withRetries()`. Both `withRetries()` and `AbstractDailyDownloaderStrategy` retry through `RateLimitRetries`, the only retry loop, and back off with `SourceThrottleService.backOff()`, which honours `Retry-After` and pauses the whole source. Configure with `downloader.sources.<source>.retry.max-attempts` / `initial-backoff-ms` / `max-backoff-ms`; unset means no retries.
+- `DownloadFailure.of(e)` is the one place an exception becomes a `FailureKind`; use it rather than checking statuses.
 - The global `downloader.user-agent.default-value` applies unless `downloader.sources.<source>.user-agent` overrides it. Keep its Chrome major version current, and bump `UserAgentService.FALLBACK_USER_AGENT` at the same time.
 - Details: [@~/docs/design/downloader-strategies.md](../docs/design/downloader-strategies.md#throttling-and-rate-limits).
 
@@ -41,7 +42,7 @@ The download and processing engine. Owns scrapers, Spring Batch jobs, the image 
 
 Three layers, in order. Don't skip steps:
 1. `ImageValidationService` — size, decode, dimensions
-2. `DuplicateImageValidationService` — perceptual + cryptographic hashing
+2. `DuplicateImageValidationService` — perceptual + cryptographic hashing. Hashes are stored: never change what a hasher returns (`StoredHashValuesTest`)
 3. `ImageAnalysisService` — color vs grayscale classification
 
 See [@~/docs/design/image-validation.md](../docs/design/image-validation.md).

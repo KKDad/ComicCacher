@@ -141,7 +141,21 @@ The root abstract class providing shared infrastructure for all strategies:
 - **`validateImage()`** — Delegates to `ValidationService` for null/empty/decode/dimension checks.
 - **`downloadImageData(url)`** — HTTP GET with the timeout from `DownloaderConstants` and the source's User-Agent from `UserAgentService`. Throws `RateLimitedException` on HTTP 429.
 - **`downloadImage(url)`** — the same GET, also returning the response's `Last-Modified` time, for a source whose pages carry no date.
+- **`failureFor(request, what, e)`** — turns a failed download into a failed `ComicDownloadResult`: `DownloadFailure` gives the `FailureKind`, a 429 backs the source off once, and only unexpected errors log a stack trace. Both template classes use it, so daily and indexed failures read the same.
 - **`DownloadedStrip`** — what every strategy returns for a strip: the image bytes and a `StripText` (comic-common) holding the transcript and alt (hover) text the source gave with it. `DownloadedStrip.imageOnly(bytes)` is a strip with no text.
+
+#### Failure kinds
+
+`DownloadFailure.of(exception)` is the one place an exception or HTTP status becomes a `FailureKind`. Strip downloads and catalog start detection both use it.
+
+| Failure | `FailureKind` |
+|---------|---------------|
+| `RateLimitedException`, or HTTP 429 from Jsoup | `RATE_LIMITED` |
+| HTTP 403 | `BLOCKED` |
+| HTTP 404 or 410, or `StripUnavailableException` | `UNAVAILABLE` |
+| Any other HTTP status or exception | `ERROR` |
+
+A strip with no image, or an invalid one, is `UNAVAILABLE` too. A failed result always has a kind: `ComicDownloadResult.failure(request, message)` gives `ERROR`.
 
 #### Strip text
 
@@ -161,11 +175,11 @@ The root abstract class providing shared infrastructure for all strategies:
 
 Template method for date-based downloads:
 
-1. Waits on `SourceThrottleService.await(source)`.
+1. Waits on `SourceThrottleService.await(source)`. Steps 1–3 run in `RateLimitRetries`, the same retry loop as `SourceThrottleService.withRetries()`.
 2. Calls `downloadStrip(request)` (abstract — implemented by each source strategy), which returns a `DownloadedStrip`, or null when the source has no strip for the date.
 3. On `RateLimitedException` (HTTP 429), backs off and retries from step 1 until the source's `retry.max-attempts` is used up (see [Throttling and Rate Limits](#throttling-and-rate-limits)).
 4. Validates the image via `validateImage()`.
-5. Returns `ComicDownloadResult.success()` (with the strip's text) or `ComicDownloadResult.failure()`. A failure carries a `FailureKind`: `UNAVAILABLE` (no image, empty or invalid image data, HTTP 404 or 410), `RATE_LIMITED` (HTTP 429), `BLOCKED` (HTTP 403), or `ERROR` (anything else).
+5. Returns `ComicDownloadResult.success()` (with the strip's text) or `ComicDownloadResult.failure()`. A failure carries a [`FailureKind`](#failure-kinds).
 
 Subclasses only implement `downloadStrip()` and `downloadAvatarImage()`.
 
@@ -179,7 +193,7 @@ Template method for strip-number-based downloads:
    - `LocalDate actualDate` — the date parsed from the page
    - `int stripNumber` — the strip number
    - `StripText text` — the strip's transcript and alt text (`StripText.NONE` for none)
-3. Validates the image and builds a `ComicDownloadResult` with the discovered metadata. A fetch that finds the strip but nothing to download (an interactive xkcd) throws `StripUnavailableException`, reported as `UNAVAILABLE` like a 404. `downloadStrip()` classifies failures with the same `FailureKind` values as daily downloads; a 429 backs the source off once and is not retried.
+3. Validates the image and builds a `ComicDownloadResult` with the discovered metadata. A fetch that finds the strip but nothing to download (an interactive xkcd) throws `StripUnavailableException`, reported as `UNAVAILABLE` like a 404. Failures get the same [`FailureKind`](#failure-kinds) values as daily downloads; a 429 backs the source off once and is not retried.
 
 Subclasses only implement `fetchLatestStrip()`, `fetchStrip()`, and `downloadAvatarImage()`.
 
@@ -198,7 +212,7 @@ All outbound requests are paced per source by `SourceThrottleService`, configure
 **HTTP 429 handling:**
 
 1. `BrowserFetcher` (GoComics pages and page data) and `downloadImageData()` turn a 429 into `RateLimitedException`, carrying the `Retry-After` value (delta-seconds or HTTP-date) when the server sends one.
-2. `AbstractDailyDownloaderStrategy` catches it and calls `SourceThrottleService.backOff(source, attempt, retryAfter)`. The backoff honours `Retry-After` when present, otherwise grows exponentially.
+2. `RateLimitRetries` catches it and calls `SourceThrottleService.backOff(source, attempt, retryAfter)`. It is the only retry loop: `AbstractDailyDownloaderStrategy` runs it for strips and `SourceThrottleService.withRetries()` for catalog requests. The backoff honours `Retry-After` when present, otherwise grows exponentially.
 3. `backOff()` pushes the **whole source's** next-allowed time forward, so other comics from the same source also wait rather than hitting the limit again.
 4. Each 429 is logged at WARN with the URL, attempt, `Retry-After` and backoff. When attempts run out the download fails with a `Rate limited (HTTP 429)` message.
 
@@ -228,6 +242,8 @@ flowchart TD
     D --> F
     E --> F
 ```
+
+Every download is recorded in the retrieval status the same way, whether the strategy returned a result, threw, or didn't exist.
 
 Additional facade methods for indexed comics:
 
@@ -297,7 +313,7 @@ A source is a downloader strategy plus one `ComicSource` bean. `SourceRegistry` 
 2. Implement `downloadStrip(ComicDownloadRequest request)` — fetch the page and return a `DownloadedStrip`: the image bytes, plus a `StripText` if the page has a transcript or alt text (`DownloadedStrip.imageOnly(bytes)` otherwise). Return null when there's no strip for the date.
 3. Implement `downloadAvatarImage(int comicId, String comicName, String sourceIdentifier)` — fetch the avatar image.
 4. Annotate with `@Component` and inject dependencies.
-5. Add a `@Component` implementing `ComicSource` (`engine.source`). It returns the strategy from `downloader()`, the downloader's name fallback from `identifierFor()`, and its image hosts. Implement `catalog()` and `startDetector()` if the source lists its comics or says where they start, pacing every request through `SourceThrottleService.withRetries`.
+5. Add a `@Component` implementing `ComicSource` (`engine.source`). For a site with one comic, extend `SingleComicSource` and pass it the id, name, author, site URL and first strip; nothing else is needed (see `FreefallSource`). Otherwise it returns the strategy from `downloader()`, the downloader's name fallback from `identifierFor()`, and its image hosts. Implement `catalog()` and `startDetector()` if the source lists its comics or says where they start, pacing every request through `SourceThrottleService.withRetries`.
 6. Add `downloader.sources.<id>.*` throttle and retry settings, and `downloader.sources.<id>-assets.*` if catalog thumbnails come from a separate image host.
 
 ### Indexed Comic Source
@@ -307,7 +323,7 @@ A source is a downloader strategy plus one `ComicSource` bean. `SourceRegistry` 
 3. Implement `fetchStrip(ComicItem comic, int stripNumber)` — fetch a specific strip by number, return `IndexedStripData`.
 4. Implement `downloadAvatarImage(int comicId, String comicName, String sourceIdentifier)` — fetch the avatar image.
 5. Annotate with `@Component` and inject dependencies.
-6. Add a `ComicSource` as for a daily source. A single-comic source (like Freefall) can return a fixed one-entry catalog and a start of strip 1.
+6. Add a `ComicSource` as for a daily source.
 7. Add `batch.comic-backfill.sources.<id>.*` settings if the defaults don't suit it. The first strip number comes from the comic's `firstStripNumber`.
 
 ### Backfill Support

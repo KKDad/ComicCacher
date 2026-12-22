@@ -1,6 +1,7 @@
 package org.stapledon.engine.downloader;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,12 +14,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
@@ -110,6 +115,23 @@ class AbstractIndexedDownloaderStrategyTest {
 
         assertThat(result.isSuccessful()).isFalse();
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.ERROR);
+    }
+
+    static Stream<Arguments> failureMessages() {
+        return Stream.of(
+                arguments(new HttpStatusException("HTTP error fetching URL", 410, "https://example.com/strip"), "Strip #42 for Freefall not found at source (HTTP 410)"),
+                arguments(new AbstractIndexedDownloaderStrategy.StripUnavailableException("interactive"), "Strip #42 for Freefall is unavailable: interactive"),
+                arguments(new HttpStatusException("Oops", 503, "https://example.com/strip"),
+                        "Error downloading strip #42 for Freefall (HTTP 503): Oops. Status=503, URL=[https://example.com/strip]"),
+                arguments(new IllegalStateException("parse failed"), "Error downloading strip #42 for Freefall: parse failed"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("failureMessages")
+    void saysWhichStripFailedAndWhy(Exception failure, String expected) {
+        strategy.failWith(failure);
+
+        assertThat(strategy.downloadStrip(comic, 42).getErrorMessage()).isEqualTo(expected);
     }
 
     private static final class TestIndexedStrategy extends AbstractIndexedDownloaderStrategy {
