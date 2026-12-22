@@ -119,6 +119,7 @@ src/
 │   ├── roles.ts                  # Role utilities (USER, OPERATOR, ADMIN)
 │   ├── safe-redirect.ts          # Rejects off-site ?from= redirects
 │   ├── sort.ts                   # Name ordering shared by every comic list
+│   ├── status-tones.ts           # Status badge colours
 │   ├── theme.ts                  # Applies the theme to <html>
 │   ├── utils.ts                  # General utilities
 │   └── validations/auth.ts       # Zod schemas

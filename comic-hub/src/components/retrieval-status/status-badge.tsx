@@ -1,15 +1,16 @@
 import { RetrievalStatusEnum } from '@/generated/graphql';
+import { STATUS_TONES } from '@/lib/status-tones';
 import { statusLabel } from './health';
 
 const statusColors: Record<RetrievalStatusEnum, string> = {
-  [RetrievalStatusEnum.Success]: 'bg-success-subtle text-success',
-  [RetrievalStatusEnum.AuthenticationError]: 'bg-error-subtle text-error',
-  [RetrievalStatusEnum.NetworkError]: 'bg-error-subtle text-error',
-  [RetrievalStatusEnum.ParsingError]: 'bg-error-subtle text-error',
-  [RetrievalStatusEnum.RateLimited]: 'bg-warning-subtle text-warning',
-  [RetrievalStatusEnum.StorageError]: 'bg-error-subtle text-error',
-  [RetrievalStatusEnum.ComicUnavailable]: 'bg-warning-subtle text-warning',
-  [RetrievalStatusEnum.UnknownError]: 'bg-muted text-muted-foreground',
+  [RetrievalStatusEnum.Success]: STATUS_TONES.success,
+  [RetrievalStatusEnum.AuthenticationError]: STATUS_TONES.error,
+  [RetrievalStatusEnum.NetworkError]: STATUS_TONES.error,
+  [RetrievalStatusEnum.ParsingError]: STATUS_TONES.error,
+  [RetrievalStatusEnum.RateLimited]: STATUS_TONES.warning,
+  [RetrievalStatusEnum.StorageError]: STATUS_TONES.error,
+  [RetrievalStatusEnum.ComicUnavailable]: STATUS_TONES.warning,
+  [RetrievalStatusEnum.UnknownError]: STATUS_TONES.neutral,
 };
 
 export function StatusBadge({ status }: { status: RetrievalStatusEnum }) {

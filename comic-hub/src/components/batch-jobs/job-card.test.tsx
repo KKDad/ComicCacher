@@ -407,7 +407,7 @@ describe('JobCard', () => {
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: /show details/i }));
-    // The main card badge renders RUNNING from getStatusBadge, the details section uses getSmallStatusBadge
+    // The main card badge renders RUNNING from getStatusBadge, the details section uses getRunBadge
     const runningBadges = screen.getAllByText('RUNNING');
     expect(runningBadges.length).toBeGreaterThanOrEqual(1);
   });

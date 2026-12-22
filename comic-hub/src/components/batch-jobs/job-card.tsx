@@ -5,6 +5,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Play, FileText, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { STATUS_TONES } from '@/lib/status-tones';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -69,30 +71,20 @@ function getStatusBadge(status: string, paused: boolean) {
   if (paused) {
     return <Badge variant="secondary">PAUSED</Badge>;
   }
-  switch (status) {
-    case 'COMPLETED':
-      return <Badge className="bg-success-subtle text-success">COMPLETED</Badge>;
-    case 'FAILED':
-      return <Badge variant="destructive">FAILED</Badge>;
-    case 'STARTED':
-    case 'STARTING':
-      return <Badge className="bg-info-subtle text-info">RUNNING</Badge>;
-    default:
-      return <Badge variant="outline">{status}</Badge>;
-  }
+  return getRunBadge(status);
 }
 
-function getSmallStatusBadge(status: string) {
+function getRunBadge(status: string, className?: string) {
   switch (status) {
     case 'COMPLETED':
-      return <Badge className="bg-success-subtle text-success text-xs px-1.5 py-0">COMPLETED</Badge>;
+      return <Badge className={cn(STATUS_TONES.success, className)}>COMPLETED</Badge>;
     case 'FAILED':
-      return <Badge variant="destructive" className="text-xs px-1.5 py-0">FAILED</Badge>;
+      return <Badge variant="destructive" className={className}>FAILED</Badge>;
     case 'STARTED':
     case 'STARTING':
-      return <Badge className="bg-info-subtle text-info text-xs px-1.5 py-0">RUNNING</Badge>;
+      return <Badge className={cn(STATUS_TONES.info, className)}>RUNNING</Badge>;
     default:
-      return <Badge variant="outline" className="text-xs px-1.5 py-0">{status}</Badge>;
+      return <Badge variant="outline" className={className}>{status}</Badge>;
   }
 }
 
@@ -251,7 +243,7 @@ export function JobCard({ scheduler, recentExecutions, onJobTriggered }: JobCard
                   <div key={`${execution.executionId}-${idx}`} className="py-2 first:pt-0 last:pb-0 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-x-2">
                       <div className="flex flex-wrap items-center gap-x-2">
-                        {getSmallStatusBadge(execution.status)}
+                        {getRunBadge(execution.status, 'text-xs px-1.5 py-0')}
                         <span className="text-sm text-muted-foreground">
                           {execution.startTime ? formatAbsoluteTime(execution.startTime) : 'Unknown'}
                         </span>
