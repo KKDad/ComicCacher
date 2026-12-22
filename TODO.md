@@ -35,13 +35,6 @@
 - First step: try it on a sample of comics and check the per-strip cost and the transcript quality. Design the job only if both are good
 - Priority: High
 
-## Download Failure Notifications
-
-- Alert when a comic hasn't had a new strip on disk for N days
-- Base it on the files, not the retrieval status: the Mother Goose & Grimm bug went unnoticed for eight months because the status said `SUCCESS`
-- Could be webhook, email, or in-app notification
-- Priority: Low
-
 ## Renaming a comic hides its strips
 
 - A comic's folder is named after it, so a renamed comic looks in a new, empty folder. Its strips stay in the old one, and renaming it back brings them back

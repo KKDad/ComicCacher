@@ -51,10 +51,13 @@ public class RetrievalHealthService {
     private final StripRetryService stripRetryService;
     private final Clock clock;
     private final int retentionDays;
+    private final int overdueDays;
+    private final int numberedOverdueDays;
 
     public RetrievalHealthService(ComicRecordService comicRecords, ComicStorageFacade storageFacade,
             RetrievalStatusService retrievalStatusService, BatchJobMonitoringService monitoringService,
-            DownloaderFacade downloaderFacade, StripRetryService stripRetryService, Clock clock, @Value("${batch.record-purge.days-to-keep:30}") int retentionDays) {
+            DownloaderFacade downloaderFacade, StripRetryService stripRetryService, Clock clock, @Value("${batch.record-purge.days-to-keep:30}") int retentionDays,
+            @Value("${comics.alerts.overdue-days:3}") int overdueDays, @Value("${comics.alerts.numbered-overdue-days:14}") int numberedOverdueDays) {
         this.comicRecords = comicRecords;
         this.storageFacade = storageFacade;
         this.retrievalStatusService = retrievalStatusService;
@@ -63,6 +66,8 @@ public class RetrievalHealthService {
         this.stripRetryService = stripRetryService;
         this.clock = clock;
         this.retentionDays = retentionDays;
+        this.overdueDays = overdueDays;
+        this.numberedOverdueDays = numberedOverdueDays;
     }
 
     /**
@@ -99,7 +104,7 @@ public class RetrievalHealthService {
 
     public record ComicRetrievalHealth(int comicId, String comicName, String source, boolean enabled, boolean active,
             boolean indexed, List<DayOfWeek> publicationDays, LocalDate newest, LocalDate expectedLatest, boolean stale,
-            int missingStreak, ComicRetrievalRecord latestError, List<RetrievalDay> days) {
+            boolean noNewStrips, int missingStreak, ComicRetrievalRecord latestError, List<RetrievalDay> days) {
     }
 
     public record RetrievalDay(LocalDate date, DayOutcome outcome, boolean recovered, boolean retryPending, ComicRetrievalRecord record) {
@@ -180,9 +185,34 @@ public class RetrievalHealthService {
                 .orElse(null);
         LocalDate expectedLatest = expectedLatest(schedule, today, runFinishedToday);
         boolean stale = expectedLatest != null && (newest == null || newest.isBefore(expectedLatest));
+        boolean noNewStrips = indexed
+                ? numberedOverdue(comic, newest, today)
+                : stale && datedOverdue(schedule, newest, today);
 
         return new ComicRetrievalHealth(comic.getId(), comic.getName(), comic.getSource(), comic.isEnabled(), comic.isActive(),
-                indexed, comic.getPublicationDays(), newest, expectedLatest, stale, missingStreak(days), latestError, days);
+                indexed, comic.getPublicationDays(), newest, expectedLatest, stale, noNewStrips, missingStreak(days), latestError, days);
+    }
+
+    // A numbered comic has no days to expect a strip on, so only the age of its newest strip on disk can tell
+    private boolean numberedOverdue(Comic comic, LocalDate newest, LocalDate today) {
+        if (!comic.isActive() || (comic.getSource() != null && downloaderFacade.hasRunEnded(comic.getSource()))) {
+            return false;
+        }
+        return newest == null || !newest.plusDays(numberedOverdueDays).isAfter(today);
+    }
+
+    // For a stale comic: whether the first strip it lacks has been due for long enough. A source that holds strips back is judged
+    // from the newest day it has released
+    private boolean datedOverdue(Schedule schedule, LocalDate newest, LocalDate today) {
+        if (newest == null) {
+            return true;
+        }
+        LocalDate due = newest.plusDays(1);
+        while (!schedule.publishesOn(due)) {
+            due = due.plusDays(1);
+        }
+        LocalDate asOf = schedule.lastReleased() != null ? schedule.lastReleased() : today;
+        return !due.plusDays(overdueDays).isAfter(asOf);
     }
 
     /**

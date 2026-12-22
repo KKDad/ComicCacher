@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useGetRetrievalHealthQuery } from '@/generated/graphql';
 import { LastRunBanner } from '@/components/retrieval-status/last-run-banner';
+import { NoNewStrips } from '@/components/retrieval-status/no-new-strips';
 import { SourceHealth } from '@/components/retrieval-status/source-health';
 import { TodaysErrors } from '@/components/retrieval-status/todays-errors';
 import { ResultsGrid } from '@/components/retrieval-status/results-grid';
@@ -145,6 +146,7 @@ function RetrievalStatus() {
     <div className="space-y-6" data-layout="wide">
       <h1 className="text-3xl font-bold text-ink">Retrieval Status</h1>
 
+      <NoNewStrips comics={health.comics} />
       <LastRunBanner targetDate={health.targetDate} lastRun={health.lastRun} comics={health.comics} />
       <SourceHealth sources={health.sources} />
       <TodaysErrors errors={health.todaysErrors} />
@@ -162,6 +164,7 @@ function RetrievalStatus() {
             <ResultsGrid
               comics={shown}
               selectedId={current?.comicId ?? null}
+              revealSelected={selected != null}
               dates={dates}
               onSelect={(comic) => select(comic.comicId)}
               onStep={step}

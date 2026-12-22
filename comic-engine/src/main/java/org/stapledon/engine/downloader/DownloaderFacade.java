@@ -43,6 +43,11 @@ public interface DownloaderFacade {
     int releaseDelayDays(String source);
 
     /**
+     * The source's {@link IndexedComicDownloaderStrategy#runEnded()}; false for any other source.
+     */
+    boolean hasRunEnded(String source);
+
+    /**
      * Registers a new comic downloader strategy for a specific source.
      */
     void registerDownloaderStrategy(String source, ComicDownloaderStrategy strategy);

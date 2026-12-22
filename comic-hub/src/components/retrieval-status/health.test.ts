@@ -4,6 +4,7 @@ import { bySeverity, countDay, describeDay, isFailure, needsAttention } from './
 
 describe('needsAttention', () => {
   it('flags an active comic with a missing streak or a stale newest strip', () => {
+    expect(needsAttention(comic(1, 'A', { noNewStrips: true }))).toBe(true);
     expect(needsAttention(comic(1, 'A', { missingStreak: 1 }))).toBe(true);
     expect(needsAttention(comic(1, 'A', { stale: true }))).toBe(true);
     expect(needsAttention(comic(1, 'A'))).toBe(false);

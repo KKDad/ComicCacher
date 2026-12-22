@@ -82,6 +82,11 @@ class GirlsWithSlingshotsDownloaderStrategyTest {
     }
 
     @Test
+    void theRunHasEnded() {
+        assertThat(strategy.runEnded()).isTrue();
+    }
+
+    @Test
     void takesTheLastStripOfTheRunAsTheLatest() {
         strategy.pages.put(BASE + "gws-2008", stripPage("GWS2008", "March 12, 2015"));
         validImage();

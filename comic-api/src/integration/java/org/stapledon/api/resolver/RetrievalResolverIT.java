@@ -48,6 +48,7 @@ class RetrievalResolverIT extends AbstractHttpGraphQlIntegrationTest {
                         comicId
                         comicName
                         stale
+                        noNewStrips
                         missingStreak
                         days { date outcome recovered record { status attempts firstFailure { status attemptedAt } } }
                     }

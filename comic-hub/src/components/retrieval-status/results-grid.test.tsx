@@ -6,7 +6,7 @@ import { ResultsGrid } from './results-grid';
 
 const MISSING_DAY = '2026-10-07';
 
-function grid(onSelect = vi.fn(), selectedId: number | null = null, onStep = vi.fn()) {
+function grid(onSelect = vi.fn(), selectedId: number | null = null, onStep = vi.fn(), revealSelected = false) {
   const missing = record(MISSING_DAY, RetrievalStatusEnum.RateLimited, { httpStatusCode: 429 });
   const comics = [
     comic(1, 'Garfield', {
@@ -22,7 +22,14 @@ function grid(onSelect = vi.fn(), selectedId: number | null = null, onStep = vi.
     }),
   ];
   render(
-    <ResultsGrid comics={comics} selectedId={selectedId} dates={comics[0].days.map((d) => d.date)} onSelect={onSelect} onStep={onStep} />,
+    <ResultsGrid
+      comics={comics}
+      selectedId={selectedId}
+      revealSelected={revealSelected}
+      dates={comics[0].days.map((d) => d.date)}
+      onSelect={onSelect}
+      onStep={onStep}
+    />,
   );
   return onSelect;
 }
@@ -106,5 +113,18 @@ describe('ResultsGrid', () => {
     expect(headers[0]).toHaveTextContent(/^Sep/);
     expect(headers.find((h) => h.title === 'Oct 1')).toHaveTextContent(/^Oct/);
     expect(headers.find((h) => h.title === 'Oct 2')).not.toHaveTextContent(/Oct/);
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('scrolls to the selected row only when asked to (%s)', (revealSelected, scrolls) => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+
+    grid(vi.fn(), 2, vi.fn(), revealSelected);
+
+    expect(scrollIntoView).toHaveBeenCalledTimes(scrolls);
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 });
