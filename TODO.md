@@ -118,3 +118,20 @@
 - **Sinfest** — https://www.sinfest.net (redirects to `sinfest.xyz`). **On hold:** its recent content isn't something we want to carry. The old strips were good, so an archive that stops at a cutoff date is an option
   - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell (`KevinAndKellDownloaderStrategy`)
   - robots.txt: `Crawl-delay: 10`
+- **Saturday Morning Breakfast Cereal (SMBC)** — https://www.smbc-comics.com. Daily humor about science and philosophy
+  - Newer strips are at a title (`/comic/math-6`), older ones at a date (`/comic/2002-09-05`). Follow the previous/next links or `/comic/archive`, as a date alone doesn't give the URL
+- **Schlock Mercenary** — https://www.schlockmercenary.com. Science fiction, daily from 2000-06-12 until it ended in July 2020
+  - One page per date (`/{yyyy-MM-dd}`). The archive never grows, so it needs one full backfill and no daily download (see "Backfill single-comic sources quickly, then stop")
+- **Wilde Life** — https://www.wildelifecomic.com. Supernatural slice of life
+  - Numbered pages (`/comic/1687`), like xkcd
+- **Girls with Slingshots** — https://www.girlswithslingshots.com. Slice of life. The story ended in 2015, and the site is posting it again with new comments
+  - Pages are at a title that includes the number (`/comic/gws-chaser-1061`). Decide whether to take the original run, the repeats or both
+- **Cyanide & Happiness** — https://explosm.net. Dark humor
+  - Pages are at a title (`/comics/hows-your-day`), and `/comics/latest` is the newest. 
+- **ArcaMax** — https://www.arcamax.com/comics. A syndicate site with about 95 comics, including Garfield, Beetle Bailey and The Family Circus. Dilbert isn't listed
+  - Many of them are on GoComics or Comics Kingdom already. Compare its list with our catalogs, and add it only if it has comics we can't get there
+- **Sarah's Scribbles** — https://sarahcandersen.com. Its robots.txt forbids all crawling, so don't download from its own site. Look for it in the GoComics catalog on the Sources page instead. ArcaMax lists it too
+- **Oglaf** — https://www.oglaf.com. Fantasy comedy, mostly adults only. Decide who should be able to see it first: every enabled comic is shown to everyone
+  - Pages are at a title (`/society/`), with a list at `/archive/`. 
+- **The Oatmeal** — https://theoatmeal.com. Long comics and infographics with no fixed schedule. Many are several images on one page, and we store one image per date
+
