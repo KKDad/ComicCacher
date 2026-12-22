@@ -240,6 +240,21 @@ mutation {
 Access tokens last 15 minutes (`jwt.expiration`) and refresh tokens 24 hours (`jwt.refresh-expiration`).
 5. **Password reset flow**: Call `forgotPassword` with the user's email, then `resetPassword` with the emailed token and the new password. A new `AuthPayload` is returned on success.
 
+## Password Reset Email
+
+Mail is off by default (`spring.mail.host` is empty), so `forgotPassword` returns `true` but no email is sent. To turn it on, set these environment variables on the API:
+
+| Variable | Default | Description |
+|---|---|---|
+| `MAIL_HOST` | -- | SMTP server hostname, e.g. `smtp.gmail.com` |
+| `MAIL_PORT` | `587` | SMTP port |
+| `MAIL_USERNAME` | -- | SMTP username |
+| `MAIL_PASSWORD` | -- | SMTP password |
+| `MAIL_FROM` | `noreply@comiccacher.local` | Sender address |
+| `MAIL_RESET_URL_BASE` | `http://localhost:3000/reset-password` | The password reset page the email links to |
+
+Then set `management.health.mail.enabled=true` in `application.properties`, so the health check covers the mail server.
+
 ## Types
 
 ### AuthPayload
