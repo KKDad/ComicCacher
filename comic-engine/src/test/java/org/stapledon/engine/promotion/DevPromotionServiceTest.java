@@ -152,7 +152,7 @@ class DevPromotionServiceTest {
         Comic garfield = comic(42, "Garfield", "gocomics", "garfield");
         when(comicRecords.getAllComics()).thenReturn(List.of(garfield));
         manifest = new PromotionManifest(YESTERDAY, TODAY,
-                List.of(new PromotionManifest.ManifestComic("gocomics", "garfield", "Garfield", List.of(YESTERDAY, TODAY))));
+                List.of(new PromotionManifest.ComicManifest("gocomics", "garfield", "Garfield", List.of(YESTERDAY, TODAY))));
         when(storageFacade.stripExists(any(), eq(YESTERDAY))).thenReturn(true);
         when(storageFacade.stripExists(any(), eq(TODAY))).thenReturn(false);
         when(storageFacade.saveStrip(any(), eq(TODAY), any(ComicSaveData.class))).thenReturn(SaveResult.saved());
@@ -197,9 +197,9 @@ class DevPromotionServiceTest {
         when(comicRecords.getAllComics()).thenReturn(List.of(disabled, freefall, kept));
         when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
         manifest = new PromotionManifest(TODAY, TODAY, List.of(
-                new PromotionManifest.ManifestComic("gocomics", "disabled", "Disabled", List.of(TODAY)),
-                new PromotionManifest.ManifestComic("freefall", "freefall", "Freefall", List.of(TODAY)),
-                new PromotionManifest.ManifestComic("gocomics", "devonly", "Dev Only", List.of(TODAY))));
+                new PromotionManifest.ComicManifest("gocomics", "disabled", "Disabled", List.of(TODAY)),
+                new PromotionManifest.ComicManifest("freefall", "freefall", "Freefall", List.of(TODAY)),
+                new PromotionManifest.ComicManifest("gocomics", "devonly", "Dev Only", List.of(TODAY))));
 
         PromotionResult result = service(baseUrl, TOKEN).promote(1, "ALL", null);
 
@@ -233,7 +233,7 @@ class DevPromotionServiceTest {
         Comic a = comic(1, "A", "gocomics", "a");
         when(comicRecords.getAllComics()).thenReturn(List.of(a));
         manifest = new PromotionManifest(YESTERDAY, TODAY,
-                List.of(new PromotionManifest.ManifestComic("gocomics", "a", "A", List.of(YESTERDAY, TODAY))));
+                List.of(new PromotionManifest.ComicManifest("gocomics", "a", "A", List.of(YESTERDAY, TODAY))));
         stripStatus.put("gocomics/a/" + YESTERDAY, 404);
         when(storageFacade.saveStrip(any(), eq(TODAY), any(ComicSaveData.class))).thenReturn(SaveResult.duplicateSkipped(YESTERDAY.minusDays(3)));
 

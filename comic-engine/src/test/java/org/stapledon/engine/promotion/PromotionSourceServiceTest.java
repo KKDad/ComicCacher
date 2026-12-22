@@ -48,14 +48,14 @@ class PromotionSourceServiceTest {
         PromotionManifest manifest = service.manifest(DAY.minusDays(6), DAY, null, null);
 
         assertThat(manifest.comics()).containsExactly(
-                new PromotionManifest.ManifestComic("gocomics", "garfield", "Garfield", List.of(DAY.minusDays(1), DAY)),
-                new PromotionManifest.ManifestComic("comicskingdom", "hidden", "Hidden", List.of(DAY)));
+                new PromotionManifest.ComicManifest("gocomics", "garfield", "Garfield", List.of(DAY.minusDays(1), DAY)),
+                new PromotionManifest.ComicManifest("comicskingdom", "hidden", "Hidden", List.of(DAY)));
     }
 
     @Test
     void manifest_filtersBySourceAndIdentifier() {
-        assertThat(service.manifest(DAY, DAY, "comicskingdom", null).comics()).extracting(PromotionManifest.ManifestComic::name).containsExactly("Hidden");
-        assertThat(service.manifest(DAY, DAY, "gocomics", "garfield").comics()).extracting(PromotionManifest.ManifestComic::name).containsExactly("Garfield");
+        assertThat(service.manifest(DAY, DAY, "comicskingdom", null).comics()).extracting(PromotionManifest.ComicManifest::name).containsExactly("Hidden");
+        assertThat(service.manifest(DAY, DAY, "gocomics", "garfield").comics()).extracting(PromotionManifest.ComicManifest::name).containsExactly("Garfield");
         assertThat(service.manifest(DAY, DAY, "gocomics", "hidden").comics()).isEmpty();
     }
 

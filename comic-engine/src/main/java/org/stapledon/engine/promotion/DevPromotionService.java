@@ -164,7 +164,7 @@ public class DevPromotionService {
         int duplicates = 0;
         int failed = 0;
         int notHere = 0;
-        for (PromotionManifest.ManifestComic theirs : manifest.comics() == null ? List.<PromotionManifest.ManifestComic>of() : manifest.comics()) {
+        for (PromotionManifest.ComicManifest theirs : manifest.comics() == null ? List.<PromotionManifest.ComicManifest>of() : manifest.comics()) {
             Comic comic = candidates.get(key(theirs.source(), theirs.sourceIdentifier()));
             if (comic == null) {
                 log.debug("{} ({}/{}) has no enabled match here; skipped", theirs.name(), theirs.source(), theirs.sourceIdentifier());

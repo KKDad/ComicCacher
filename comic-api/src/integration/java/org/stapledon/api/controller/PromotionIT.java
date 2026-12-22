@@ -84,7 +84,7 @@ class PromotionIT extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         PromotionManifest manifest = gson.fromJson(body, PromotionManifest.class);
-        assertThat(manifest.comics()).contains(new PromotionManifest.ManifestComic("gocomics", "testcomic", "Test Comic", List.of(SERVED_DATE)));
+        assertThat(manifest.comics()).contains(new PromotionManifest.ComicManifest("gocomics", "testcomic", "Test Comic", List.of(SERVED_DATE)));
 
         byte[] strip = mockMvc.perform(get(BASE + "/strips/gocomics/testcomic/" + SERVED_DATE).header(DevPromotionService.TOKEN_HEADER, TOKEN))
                 .andExpect(status().isOk())
@@ -105,7 +105,7 @@ class PromotionIT extends AbstractIntegrationTest {
         byte[] devImage = Files.readAllBytes(image);
         Files.delete(image);
         String devManifest = gson.toJson(new PromotionManifest(today, today,
-                List.of(new PromotionManifest.ManifestComic("comicskingdom", "anothertestcomic", "Another Test Comic", List.of(today)))));
+                List.of(new PromotionManifest.ComicManifest("comicskingdom", "anothertestcomic", "Another Test Comic", List.of(today)))));
         StubDevServer.serve(devManifest, devImage);
 
         PromotionResult first = promotionService.promote(1, "comicskingdom", null);

@@ -42,7 +42,7 @@ public class PromotionSourceService {
      */
     public PromotionManifest manifest(LocalDate from, LocalDate to, String source, String sourceIdentifier) {
         checkRange(from, to, maxDays);
-        List<PromotionManifest.ManifestComic> comics = new ArrayList<>();
+        List<PromotionManifest.ComicManifest> comics = new ArrayList<>();
         for (Comic comic : comicRecords.getAllComics()) {
             if (comic.getSource() == null || comic.getSourceIdentifier() == null
                     || source != null && !source.equals(comic.getSource())
@@ -53,7 +53,7 @@ public class PromotionSourceService {
                     .filter(date -> !date.isBefore(from) && !date.isAfter(to))
                     .toList();
             if (!dates.isEmpty()) {
-                comics.add(new PromotionManifest.ManifestComic(comic.getSource(), comic.getSourceIdentifier(), comic.getName(), dates));
+                comics.add(new PromotionManifest.ComicManifest(comic.getSource(), comic.getSourceIdentifier(), comic.getName(), dates));
             }
         }
         log.debug("Promotion manifest {} to {}: {} comics", from, to, comics.size());
