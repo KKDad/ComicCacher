@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Stores detailed metrics about a comic's storage usage and access patterns.
+ * A comic's storage use, from a storage scan.
  */
 @Getter
 @Setter
@@ -23,10 +23,6 @@ public class ComicStorageMetrics {
     private long storageBytes;
     private int imageCount;
     private double averageImageSize;
-    private String mostRecentAccess;
-    private int accessCount;
-    private double hitRatio;
     private Map<String, Long> storageByYear;
     private Map<String, Integer> imageCountByYear;
-    private long downloadTime;
 }

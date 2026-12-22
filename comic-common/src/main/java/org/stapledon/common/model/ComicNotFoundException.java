@@ -11,11 +11,4 @@ public class ComicNotFoundException extends RuntimeException {
     public ComicNotFoundException(int comicId) {
         super("Comic with ID " + comicId + " could not be found");
     }
-
-    /**
-     * Creates a new ComicNotFoundException with the specified comic name.
-     */
-    public ComicNotFoundException(String comicName) {
-        super("Comic with name '" + comicName + "' could not be found");
-    }
 }

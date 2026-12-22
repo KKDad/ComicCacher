@@ -26,24 +26,10 @@ public record StripText(String transcript, String altText) {
     }
 
     /**
-     * Just alt text.
-     */
-    public static StripText ofAltText(String altText) {
-        return new StripText(null, altText);
-    }
-
-    /**
      * {@code text}, or {@link #NONE} when it is null.
      */
     public static StripText orNone(StripText text) {
         return text != null ? text : NONE;
-    }
-
-    /**
-     * True when the strip has neither a transcript nor alt text.
-     */
-    public boolean isEmpty() {
-        return transcript == null && altText == null;
     }
 
     private static String clean(String value) {

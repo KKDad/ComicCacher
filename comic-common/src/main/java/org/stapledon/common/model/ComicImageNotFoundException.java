@@ -15,13 +15,6 @@ public class ComicImageNotFoundException extends RuntimeException {
     }
 
     /**
-     * Creates a new ComicImageNotFoundException with the specified comic name and date.
-     */
-    public ComicImageNotFoundException(String comicName, LocalDate date) {
-        super("Comic image for '" + comicName + "' on date " + date + " could not be found");
-    }
-
-    /**
      * Creates a new ComicImageNotFoundException for a comic avatar.
      */
     public static ComicImageNotFoundException forAvatar(int comicId) {
