@@ -97,10 +97,12 @@ src/
 │   └── use-responsive-nav.ts     # Breakpoint detection
 ├── lib/
 │   ├── auth/
+│   │   ├── api-call.ts           # callApi() — every server-side call to the API
+│   │   ├── auth-route.ts         # authRoute() — login, register, forgot/reset password handlers
 │   │   ├── constants.ts          # Cookie names and the backend endpoint
 │   │   ├── session.ts            # getSession() — server-side user fetch
 │   │   ├── graphql-server.ts     # serverGraphql() — server-side requests with the user's token
-│   │   └── tokens.ts             # Token refresh and cookie options
+│   │   └── tokens.ts             # Token refresh, setting and clearing the auth cookies
 │   ├── graphql-client.ts         # Client fetcher for codegen (no auth logic)
 │   ├── server-queries.ts         # Server lookups shared within a render (React cache)
 │   ├── query-prefetch.ts         # Prefetch queries on the server
@@ -131,10 +133,10 @@ src/
 
 Tokens are stored in **httpOnly cookies** (never accessible to JavaScript):
 
-1. `/api/login` and `/api/register` call the backend and set httpOnly cookies (route handlers send the generated operation documents, so every query lives in `src/graphql/operations`)
+1. `/api/login`, `/api/register` and `/api/reset-password` call the backend and set httpOnly cookies (route handlers send the generated operation documents, so every query lives in `src/graphql/operations`)
 2. Client components fetch data via generated hooks → fetcher POSTs to `/api/graphql`
 3. The server proxy reads the cookie, attaches the Bearer header, and forwards to the backend
-4. On 401, the proxy attempts a token refresh server-side before returning an error
+4. The proxy refreshes a missing, expired or rejected access token server-side before returning a 401. When the API is down it returns a 502 and keeps the cookies
 5. Server layouts check the session with `getSession()`. Before a page renders, `src/proxy.ts` refreshes an expired access token, since server components can't set cookies. It never redirects: the layouts are the auth gate
 
 ## Docker

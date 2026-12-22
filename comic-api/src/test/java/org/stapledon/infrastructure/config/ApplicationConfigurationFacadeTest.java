@@ -2,7 +2,6 @@ package org.stapledon.infrastructure.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.stapledon.api.dto.preference.PreferenceConfig;
@@ -12,296 +11,59 @@ import org.stapledon.api.dto.user.UserConfig;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.util.GsonUtils;
 
-import com.google.gson.Gson;
-import java.io.File;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.io.Writer;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Unit tests for ApplicationConfigurationFacade.
+ * What one facade saves, a new one (as after a restart) reads back. Failed reads are covered by {@link ConfigReadFailureTest}.
  */
 class ApplicationConfigurationFacadeTest {
 
-    @TempDir Path tempDir;
-
-    private ApplicationConfigurationFacade configFacade;
-    private File configRoot;
-
-    private static final String COMIC_CONFIG_NAME = "comics.json";
-    private static final String USER_CONFIG_NAME = "users.json";
-    private static final String PREFERENCE_CONFIG_NAME = "preferences.json";
-
-    // Test-specific implementation of ApplicationConfigurationFacade that avoids
-    // Gson serialization issues
-    private static class TestConfigurationFacade extends ApplicationConfigurationFacade {
-        private final Map<String, Object> configCache = new HashMap<>();
-        private final File configRoot;
-
-        TestConfigurationFacade(Gson gson, CacheProperties properties, File configRoot) {
-            super(gson, properties, configRoot.getAbsolutePath());
-            this.configRoot = configRoot;
-        }
-
-        @Override
-        public ComicConfig loadComicConfig() {
-            ComicConfig config = (ComicConfig) configCache.get("comic");
-            if (config == null) {
-                config = new ComicConfig();
-                configCache.put("comic", config);
-            }
-            return config;
-        }
-
-        @Override
-        public boolean saveComicConfig(ComicConfig config) {
-            configCache.put("comic", config);
-            return true;
-        }
-
-        @Override
-        public UserConfig loadUserConfig() {
-            UserConfig config = (UserConfig) configCache.get("user");
-            if (config == null) {
-                config = new UserConfig();
-                configCache.put("user", config);
-            }
-            return config;
-        }
-
-        @Override
-        public boolean saveUserConfig(UserConfig config) {
-            configCache.put("user", config);
-            return true;
-        }
-
-        @Override
-        public PreferenceConfig loadPreferenceConfig() {
-            PreferenceConfig config = (PreferenceConfig) configCache.get("preference");
-            if (config == null) {
-                config = new PreferenceConfig();
-                configCache.put("preference", config);
-            }
-            return config;
-        }
-
-        @Override
-        public boolean savePreferenceConfig(PreferenceConfig config) {
-            configCache.put("preference", config);
-            return true;
-        }
-
-        @Override
-        public File getConfigFile(String configName) {
-            return new File(configRoot, configName);
-        }
-    }
-
-    @BeforeEach
-    void setUp() {
-        // Setup temp config directory
-        configRoot = tempDir.toFile();
-
-        // Create real cache properties
-        CacheProperties cacheProperties = CacheProperties.builder()
-                .location(configRoot.getAbsolutePath())
-                .config(COMIC_CONFIG_NAME)
-                .usersConfig(USER_CONFIG_NAME)
-                .preferencesConfig(PREFERENCE_CONFIG_NAME)
-                .build();
-
-        // Use a simple Gson instance
-        Gson gson = new com.google.gson.GsonBuilder().create();
-
-        // Use our test-specific implementation
-        configFacade = new TestConfigurationFacade(gson, cacheProperties, configRoot);
-    }
+    @TempDir
+    Path tempDir;
 
     @Test
-    void loadComicConfig_shouldCreateNewConfigWhenFileNotExists() {
-        // Act
-        ComicConfig config = configFacade.loadComicConfig();
-
-        // Assert
-        assertThat(config).isNotNull();
-        assertThat(config.getItems()).isNotNull();
-        assertThat(config.getItems()).isEmpty();
-    }
-
-    @Test
-    void loadComicConfig_shouldLoadExistingConfig() throws Exception {
-        // Arrange
-        String comicConfigJson = "{ \"items\": { \"42\": { \"id\": 42, \"name\": \"Test Comic\", \"newest\": \"2023-01-01\" } } }";
-        createTestFile(COMIC_CONFIG_NAME, comicConfigJson);
-
-        // Setup test data
-        ComicConfig preConfig = configFacade.loadComicConfig();
-        ComicItem comicItem = ComicItem.builder()
-                .id(42)
-                .name("Test Comic")
-                .newest(LocalDate.of(2023, 1, 1))
-                .build();
-        preConfig.getItems().put(comicItem.getId(), comicItem);
-        configFacade.saveComicConfig(preConfig);
-
-        // Act
-        ComicConfig config = configFacade.loadComicConfig();
-
-        // Assert
-        assertThat(config).isNotNull();
-        assertThat(config.getItems()).isNotNull();
-        assertThat(config.getItems()).containsKey(42);
-        assertThat(config.getItems().get(42).getName()).isEqualTo("Test Comic");
-    }
-
-    @Test
-    void saveComicConfig_shouldCreateFile() throws Exception {
-        // Arrange
+    void readsBackSavedComics() {
         ComicConfig config = new ComicConfig();
-        ComicItem comicItem = ComicItem.builder()
-                .id(42)
-                .name("Test Comic")
-                .newest(LocalDate.of(2023, 1, 1))
-                .build();
-        config.getItems().put(comicItem.getId(), comicItem);
+        config.getItems().put(42, ComicItem.builder().id(42).name("Test Comic").newest(LocalDate.of(2024, 1, 15)).build());
 
-        // Act
-        boolean result = configFacade.saveComicConfig(config);
+        assertThat(newFacade().saveComicConfig(config)).isTrue();
 
-        // Assert
-        assertThat(result).isTrue();
-
-        // Create a physical file to verify file creation
-        createTestFile(COMIC_CONFIG_NAME, "{}");
-        assertThat(new File(configRoot, COMIC_CONFIG_NAME)).exists();
+        ComicItem comic = newFacade().loadComicConfig().getItems().get(42);
+        assertThat(comic.getName()).isEqualTo("Test Comic");
+        assertThat(comic.getNewest()).isEqualTo(LocalDate.of(2024, 1, 15));
     }
 
     @Test
-    void loadUserConfig_shouldCreateNewConfigWhenFileNotExists() {
-        // Act
-        UserConfig config = configFacade.loadUserConfig();
-
-        // Assert
-        assertThat(config).isNotNull();
-        assertThat(config.getUsers()).isNotNull();
-        assertThat(config.getUsers()).isEmpty();
-    }
-
-    @Test
-    void loadUserConfig_shouldLoadExistingConfig() throws Exception {
-        // Arrange
-        String userConfigJson = "{ \"users\": { \"testuser\": { \"username\": \"testuser\", \"passwordHash\": \"hash\", \"roles\": [\"USER\"] } } }";
-        createTestFile(USER_CONFIG_NAME, userConfigJson);
-
-        // Setup test data
-        UserConfig preConfig = configFacade.loadUserConfig();
-        User user = User.builder()
-                .username("testuser")
-                .passwordHash("hash")
-                .build();
-        preConfig.getUsers().put(user.getUsername(), user);
-        configFacade.saveUserConfig(preConfig);
-
-        // Act
-        UserConfig config = configFacade.loadUserConfig();
-
-        // Assert
-        assertThat(config).isNotNull();
-        assertThat(config.getUsers()).isNotNull();
-        assertThat(config.getUsers()).containsKey("testuser");
-        assertThat(config.getUsers().get("testuser").getUsername()).isEqualTo("testuser");
-    }
-
-    @Test
-    void saveUserConfig_shouldCreateFile() throws Exception {
-        // Arrange
+    void readsBackSavedUsers() {
         UserConfig config = new UserConfig();
-        User user = User.builder()
-                .username("testuser")
-                .passwordHash("hash")
-                .build();
-        config.getUsers().put(user.getUsername(), user);
+        config.getUsers().put("testuser", User.builder().username("testuser").roles(List.of("USER")).build());
 
-        // Act
-        boolean result = configFacade.saveUserConfig(config);
+        assertThat(newFacade().saveUserConfig(config)).isTrue();
 
-        // Assert
-        assertThat(result).isTrue();
-
-        // Create a physical file to verify file creation works
-        createTestFile(USER_CONFIG_NAME, "{}");
-        assertThat(new File(configRoot, USER_CONFIG_NAME)).exists();
+        assertThat(newFacade().loadUserConfig().getUsers().get("testuser").getRoles()).containsExactly("USER");
     }
 
     @Test
-    void loadPreferenceConfig_shouldCreateNewConfigWhenFileNotExists() {
-        // Act
-        PreferenceConfig config = configFacade.loadPreferenceConfig();
-
-        // Assert
-        assertThat(config).isNotNull();
-        assertThat(config.getPreferences()).isNotNull();
-        assertThat(config.getPreferences()).isEmpty();
-    }
-
-    @Test
-    void loadPreferenceConfig_shouldLoadExistingConfig() throws Exception {
-        // Arrange
-        String preferenceConfigJson = "{ \"preferences\": { \"testuser\": { \"username\": \"testuser\", \"favoriteComics\": [42] } } }";
-        createTestFile(PREFERENCE_CONFIG_NAME, preferenceConfigJson);
-
-        // Setup test data
-        PreferenceConfig preConfig = configFacade.loadPreferenceConfig();
-        UserPreference preference = UserPreference.builder()
-                .username("testuser")
-                .favoriteComics(List.of(42))
-                .build();
-        preConfig.getPreferences().put(preference.getUsername(), preference);
-        configFacade.savePreferenceConfig(preConfig);
-
-        // Act
-        PreferenceConfig config = configFacade.loadPreferenceConfig();
-
-        // Assert
-        assertThat(config).isNotNull();
-        assertThat(config.getPreferences()).isNotNull();
-        assertThat(config.getPreferences()).containsKey("testuser");
-        assertThat(config.getPreferences().get("testuser").getUsername()).isEqualTo("testuser");
-    }
-
-    @Test
-    void savePreferenceConfig_shouldCreateFile() throws Exception {
-        // Arrange
+    void readsBackSavedPreferences() {
         PreferenceConfig config = new PreferenceConfig();
-        UserPreference preference = UserPreference.builder()
-                .username("testuser")
-                .build();
-        config.getPreferences().put(preference.getUsername(), preference);
+        config.getPreferences().put("testuser", UserPreference.builder().username("testuser").favoriteComics(List.of(42)).build());
 
-        // Act
-        boolean result = configFacade.savePreferenceConfig(config);
+        assertThat(newFacade().savePreferenceConfig(config)).isTrue();
 
-        // Assert
-        assertThat(result).isTrue();
-
-        // Create a physical file to verify file creation
-        createTestFile(PREFERENCE_CONFIG_NAME, "{}");
-        assertThat(new File(configRoot, PREFERENCE_CONFIG_NAME)).exists();
+        assertThat(newFacade().loadPreferenceConfig().getPreferences().get("testuser").getFavoriteComics()).containsExactly(42);
     }
 
-    /**
-     * Helper method to create a test configuration file.
-     */
-    private void createTestFile(String filename, String content) throws IOException {
-        File file = new File(configRoot, filename);
-        try (Writer writer = new FileWriter(file)) {
-            writer.write(content);
-        }
+    private ApplicationConfigurationFacade newFacade() {
+        CacheProperties properties = CacheProperties.builder()
+                .location(tempDir.toString())
+                .config("comics.json")
+                .usersConfig("users.json")
+                .preferencesConfig("preferences.json")
+                .build();
+        return new ApplicationConfigurationFacade(GsonUtils.createGsonBuilder().create(), properties, tempDir.toString());
     }
 }

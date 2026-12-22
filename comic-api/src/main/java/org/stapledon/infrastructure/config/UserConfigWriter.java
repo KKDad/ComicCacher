@@ -14,6 +14,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
@@ -82,12 +83,15 @@ public class UserConfigWriter {
 
             // Create new user with hashed password
             String hashedPassword = BCrypt.hashpw(registrationDto.getPassword(), BCrypt.gensalt());
+            OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
             User newUser = User.builder()
                     .username(registrationDto.getUsername())
                     .passwordHash(hashedPassword)
                     .email(registrationDto.getEmail())
                     .displayName(registrationDto.getDisplayName())
-                    .created(OffsetDateTime.now(ZoneOffset.UTC))
+                    .created(now)
+                    // Tokens of a deleted account with the same username don't open this one
+                    .tokensInvalidatedBefore(now)
                     .roles(new ArrayList<>(List.of("USER")))
                     .build();
 
@@ -233,7 +237,17 @@ public class UserConfigWriter {
     }
 
     /**
-     * Update a user's password.
+     * True when this is the user's password.
+     */
+    public boolean isPassword(String username, String password) {
+        return getUser(username)
+                .map(User::getPasswordHash)
+                .filter(hash -> BCrypt.checkpw(password, hash))
+                .isPresent();
+    }
+
+    /**
+     * Update a user's password and revoke every token issued before.
      */
     public Optional<User> updatePassword(String username, String newPassword) {
         // Validate input
@@ -242,31 +256,34 @@ public class UserConfigWriter {
             return Optional.empty();
         }
 
-        try {
-            loadUsers();
+        String passwordHash = BCrypt.hashpw(newPassword, BCrypt.gensalt());
+        return updateAndRevokeTokens(username, user -> user.setPasswordHash(passwordHash));
+    }
 
-            // Check if user exists
-            if (!userConfig.getUsers().containsKey(username)) {
-                log.warn("User not found for password update: {}", username);
-                return Optional.empty();
-            }
+    /**
+     * Revoke every token issued to a user so far.
+     */
+    public Optional<User> revokeTokens(String username) {
+        return updateAndRevokeTokens(username, _ -> { });
+    }
 
-            // Update password
-            User user = userConfig.getUsers().get(username);
-            user.setPasswordHash(BCrypt.hashpw(newPassword, BCrypt.gensalt()));
-
-            // Save the updated user
-            boolean saved = saveUser(user);
-            if (!saved) {
-                log.error("Failed to save user after password update: {}", username);
-                return Optional.empty();
-            }
-
-            return Optional.of(user);
-        } catch (Exception e) {
-            log.error("Failed to update password: {}", e.getMessage(), e);
+    private Optional<User> updateAndRevokeTokens(String username, Consumer<User> change) {
+        Optional<User> stored = getUser(username);
+        if (stored.isEmpty()) {
+            log.warn("Cannot revoke tokens: no such user: {}", username);
             return Optional.empty();
         }
+
+        User user = stored.get();
+        change.accept(user);
+        user.setTokensInvalidatedBefore(OffsetDateTime.now(ZoneOffset.UTC));
+        if (!saveUser(user)) {
+            log.warn("Change to user {} not saved: it is lost at the next restart", username);
+            return Optional.empty();
+        }
+
+        log.info("Tokens revoked for user: {}", username);
+        return Optional.of(user);
     }
 
     /**

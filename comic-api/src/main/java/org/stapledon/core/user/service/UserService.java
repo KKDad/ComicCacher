@@ -28,9 +28,19 @@ public interface UserService {
     Optional<User> updateUser(User user);
 
     /**
-     * Update a user's password.
+     * True when this is the user's password.
+     */
+    boolean isPassword(String username, String password);
+
+    /**
+     * Update a user's password and revoke every token issued before.
      */
     Optional<User> updatePassword(String username, String newPassword);
+
+    /**
+     * Revoke every token issued to a user so far.
+     */
+    Optional<User> revokeTokens(String username);
 
     boolean existsByUsername(String username);
 

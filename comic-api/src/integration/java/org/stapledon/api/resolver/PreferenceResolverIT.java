@@ -78,9 +78,7 @@ class PreferenceResolverIT extends AbstractHttpGraphQlIntegrationTest {
         getGraphQlTester()
                 .document(QUERY_PREFERENCES)
                 .execute()
-                .errors()
-                .expect(e -> e.getMessage().contains("permission") || e.getMessage().contains("Unauthorized"))
-                .verify();
+                .errors().satisfy(failedWith("UNAUTHORIZED", "UNAUTHENTICATED"));
     }
 
     @Test

@@ -101,22 +101,15 @@ public class SourceThrottleService {
 
     /**
      * Runs one request against {@code source}, paced by {@link #await(String)}. An HTTP 429 backs the source off and retries, up to
-     * {@link #maxAttempts(String)} attempts; the last 429 is rethrown.
+     * {@link #maxAttempts(String)} attempts; the last 429 backs it off too and is rethrown.
      */
     public <T> T withRetries(String source, IoCall<T> call) throws IOException {
         int maxAttempts = maxAttempts(source);
-        for (int attempt = 1; ; attempt++) {
-            await(source);
-            try {
-                return call.call();
-            } catch (RateLimitedException e) {
-                Duration backoff = backOff(source, attempt, e.getRetryAfter());
-                if (attempt >= maxAttempts) {
-                    throw e;
-                }
-                log.warn("Rate limited (HTTP 429) on {}, attempt {}/{}; Retry-After={}; backing off {}s", e.getUrl(), attempt, maxAttempts,
-                        e.getRetryAfter().map(d -> d.toSeconds() + "s").orElse("none"), backoff.toSeconds());
-            }
+        try {
+            return RateLimitRetries.send(this, source, source, maxAttempts, call::call);
+        } catch (RateLimitedException e) {
+            backOff(source, maxAttempts, e.getRetryAfter());
+            throw e;
         }
     }
 

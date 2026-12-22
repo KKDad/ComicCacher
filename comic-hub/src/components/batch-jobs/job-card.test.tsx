@@ -114,9 +114,12 @@ describe('JobCard', () => {
     expect(screen.getByText('FAILED')).toBeInTheDocument();
   });
 
-  it('renders human-readable cron schedule', () => {
-    renderWithProviders(<JobCard scheduler={createScheduler()} recentExecutions={[]} />);
-    expect(screen.getByText(/Daily at 6:00 AM ET/)).toBeInTheDocument();
+  it.each([
+    ['0 0 6 * * ?', 'Daily at 6:00 AM ET'],
+    ['0 30 7-19/2 * * ?', 'Every 2 hours, 7:30 AM to 7:30 PM ET'],
+  ])('describes the schedule %s as %s', (cronExpression, expected) => {
+    renderWithProviders(<JobCard scheduler={createScheduler({ cronExpression })} recentExecutions={[]} />);
+    expect(screen.getByText(expected)).toBeInTheDocument();
   });
 
   it('renders next run time', () => {

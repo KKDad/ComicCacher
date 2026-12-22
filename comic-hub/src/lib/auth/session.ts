@@ -3,9 +3,9 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import type { User } from '@/types/auth';
 import { GetMeDocument } from '@/generated/graphql';
-import { JWT_COOKIE, GRAPHQL_ENDPOINT } from './constants';
+import { callApi } from './api-call';
+import { JWT_COOKIE } from './constants';
 import { getRequestId } from '@/lib/request-id';
-import { timedGraphqlFetch } from '@/lib/server-log';
 
 export const getSession = cache(async (): Promise<User | null> => {
   const cookieStore = await cookies();
@@ -13,25 +13,6 @@ export const getSession = cache(async (): Promise<User | null> => {
 
   if (!jwt) return null;
 
-  try {
-    const res = await timedGraphqlFetch(GRAPHQL_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${jwt}`,
-      },
-      body: JSON.stringify({
-        query: GetMeDocument.toString(),
-      }),
-      // Don't cache — session should be fresh on each server render
-      cache: 'no-store',
-    }, await getRequestId());
-
-    if (!res.ok) return null;
-
-    const json = await res.json();
-    return json.data?.me ?? null;
-  } catch {
-    return null;
-  }
+  const { json } = await callApi<{ me: User | null }>(JSON.stringify({ query: GetMeDocument.toString() }), await getRequestId(), jwt);
+  return json?.data?.me ?? null;
 });

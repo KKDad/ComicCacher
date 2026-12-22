@@ -8,8 +8,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Map;
 
 import org.stapledon.common.config.CacheProperties;
@@ -103,5 +105,31 @@ class SchedulerStateServiceTest {
 
         var reloaded = new SchedulerStateService(cacheProperties, gson);
         assertThat(reloaded.getAllStates()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("should keep an unreadable state file and apply changes made meanwhile over it")
+    void shouldKeepAnUnreadableStateFile() throws Exception {
+        service.setPaused("Job1", true, "admin");
+        service.setPaused("Job2", true, "admin");
+        Path stateFile = tempDir.resolve("scheduler-state.json");
+        String before = Files.readString(stateFile);
+
+        setReadable(stateFile, false);
+        var restarted = new SchedulerStateService(cacheProperties, gson);
+        restarted.setPaused("Job2", false, "admin");
+        restarted.setPaused("Job3", true, "admin");
+        assertThat(restarted.isPaused("Job3")).isTrue();
+
+        setReadable(stateFile, true);
+        assertThat(Files.readString(stateFile)).isEqualTo(before);
+        assertThat(restarted.isPaused("Job1")).isTrue();
+        assertThat(restarted.isPaused("Job2")).isFalse();
+        assertThat(new SchedulerStateService(cacheProperties, gson).getAllStates()).hasSize(3)
+                .satisfies(states -> assertThat(states.get("Job2").paused()).isFalse());
+    }
+
+    private static void setReadable(Path file, boolean readable) throws IOException {
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(readable ? "rw-------" : "---------"));
     }
 }

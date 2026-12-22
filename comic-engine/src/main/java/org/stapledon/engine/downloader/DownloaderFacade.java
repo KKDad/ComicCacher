@@ -1,10 +1,7 @@
 package org.stapledon.engine.downloader;
 
-import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 
-import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicItem;
@@ -24,11 +21,6 @@ public interface DownloaderFacade {
      * Downloads a comic avatar image for the specified comic.
      */
     Optional<byte[]> downloadAvatar(int comicId, String comicName, String source, String sourceIdentifier);
-
-    /**
-     * Downloads the comic strips for all comics in the provided configuration for the specified date.
-     */
-    List<ComicDownloadResult> downloadComicsForDate(ComicConfig config, LocalDate date);
 
     /**
      * Downloads the latest strip for an indexed comic.

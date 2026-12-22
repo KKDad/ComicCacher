@@ -1,42 +1,40 @@
 package org.stapledon.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.stapledon.api.dto.user.User;
-import org.stapledon.core.user.service.UserService;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.Collections;
 import java.util.Optional;
-import java.util.stream.Stream;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class JwtTokenFilterTest {
 
-    @Mock private JwtTokenUtil jwtTokenUtil;
+    private static final String TOKEN = "some_token";
+    private static final User USER = User.builder().username("testuser").build();
+
+    @Mock private TokenVerifier tokenVerifier;
 
     @Mock private JwtUserDetailsService userDetailsService;
-
-    @Mock private UserService userService;
 
     @Mock private HttpServletRequest request;
 
@@ -44,121 +42,77 @@ class JwtTokenFilterTest {
 
     @Mock private FilterChain filterChain;
 
-    @Mock private UserDetails userDetails;
-
     private JwtTokenFilter jwtTokenFilter;
 
     @BeforeEach
     void setUp() {
-        jwtTokenFilter = new JwtTokenFilter(jwtTokenUtil, userDetailsService, userService);
+        jwtTokenFilter = new JwtTokenFilter(tokenVerifier, userDetailsService);
+        SecurityContextHolder.clearContext();
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
         SecurityContextHolder.clearContext();
     }
 
     @Test
-    void doFilterInternalShouldSetAuthenticationForValidToken() throws Exception {
-        String token = "valid_token";
-        String username = "testuser";
-
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
-        when(jwtTokenUtil.extractUsername(token)).thenReturn(username);
-        when(userDetailsService.loadUserByUsername(username)).thenReturn(userDetails);
-        when(userService.getUser(username)).thenReturn(Optional.of(User.builder().username(username).build()));
-        when(jwtTokenUtil.isTokenInvalidatedByLogout(anyString(), any())).thenReturn(false);
-        when(jwtTokenUtil.validateToken(token, userDetails)).thenReturn(true);
-        when(jwtTokenUtil.extractRoles(token)).thenReturn(Collections.singletonList("USER"));
-        when(userDetails.getUsername()).thenReturn(username);
+    void authenticatesWithTheStoredUsersRoles() throws Exception {
+        UserDetails stored = org.springframework.security.core.userdetails.User.withUsername("testuser").password("hash").roles("OPERATOR").build();
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + TOKEN);
+        when(tokenVerifier.verify(TOKEN, TokenType.ACCESS)).thenReturn(Optional.of(USER));
+        when(userDetailsService.loadUserByUsername("testuser")).thenReturn(stored);
 
         jwtTokenFilter.doFilterInternal(request, response, filterChain);
 
-        verify(jwtTokenUtil).validateToken(token, userDetails);
-        verify(jwtTokenUtil).extractRoles(token);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        assertThat(authentication.getName()).isEqualTo("testuser");
+        assertThat(authentication.getAuthorities()).extracting(GrantedAuthority::getAuthority).containsExactly("ROLE_OPERATOR");
         verify(filterChain).doFilter(request, response);
-
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
-        assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo(username);
     }
 
     @Test
-    void doFilterInternalShouldNotSetAuthenticationForInvalidToken() throws Exception {
-        String token = "invalid_token";
-        String username = "testuser";
+    void passesARejectedTokenOnUnauthenticated() throws Exception {
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + TOKEN);
+        when(tokenVerifier.verify(TOKEN, TokenType.ACCESS)).thenReturn(Optional.empty());
 
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
-        when(jwtTokenUtil.extractUsername(token)).thenReturn(username);
-        when(userDetailsService.loadUserByUsername(username)).thenReturn(userDetails);
-        when(userService.getUser(username)).thenReturn(Optional.of(User.builder().username(username).build()));
-        when(jwtTokenUtil.isTokenInvalidatedByLogout(anyString(), any())).thenReturn(false);
-        when(jwtTokenUtil.validateToken(token, userDetails)).thenReturn(false);
-
-        jwtTokenFilter.doFilterInternal(request, response, filterChain);
-
-        verify(jwtTokenUtil).validateToken(token, userDetails);
-        verify(filterChain).doFilter(request, response);
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertPassedOnUnauthenticated();
+        verifyNoInteractions(userDetailsService);
     }
 
     @Test
-    void doFilterInternalShouldRejectTokenInvalidatedByLogout() throws Exception {
-        String token = "stale_token";
-        String username = "testuser";
-        OffsetDateTime cutoff = OffsetDateTime.now(ZoneOffset.UTC);
+    void passesARequestOnUnauthenticatedWhenTheCheckFails() throws Exception {
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + TOKEN);
+        when(tokenVerifier.verify(TOKEN, TokenType.ACCESS)).thenThrow(new IllegalStateException("Test exception"));
 
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
-        when(jwtTokenUtil.extractUsername(token)).thenReturn(username);
-        when(userDetailsService.loadUserByUsername(username)).thenReturn(userDetails);
-        when(userService.getUser(username))
-                .thenReturn(Optional.of(User.builder().username(username).tokensInvalidatedBefore(cutoff).build()));
-        when(jwtTokenUtil.isTokenInvalidatedByLogout(token, cutoff)).thenReturn(true);
-
-        jwtTokenFilter.doFilterInternal(request, response, filterChain);
-
-        verify(jwtTokenUtil, never()).validateToken(anyString(), any(UserDetails.class));
-        verify(filterChain).doFilter(request, response);
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
-    }
-
-    @Test
-    void doFilterInternalShouldNotSetAuthenticationWhenNoToken() throws Exception {
-        when(request.getHeader("Authorization")).thenReturn(null);
-
-        jwtTokenFilter.doFilterInternal(request, response, filterChain);
-
-        verify(filterChain).doFilter(request, response);
-        verifyNoInteractions(jwtTokenUtil, userDetailsService, userService);
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
-    }
-
-    @Test
-    void doFilterInternalShouldHandleExceptions() throws Exception {
-        String token = "error_token";
-
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
-        when(jwtTokenUtil.extractUsername(token)).thenThrow(new RuntimeException("Test exception"));
-
-        jwtTokenFilter.doFilterInternal(request, response, filterChain);
-
-        verify(jwtTokenUtil).extractUsername(token);
-        verify(filterChain).doFilter(request, response);
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertPassedOnUnauthenticated();
     }
 
     @ParameterizedTest
-    @MethodSource("invalidAuthorizationHeaders")
-    void doFilterInternalShouldSkipAuthForInvalidHeaders(String headerValue) throws Exception {
-        when(request.getHeader("Authorization")).thenReturn(headerValue);
+    @NullSource
+    @ValueSource(strings = {"", "Basic dXNlcjpwYXNz", "Bearertoken"})
+    void ignoresARequestWithoutABearerToken(String header) throws Exception {
+        when(request.getHeader("Authorization")).thenReturn(header);
+
+        assertPassedOnUnauthenticated();
+        verifyNoInteractions(tokenVerifier, userDetailsService);
+    }
+
+    @Test
+    void keepsAnEarlierAuthentication() throws Exception {
+        Authentication earlier = new TestingAuthenticationToken("promotion", null);
+        SecurityContextHolder.getContext().setAuthentication(earlier);
 
         jwtTokenFilter.doFilterInternal(request, response, filterChain);
 
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(earlier);
         verify(filterChain).doFilter(request, response);
-        verifyNoInteractions(jwtTokenUtil, userDetailsService, userService);
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verifyNoInteractions(tokenVerifier);
     }
 
-    static Stream<String> invalidAuthorizationHeaders() {
-        return Stream.of(
-                "",
-                "Basic dXNlcjpwYXNz",
-                "Bearertoken"
-        );
+    private void assertPassedOnUnauthenticated() throws Exception {
+        jwtTokenFilter.doFilterInternal(request, response, filterChain);
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(filterChain).doFilter(request, response);
     }
 }

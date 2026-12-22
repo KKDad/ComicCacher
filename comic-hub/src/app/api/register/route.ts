@@ -1,62 +1,14 @@
-import { NextResponse, type NextRequest } from 'next/server';
-import { JWT_COOKIE, REFRESH_COOKIE, COOKIE_MAX_AGE, GRAPHQL_ENDPOINT } from '@/lib/auth/constants';
-import { registerSchema } from '@/lib/validations/auth';
-import { RegisterDocument } from '@/generated/graphql';
+import { authRoute, errorResponse, signedInResponse } from '@/lib/auth/auth-route';
+import { registerSchema, type RegisterFormData } from '@/lib/validations/auth';
+import { RegisterDocument, type RegisterMutation, type RegisterMutationVariables } from '@/generated/graphql';
 
-export async function POST(request: NextRequest) {
-  const body = await request.json();
-
-  const parsed = registerSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0].message },
-      { status: 400 },
-    );
-  }
-
-  const { username, email, displayName, password } = parsed.data;
-
-  const res = await fetch(GRAPHQL_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      query: RegisterDocument.toString(),
-      variables: { input: { username, email, displayName, password } },
-    }),
-  });
-
-  const json = await res.json();
-
-  if (json.errors) {
-    return NextResponse.json(
-      { error: json.errors[0].message },
-      { status: 400 },
-    );
-  }
-
-  const data = json.data?.register;
-  if (!data?.token) {
-    return NextResponse.json({ error: 'Registration failed' }, { status: 400 });
-  }
-
-  const response = NextResponse.json({
-    user: { username: data.username, displayName: data.displayName },
-  });
-
-  response.cookies.set(JWT_COOKIE, data.token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: COOKIE_MAX_AGE,
-  });
-  response.cookies.set(REFRESH_COOKIE, data.refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: COOKIE_MAX_AGE,
-  });
-
-  return response;
-}
+export const POST = authRoute<RegisterFormData, RegisterMutation, RegisterMutationVariables>({
+  schema: registerSchema,
+  document: RegisterDocument,
+  variables: ({ username, email, displayName, password }) => ({ input: { username, email, displayName, password } }),
+  // The form has no "Keep me signed in" box, so it keeps the login form's default, on
+  respond: ({ data, errors }) =>
+    data?.register
+      ? signedInResponse(data.register, true)
+      : errorResponse(errors?.[0].message ?? 'Registration failed', 400),
+});

@@ -1,6 +1,7 @@
 package org.stapledon.engine.source;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -14,6 +15,9 @@ import org.jsoup.HttpStatusException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -29,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicItem;
@@ -299,6 +304,36 @@ class SourceCatalogServiceTest {
         // The source's own name is a placeholder
         assertThat(stored.get(2).getAuthor()).isEqualTo("Someone");
         assertThat(stored.get(3).getAuthor()).isEqualTo("Jane Artist");
+    }
+
+    static Stream<Arguments> failedDetections() {
+        String url = "https://daily.example/one";
+        return Stream.of(
+                arguments(new RateLimitedException(url, Optional.empty()), DetectionOutcome.RATE_LIMITED),
+                arguments(new HttpStatusException("HTTP error fetching URL", 403, url), DetectionOutcome.BLOCKED),
+                arguments(new HttpStatusException("HTTP error fetching URL", 404, url), DetectionOutcome.FAILED),
+                arguments(new HttpStatusException("HTTP error fetching URL", 503, url), DetectionOutcome.FAILED),
+                arguments(new IOException("connection reset"), DetectionOutcome.FAILED),
+                arguments(new IllegalStateException("layout changed"), DetectionOutcome.FAILED));
+    }
+
+    @ParameterizedTest
+    @MethodSource("failedDetections")
+    void detectStartSaysHowTheRequestFailed(Exception failure, DetectionOutcome expected) throws IOException {
+        StartDetector failing = mock(StartDetector.class);
+        when(failing.detect(any())).thenThrow(failure);
+        StubSource source = new StubSource("daily") {
+            @Override
+            public Optional<StartDetector> startDetector() {
+                return Optional.of(failing);
+            }
+        };
+        SourceRegistry registry = new SourceRegistry(List.of(source), mock(DownloaderFacade.class));
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        SourceCatalogService failingService = new SourceCatalogService(registry, repository, comics, new ComicValidator(registry, comics, clock), thumbnails,
+                Runnable::run, clock);
+
+        assertThat(failingService.detectStart(ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build())).isEqualTo(expected);
     }
 
     @Test

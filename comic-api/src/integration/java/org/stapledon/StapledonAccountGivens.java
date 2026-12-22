@@ -7,7 +7,6 @@ import org.stapledon.api.dto.user.UserRegistrationDto;
 import org.stapledon.infrastructure.config.UserConfigWriter;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -67,7 +66,8 @@ public class StapledonAccountGivens {
                 .firstName(parameters.getFirstName())
                 .lastName(parameters.getLastName())
                 .email(parameters.getEmail())
-                .tokenUtil(jwtTokenUtil);
+                .tokenUtil(jwtTokenUtil)
+                .userConfigWriter(userConfigWriter);
     }
 
     @Setter
@@ -100,6 +100,13 @@ public class StapledonAccountGivens {
         private List<String> roles;
         @ToString.Exclude
         private JwtTokenUtil tokenUtil;
+        @ToString.Exclude
+        private UserConfigWriter userConfigWriter;
+
+        public GivenAccountContext userConfigWriter(UserConfigWriter userConfigWriter) {
+            this.userConfigWriter = userConfigWriter;
+            return this;
+        }
 
         public GivenAccountContext tokenUtil(JwtTokenUtil tokenUtil) {
             this.tokenUtil = tokenUtil;
@@ -136,6 +143,7 @@ public class StapledonAccountGivens {
             return this;
         }
 
+        // Stores the roles first: the API takes them from the stored user, not from the token
         public String authenticate() {
             // Collect non-null, non-blank name parts into a single string
             String displayName = Stream.of(firstName, lastName)
@@ -143,12 +151,14 @@ public class StapledonAccountGivens {
                     .filter(name -> !name.isBlank())
                     .collect(Collectors.joining(" "));
 
-            return tokenUtil.generateToken(User.builder()
+            User stored = userConfigWriter.updateUser(User.builder()
                     .username(this.username)
                     .email(this.email)
                     .displayName(displayName.isEmpty() ? "Anonymous" : displayName)
-                    .roles(roles == null ? Collections.singletonList("USER") : roles)
-                    .build());
+                    .roles(roles == null ? List.of("USER") : roles)
+                    .build())
+                    .orElseThrow();
+            return tokenUtil.generateToken(stored);
         }
     }
 }

@@ -4,23 +4,15 @@
 
 All batch jobs are built on Spring Batch and share a common scheduler framework in `comic-engine`.
 
-### AbstractJobScheduler
+### DailyJobScheduler
 
-Base class for all schedulers. Provides:
+The one scheduler class: each job has a `DailyJobScheduler` bean. It provides:
 
+- Cron-based runs, by default at most one a day, with missed execution detection at startup and pause/resume
 - Job execution via `JobOperator.start(Job, JobParameters)` (Spring Batch 6 API)
 - Automatic `runId` parameter generation with timestamp for unique executions
 - `trigger` parameter tracking (`SCHEDULED`, `MANUAL`, `STARTUP_MAKEUP`)
-- Logging of initialization and execution start/completion
-
-Two concrete subclasses:
-
-| Subclass | Schedule Type | Key Behavior |
-|----------|--------------|--------------|
-| `DailyJobScheduler` | `DAILY` | Cron-based, missed execution detection, duplicate run prevention, pause/resume |
-| `PeriodicJobScheduler` | `PERIODIC` | Fixed-delay interval, no missed execution logic |
-
-### DailyJobScheduler
+- One log line at startup with the schedule and next run, and one at each launch and end
 
 Constructor signature:
 
@@ -43,32 +35,19 @@ public DailyJobScheduler(
 
 Key methods:
 
-- `executeScheduled()` -- Called by `SchedulerTriggers`. Checks pause state and whether the job already ran today before executing.
+- `executeScheduled()` -- Called at each cron time by the trigger `SchedulerTriggers` registers. Checks pause state and whether the job already ran today before executing.
 - `triggerManually()` -- For API-driven manual runs. Bypasses the "already ran today" check. Runs in the background through `ManualJobLauncher` (a `TaskExecutorJobOperator` on `manualJobTaskExecutor`, `manual-job-*` threads with `MdcTaskDecorator`, so the job's log lines keep the request's `req=` and `user=`) and returns the execution id at once. Scheduled and `STARTUP_MAKEUP` runs stay on the calling thread. Each scheduler's lock allows one run of its job at a time and is released when the run ends, on whichever thread.
 - `runMissedExecutionIfNeeded()` -- Called by `StartupJobRunner` on application startup. Compares current time against the cron schedule; if past the scheduled time and job hasn't run today, triggers a `STARTUP_MAKEUP` run, unless the scheduler's precondition (`setPrecondition`) says there is nothing to do. "Today" is the date in `batch.timezone`, not the JVM's zone.
-
-### PeriodicJobScheduler
-
-Constructor signature:
-
-```java
-public PeriodicJobScheduler(
-    Job job,
-    long fixedDelayMs,
-    JobOperator jobOperator)
-```
-
-Available infrastructure for fixed-delay jobs. Currently unused -- every job uses `DailyJobScheduler`.
 
 ### JsonBatchExecutionTracker
 
 Implements `JobExecutionListener`. Automatically captures execution data after each job completion and persists it to `batch-executions.json` in the cache directory.
 
-- Keeps each job's executions from the last `batch.tracking.history-days` days (default 30), always including its newest, and drops history for jobs that no longer exist
+- Keeps each job's executions from the last `batch.tracking.history-days` days (default 30), always including its newest, and drops history for jobs that no longer exist (not in `BatchJobBaseConfig.KNOWN_JOBS` and without a job bean). A job switched off in configuration keeps its history
 - Handles migration from legacy single-entry format to list format
 - Uses atomic write (`NfsFileOperations.atomicWrite`) for NFS safety
 - Sets MDC context (`batchJobName`, `batchJobExecutionId`, `batchLogPath`) for structured logging
-- Provides query methods: `getLastExecution()`, `getExecutionHistory()`, `getAllExecutionHistory()`, `hasJobRunToday()`, `hasJobRunSince()`
+- Provides query methods: `getLastExecution()`, `getExecutionHistory()`, `getExecutionHistoryForDateRange()`, `getExecution()`, `hasJobRunToday()`
 
 Execution IDs come from this file: one more than the highest so far. Spring Batch's own IDs live in an in-memory H2 database and start at 1 again after a restart, so the API never shows them; `stableExecutionId()` translates. Log lines tagged `job=` and `execution N` still carry Spring Batch's ID, and `Stable execution ID` in the first lines of a run links the two.
 
@@ -76,11 +55,7 @@ Each execution is captured as a `BatchExecutionSummary` containing: execution ID
 
 ### SchedulerStateService
 
-Manages runtime pause/resume state for schedulers. State is persisted to `scheduler-state.json` so it survives restarts. Uses a `SchedulerState` record containing `paused`, `lastToggled`, and `toggledBy` fields.
-
-### SchedulerStateWiring
-
-A `@PostConstruct` component that injects `SchedulerStateService` into all `DailyJobScheduler` beans after construction. This avoids circular dependency issues.
+Manages runtime pause/resume state for schedulers. State is persisted to `scheduler-state.json` so it survives restarts. Uses a `SchedulerState` record containing `paused`, `lastToggled`, and `toggledBy` fields. Spring injects the service into each `DailyJobScheduler` through its setter.
 
 ### StartupJobRunner
 
@@ -88,20 +63,23 @@ Listens for `ApplicationReadyEvent` (ordered at 100) to check for missed job exe
 
 ### SchedulerTriggers
 
-Centralized `@Component` that holds a `@Scheduled` method per job, each delegating to the job's `DailyJobScheduler.executeScheduled()`.
+A `SchedulingConfigurer` that registers one cron trigger per `DailyJobScheduler` bean, on that scheduler's own cron expression and timezone, each calling `executeScheduled()`. A new job needs no change here.
 
-**Known limitation:** its constructor needs every job's scheduler bean, so setting `batch.<job-key>.enabled=false` for any one job stops the application from starting. The exception is `batch.comic-download.enabled=false`, which removes `SchedulerTriggers` itself, so no job runs on schedule. The `@ConditionalOnProperty` on each trigger method has no effect (Spring only evaluates it on beans). To stop one job, pause its scheduler (`toggleJobScheduler`).
+The triggers run on Spring Boot's `TaskScheduler`. With `spring.threads.virtual.enabled=true` it starts each run on its own virtual thread, so a long job doesn't hold up the others.
+
+**Switching a job off:** `batch.<job-key>.enabled=false` removes the job's configuration, so it has no scheduler bean and no trigger. Any one job, or all of them, can be off. A switched-off job isn't in `batchSchedulers` and can't be triggered by hand, its history stays, and the startup summary lists it as `disabled`. To stop a job without a restart, pause its scheduler (`toggleJobScheduler`).
+
+### SchedulerHealthCheck
+
+Reports DOWN in `/actuator/health` when a job bean has no `DailyJobScheduler`, and logs one line at startup: INFO with the scheduled jobs, or ERROR naming the jobs without a scheduler. A switched-off job has neither bean, so it isn't reported.
 
 ### BatchJobBaseConfig
 
-Constants class containing:
-
-- `KNOWN_JOBS` set (used by health checks to detect missing/unexpected schedulers)
-- `PropertyKeys` inner class with property key constants (only its own test reads them)
+Holds `KNOWN_JOBS`, the name of every job, switched on or off. A switched-off job has no beans, so this set is what keeps its history (`JsonBatchExecutionTracker`), lists it in the batch job queries, and names it in the startup summary. `SchedulerTriggersTest` fails when the set and the job configurations differ.
 
 ## Job Configurations
 
-All jobs follow the same pattern: a `@Configuration` class that defines a `Job` bean, one or more `Step` beans, and a `DailyJobScheduler` bean. All jobs register `JsonBatchExecutionTracker` as a listener. Job instance uniqueness is handled by `AbstractJobScheduler.buildJobParameters()`, which generates a timestamp-based `runId` for each execution.
+All jobs follow the same pattern: a `@Configuration` class that defines a `Job` bean, one or more `Step` beans, and a `DailyJobScheduler` bean. All jobs register `JsonBatchExecutionTracker` as a listener. Job instance uniqueness is handled by `DailyJobScheduler`, which generates a timestamp-based `runId` for each execution.
 
 ### ComicDownloadJob
 
@@ -158,7 +136,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 **Pattern:** Tasklet (single step).
 
 - Delegates to `managementFacade.downloadMissingAvatars()`
-- Requests are paced by the source's throttle. `batch.avatar-backfill.delay-between-downloads-ms` (2000) is only logged, not applied
+- Requests are paced by the source's throttle (`SourceThrottleService`)
 
 **Data source:** `ManagementFacade` -> `DownloaderFacade` avatar download
 
@@ -190,7 +168,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 - Reads dev's manifest for the window, then for each comic enabled on prod that matches on source and source identifier (the two instances number comics separately), fetches each strip prod has no file for and saves it with `ComicStorageFacade.saveComicStripWithResult`. That validates it, skips duplicates and writes the date index, image hashes and metadata sidecar (with dev's transcript and alt text), as a download would. A strip already on disk is never fetched or overwritten
 - Raises the comic's `oldest` / `newest` in `comics.json` to cover what it saved
 - Indexed sources are left out: their strip numbers aren't in the manifest, and prod's own download tracks them
-- Only prod sets `comics.promotion.source-url`; elsewhere scheduled and startup makeup runs are skipped by its precondition and a manual run does nothing. The job stays registered on dev rather than being switched off, since `SchedulerHealthCheck` reports a known job with no scheduler as down
+- Only prod sets `comics.promotion.source-url`; elsewhere scheduled and startup makeup runs are skipped by its precondition and a manual run does nothing. The job stays registered there, so every environment runs the same jobs and only the missing URL keeps this one idle
 - Dev unreachable or rejecting the token fails the run. A strip that can't be fetched or saved is logged at WARN and counted; the rest go on, and the step fails at the end so the batch history shows it. One INFO line sums up each run: `Promoted 46 strips from http://comics-api-dev:8888 for 2026-10-01 to 2026-10-01 (comics=46 already-here=0 duplicate=0 failed=0 not-here=3) in 9120ms`
 
 **Data source:** the dev instance's `/api/v1/promotion/**` endpoints
@@ -268,15 +246,15 @@ sequenceDiagram
     participant JO as JobOperator
     participant Job as Spring Batch Job
 
-    Spring->>ST: @Scheduled triggers
-    ST->>DJS: executeScheduled()
+    ST->>Spring: register each scheduler's cron trigger (at startup)
+    Spring->>DJS: executeScheduled()
     DJS->>SSS: isPaused(jobName)?
     alt Paused
-        DJS-->>ST: skip
+        DJS-->>Spring: skip
     else Not paused
         DJS->>JBET: hasJobRunToday(jobName)?
         alt Already ran
-            DJS-->>ST: skip
+            DJS-->>Spring: skip
         else Not yet
             DJS->>JO: start(job, parameters)
             JO->>Job: Execute steps

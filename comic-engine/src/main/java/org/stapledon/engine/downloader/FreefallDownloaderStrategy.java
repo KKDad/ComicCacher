@@ -34,7 +34,7 @@ import org.stapledon.engine.batch.BackfillConfigurationService;
 @Component
 public class FreefallDownloaderStrategy extends AbstractIndexedDownloaderStrategy {
 
-    static final String SOURCE_IDENTIFIER = "freefall";
+    public static final String SOURCE_IDENTIFIER = "freefall";
     static final String BASE_URL = "https://freefall.purrsia.com";
     private static final String AVATAR_URL = BASE_URL + "/fflogo.gif";
 

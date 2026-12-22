@@ -59,7 +59,7 @@ Download engine, filesystem storage, image validation, and Spring Batch job infr
 | Validation | `ImageValidationService`, `DuplicateImageValidationService`, `DuplicateHashCacheService`, `ImageHasherFactory` |
 | Hash algorithms | `MD5ImageHasher`, `SHA256ImageHasher`, `AverageImageHasher`, `DifferenceImageHasher` |
 | Analysis | `ImageAnalysisService` (color/grayscale detection via pixel sampling) |
-| Batch infrastructure | `AbstractJobScheduler`, `DailyJobScheduler`, `PeriodicJobScheduler` (unused), `ManualJobLauncher`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `SchedulerStateWiring`, `JsonBatchExecutionTracker`, `BatchJobBaseConfig` |
+| Batch infrastructure | `DailyJobScheduler`, `ManualJobLauncher`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `JsonBatchExecutionTracker`, `BatchJobBaseConfig` |
 | Batch jobs | `ComicRetrievalJobConfig`, `ComicBackfillJobConfig`, `AvatarBackfillJobConfig`, `ImageMetadataBackfillJobConfig`, `MetricsArchiveJobConfig`, `PromoteFromDevJobConfig`, `RetrievalRecordPurgeJobConfig`, `SourceCatalogJobConfig` |
 | Batch support | `ComicBackfillService`, `BackfillConfigurationService`, `BackfillStateService`, `StripTextMigrationService`, `BatchJobMonitoringService`, `LoggingJobExecutionListener` |
 | Health | `SchedulerHealthCheck` |
@@ -74,7 +74,7 @@ REST + GraphQL API layer. Depends on all three backend modules.
 | REST Controllers | `ComicController` (strip and avatar images), `SourceCatalogController` (catalog thumbnails), `PromotionController` (dev to prod strip copy) |
 | Services | `JsonRetrievalStatusService`, `AuthService` / `JwtAuthService`, `UserService` / `JsonUserService`, `PreferenceService` / `JsonPreferenceService`, `HealthService` / `SystemHealthService`, `RetrievalHealthService`, `MailService` / `GmailMailService` |
 | Repositories | `JsonUserRepository` (under `infrastructure/repository/`); comics and preferences are read and written through `ApplicationConfigurationFacade` |
-| Security | JWT-based authentication via `JwtAuthService` and `JwtTokenFilter`; `PromotionTokenFilter` guards the promotion endpoints |
+| Security | JWT-based authentication via `JwtAuthService`, `TokenVerifier` and `JwtTokenFilter`; `PromotionTokenFilter` guards the promotion endpoints |
 
 ### comic-hub
 
@@ -125,8 +125,7 @@ Coordinates comic downloads using a strategy registry (`Map<String, ComicDownloa
 1. Resolves the correct strategy from the request's `source` field
 2. Routes to the appropriate download method based on strategy type (daily vs. indexed)
 3. Records success/failure via `RetrievalStatusService`
-4. Supports batch downloads via `downloadComicsForDate()` with day-of-week filtering and inactive comic filtering
-5. Provides indexed-comic-specific methods: `downloadLatestStrip()`, `downloadStrip()`, `isIndexedSource()`
+4. Provides indexed-comic-specific methods: `downloadLatestStrip()`, `downloadStrip()`, `isIndexedSource()`
 
 See [Downloader Strategies](downloader-strategies.md) for the full class hierarchy and guide for adding new sources.
 

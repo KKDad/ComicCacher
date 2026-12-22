@@ -54,17 +54,9 @@ describe('Auth Validation Schemas', () => {
       }
     });
 
-    it('should reject password shorter than 8 characters', () => {
-      const invalidData = {
-        username: 'testuser',
-        password: 'short',
-      };
-
-      const result = loginSchema.safeParse(invalidData);
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.issues[0].message).toContain('8 characters');
-      }
+    it('should not apply the rules for new passwords', () => {
+      const result = loginSchema.safeParse({ username: 'testuser', password: 'short' });
+      expect(result.success).toBe(true);
     });
 
     it('should accept missing rememberMe field', () => {

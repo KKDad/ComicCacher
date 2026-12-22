@@ -4,7 +4,6 @@ import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
-import org.jsoup.select.Elements;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -118,103 +117,5 @@ public class GoComicsDownloaderStrategy extends AbstractDailyDownloaderStrategy 
         String sourceIdentifier = request.getSourceIdentifier();
         String slug = sourceIdentifier != null && !sourceIdentifier.isEmpty() ? sourceIdentifier : request.getComicName().replace(" ", "");
         return slug.toLowerCase(Locale.ROOT);
-    }
-
-    /**
-     * Determines which links represent the comic image that we should cache.
-     */
-    private Elements pickImages(Elements media) {
-        var elements = new Elements();
-
-        // First try: Look for the main comic image using specific selectors
-        // GoComics uses a specific class or data attribute for the main strip
-        for (Element src : media) {
-            if ("img".equals(src.tagName())) {
-                // Check for main comic image indicators
-                Element parent = src.parent();
-                if (parent != null) {
-                    // Look for the picture element that contains the main strip
-                    if ("picture".equals(parent.tagName())
-                            && parent.parent() != null
-                            && (parent.parent().className().contains("ComicImage")
-                            || parent.parent().className().contains("comic__image")
-                            || parent.parent().className().contains("item__image"))) {
-                        elements.add(src);
-                        break; // Found the main comic, stop looking
-                    }
-                }
-            }
-        }
-
-        // Second try: Look for the FIRST image from GoComics domains
-        // The main comic strip is typically the first one on the page
-        if (elements.isEmpty()) {
-            for (Element src : media) {
-                if ("img".equals(src.tagName())
-                        && (src.attr("abs:src").contains("assets.amuniversal.com")
-                        || src.attr("abs:src").contains("featureassets.gocomics.com"))) {
-                    elements.add(src);
-                    break; // Take only the first matching image
-                }
-            }
-        }
-
-        // Second try: Look for images with certain classes or in specific containers
-        if (elements.isEmpty()) {
-            for (Element src : media) {
-                if ("img".equals(src.tagName())) {
-                    // Check for images in containers with specific class names
-                    if (src.parent() != null
-                            && (src.parent().className().contains("comic")
-                            || src.parent().className().contains("ShowComicViewer"))) {
-                        elements.add(src);
-                    } else if (src.hasAttr("width") && src.hasAttr("height")) {
-                        // Check for images that are large enough to likely be the comic
-                        try {
-                            int width = Integer.parseInt(src.attr("width"));
-                            int height = Integer.parseInt(src.attr("height"));
-                            if (width > 400 && height > 200) {
-                                elements.add(src);
-                            }
-                        } catch (NumberFormatException _) {
-                            // If we can't parse the dimensions, just ignore this element
-                        }
-                    }
-                }
-            }
-        }
-
-        log.debug("Found {} potential comic images", elements.size());
-        webInspector.dumpMedia(elements);
-
-        // If we have multiple images, try to find the highest resolution one
-        if (elements.size() > 1) {
-            // Try to find the image with the largest dimensions
-            Element largest = elements.first();
-            int maxSize = 0;
-
-            for (Element img : elements) {
-                try {
-                    if (img.hasAttr("width") && img.hasAttr("height")) {
-                        int width = Integer.parseInt(img.attr("width"));
-                        int height = Integer.parseInt(img.attr("height"));
-                        int size = width * height;
-
-                        if (size > maxSize) {
-                            maxSize = size;
-                            largest = img;
-                        }
-                    }
-                } catch (NumberFormatException _) {
-                    // Continue to next element if we can't parse dimensions
-                }
-            }
-
-            var e = new Elements();
-            e.add(largest);
-            return e;
-        }
-
-        return elements;
     }
 }

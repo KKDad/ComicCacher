@@ -165,7 +165,7 @@ query {
 
 ### batchSchedulers
 
-Get scheduler info for all batch jobs, including pause state.
+Get scheduler info for the batch jobs, including pause state. A job switched off in configuration (`batch.<job-key>.enabled=false`) is left out.
 
 ```graphql
 query {

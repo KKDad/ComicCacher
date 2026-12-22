@@ -16,6 +16,7 @@ import com.google.gson.JsonParseException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Map;
 import java.util.Optional;
 
@@ -69,6 +70,20 @@ class ConfigReadFailureTest {
         Files.writeString(users, existing);
         assertThat(userConfigWriter.registerUser(UserRegistrationDto.builder().username("bob").password("secret").build())).isPresent();
         assertThat(facade.loadUserConfig().getUsers()).containsKeys("alice", "bob");
+    }
+
+    @Test
+    void anUnreachableFolderIsNotTakenForMissingFiles() throws Exception {
+        Files.writeString(tempDir.resolve("users.json"), "{\"users\": {}}");
+        // Without access to the folder, File.exists() is false for the files in it
+        Files.setPosixFilePermissions(tempDir, PosixFilePermissions.fromString("---------"));
+        try {
+            assertThatThrownBy(() -> facade.loadUserConfig()).isInstanceOf(UncheckedIOException.class);
+            assertThatThrownBy(() -> facade.loadComicConfig()).isInstanceOf(UncheckedIOException.class);
+            assertThatThrownBy(() -> facade.loadPreferenceConfig()).isInstanceOf(UncheckedIOException.class);
+        } finally {
+            Files.setPosixFilePermissions(tempDir, PosixFilePermissions.fromString("rwx------"));
+        }
     }
 
     @Test

@@ -50,6 +50,13 @@ for FILE in $OBSOLETE_FILES; do
     fi
 done
 
+# JSON files the API couldn't parse and moved aside, in the cache root, a comic's directory or a year directory
+for FILE in "$ROOT_DIR"/*.json.corrupt-* "$ROOT_DIR"/*/*.json.corrupt-* "$ROOT_DIR"/*/*/*.json.corrupt-*; do
+    if [ -f "$FILE" ]; then
+        echo "[WARNING] ${FILE#"$ROOT_DIR"/} was moved aside as corrupt; recover what you need from it, then delete it"
+    fi
+done
+
 echo "----------------------------------------"
 echo "Verifying Sidecar Files..."
 

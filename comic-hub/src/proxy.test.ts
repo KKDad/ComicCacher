@@ -1,15 +1,10 @@
 import { NextRequest } from 'next/server';
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { config, proxy } from './proxy';
+import { mockJwt } from '@/test/mock-jwt';
 
-function makeJwt(payload: Record<string, unknown>): string {
-  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  return `${encode({ alg: 'HS256' })}.${encode(payload)}.signature`;
-}
-
-const nowSeconds = () => Math.floor(Date.now() / 1000);
-const validJwt = makeJwt({ exp: nowSeconds() + 600 });
-const expiredJwt = makeJwt({ exp: nowSeconds() - 60 });
+const validJwt = mockJwt(600);
+const expiredJwt = mockJwt(-60);
 
 function cookieHeader(cookies: Record<string, string>) {
   return Object.entries(cookies).map(([name, value]) => `${name}=${value}`).join('; ');
@@ -120,11 +115,13 @@ describe('proxy', () => {
     expect(forwardedHeader(response, 'cookie')).toBe(cookieHeader(cookies));
   });
 
-  it('clears the auth cookies when the backend is unreachable', async () => {
-    vi.mocked(global.fetch).mockRejectedValue(new TypeError('fetch failed'));
+  it.each([
+    ['is unreachable', () => Promise.reject(new TypeError('fetch failed'))],
+    ['answers with an error page', async () => new Response('<html>Bad Gateway</html>', { status: 502 })],
+  ])('keeps the auth cookies when the backend %s', async (_, answer) => {
+    vi.mocked(global.fetch).mockImplementation(answer);
     const response = await proxy(createRequest({ 'comic-hub-jwt': expiredJwt, 'comic-hub-refresh': 'old-refresh' }));
-    expect(response.cookies.get('comic-hub-jwt')?.value).toBe('');
-    expect(response.cookies.get('comic-hub-refresh')?.value).toBe('');
+    expect(response.cookies.getAll()).toEqual([]);
   });
 });
 

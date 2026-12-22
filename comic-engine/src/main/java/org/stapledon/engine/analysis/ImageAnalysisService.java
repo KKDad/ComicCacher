@@ -7,10 +7,10 @@ import org.springframework.stereotype.Service;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.Random;
 import javax.imageio.ImageIO;
 
@@ -37,98 +37,44 @@ public class ImageAnalysisService implements AnalysisService {
     }
 
     @Override
-    public ImageMetadata analyzeImage(int comicId, String comicName, File imageFile, ImageValidationResult validation,
-            String sourceUrl) {
-        if (!imageFile.exists()) {
-            log.warn("Image file does not exist: {}", imageFile.getAbsolutePath());
-            return buildUnknownMetadata(comicId, comicName, imageFile.getAbsolutePath(), validation, sourceUrl);
-        }
-
-        try {
-            BufferedImage image = ImageIO.read(imageFile);
-            if (image == null) {
-                log.warn("Could not read image file: {}", imageFile.getAbsolutePath());
-                return buildUnknownMetadata(comicId, comicName, imageFile.getAbsolutePath(), validation, sourceUrl);
-            }
-
-            ImageMetadata.ColorMode colorMode = detectColorModeFromImage(image);
-
-            return ImageMetadata.builder()
-                    .comicId(comicId)
-                    .comicName(comicName)
-                    .filePath(imageFile.getAbsolutePath())
-                    .format(validation.getFormat())
-                    .width(validation.getWidth())
-                    .height(validation.getHeight())
-                    .sizeInBytes(validation.getSizeInBytes())
-                    .colorMode(colorMode)
-                    .samplePercentage(samplePercentage)
-                    .captureTimestamp(OffsetDateTime.now(ZoneOffset.UTC))
-                    .sourceUrl(sourceUrl)
-                    .build();
-        } catch (IOException e) {
-            log.error("Error analyzing image file {}", imageFile.getAbsolutePath(), e);
-            return buildUnknownMetadata(comicId, comicName, imageFile.getAbsolutePath(), validation, sourceUrl);
-        }
-    }
-
-    @Override
     public ImageMetadata analyzeImage(int comicId, String comicName, byte[] imageData, String filePath,
             ImageValidationResult validation, String sourceUrl, StripText text) {
-        if (imageData == null || imageData.length == 0) {
-            log.warn("Image data is null or empty for path: {}", filePath);
-            return buildUnknownMetadata(comicId, comicName, filePath, validation, sourceUrl);
-        }
-
-        try (ByteArrayInputStream bais = new ByteArrayInputStream(imageData)) {
-            BufferedImage image = ImageIO.read(bais);
-            if (image == null) {
-                log.warn("Could not read image data for path: {}", filePath);
-                return buildUnknownMetadata(comicId, comicName, filePath, validation, sourceUrl);
-            }
-
-            ImageMetadata.ColorMode colorMode = detectColorModeFromImage(image);
-
-            ImageMetadata.ImageMetadataBuilder builder = ImageMetadata.builder()
-                    .comicId(comicId)
-                    .comicName(comicName)
-                    .filePath(filePath)
-                    .format(validation.getFormat())
-                    .width(validation.getWidth())
-                    .height(validation.getHeight())
-                    .sizeInBytes(validation.getSizeInBytes())
-                    .colorMode(colorMode)
-                    .samplePercentage(samplePercentage)
-                    .captureTimestamp(OffsetDateTime.now(ZoneOffset.UTC))
-                    .sourceUrl(sourceUrl);
-
-            StripText stripText = StripText.orNone(text);
-            builder.transcript(stripText.transcript())
-                    .altText(stripText.altText());
-
-            return builder.build();
-        } catch (IOException e) {
-            log.error("Error analyzing image data for path {}", filePath, e);
-            return buildUnknownMetadata(comicId, comicName, filePath, validation, sourceUrl);
-        }
+        StripText stripText = StripText.orNone(text);
+        return ImageMetadata.builder()
+                .comicId(comicId)
+                .comicName(comicName)
+                .filePath(filePath)
+                .format(validation.getFormat())
+                .width(validation.getWidth())
+                .height(validation.getHeight())
+                .sizeInBytes(validation.getSizeInBytes())
+                .colorMode(decode(imageData, filePath).map(this::detectColorMode).orElse(ImageMetadata.ColorMode.UNKNOWN))
+                .samplePercentage(samplePercentage)
+                .captureTimestamp(OffsetDateTime.now(ZoneOffset.UTC))
+                .sourceUrl(sourceUrl)
+                .transcript(stripText.transcript())
+                .altText(stripText.altText())
+                .build();
     }
 
-    @Override
-    public ImageMetadata.ColorMode detectColorMode(byte[] imageData) {
+    /**
+     * The decoded image, or empty (logged) when there is none or it can't be read.
+     */
+    private static Optional<BufferedImage> decode(byte[] imageData, String filePath) {
         if (imageData == null || imageData.length == 0) {
-            return ImageMetadata.ColorMode.UNKNOWN;
+            log.warn("Image data is null or empty for path: {}", filePath);
+            return Optional.empty();
         }
 
         try (ByteArrayInputStream bais = new ByteArrayInputStream(imageData)) {
-            BufferedImage image = ImageIO.read(bais);
-            if (image == null) {
-                return ImageMetadata.ColorMode.UNKNOWN;
+            Optional<BufferedImage> image = Optional.ofNullable(ImageIO.read(bais));
+            if (image.isEmpty()) {
+                log.warn("Could not read image data for path: {}", filePath);
             }
-
-            return detectColorModeFromImage(image);
+            return image;
         } catch (IOException e) {
-            log.error("Error detecting color mode", e);
-            return ImageMetadata.ColorMode.UNKNOWN;
+            log.error("Error analyzing image data for path {}", filePath, e);
+            return Optional.empty();
         }
     }
 
@@ -137,7 +83,7 @@ public class ImageAnalysisService implements AnalysisService {
      * If any sampled pixel is colored (R != G or G != B), returns COLOR.
      * Otherwise returns GRAYSCALE.
      */
-    private ImageMetadata.ColorMode detectColorModeFromImage(BufferedImage image) {
+    private ImageMetadata.ColorMode detectColorMode(BufferedImage image) {
         int width = image.getWidth();
         int height = image.getHeight();
         int totalPixels = width * height;
@@ -169,25 +115,5 @@ public class ImageAnalysisService implements AnalysisService {
 
         // All sampled pixels are grayscale
         return ImageMetadata.ColorMode.GRAYSCALE;
-    }
-
-    /**
-     * Builds metadata with UNKNOWN color mode when image cannot be analyzed.
-     */
-    private ImageMetadata buildUnknownMetadata(int comicId, String comicName, String filePath,
-            ImageValidationResult validation, String sourceUrl) {
-        return ImageMetadata.builder()
-                .comicId(comicId)
-                .comicName(comicName)
-                .filePath(filePath)
-                .format(validation.getFormat())
-                .width(validation.getWidth())
-                .height(validation.getHeight())
-                .sizeInBytes(validation.getSizeInBytes())
-                .colorMode(ImageMetadata.ColorMode.UNKNOWN)
-                .samplePercentage(samplePercentage)
-                .captureTimestamp(OffsetDateTime.now(ZoneOffset.UTC))
-                .sourceUrl(sourceUrl)
-                .build();
     }
 }

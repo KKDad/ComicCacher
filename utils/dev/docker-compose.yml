@@ -29,9 +29,11 @@ services:
       # Serve /api/v1/promotion/** to prod's PromoteFromDevJob
       - "COMICS_PROMOTION_SERVE=true"
     # dev-token.env turns on the dev-only devToken mutation; written by run.sh dev, kept on the Docker host.
+    # jwt.env holds JWT_SECRET, which signs dev's login tokens; written by run.sh dev, not shared with prod.
     # comics-promotion.env holds COMICS_PROMOTION_TOKEN, shared with prod; written by run.sh beside both deploy directories
     env_file:
       - dev-token.env
+      - jwt.env
       - path: ../comics-promotion.env
         required: false
 

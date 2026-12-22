@@ -41,7 +41,7 @@ Authorization: Bearer <token>
 
 The roles are ranked `ADMIN > OPERATOR > USER` (`RoleHierarchy` in `SecurityConfig`; `ROLE_RANK` in comic-hub's `lib/roles.ts`), so each role can do everything the ones below it can. A check for `OPERATOR` lets admins through too.
 
-**OPERATOR is never assigned by the app.** New accounts get `["USER"]`, and no mutation or page changes a user's roles. Every `OPERATOR` check is passed in practice by an `ADMIN`. To make an operator, stop the API, edit the user's `roles` in `users.json` (see [Configuration Files](../storage/configuration-files.md#2-usersjson-user-accounts)), and start it again. The API holds the users in memory and writes them back on every save (each login updates `lastLogin`), so an edit made while it runs is lost. Roles are also copied into the JWT, so the user gets the new role at their next token refresh (within 15 minutes) or sign-in. The role is kept so that read-only access can be given out later without changing the checks.
+**OPERATOR is never assigned by the app.** New accounts get `["USER"]`, and no mutation or page changes a user's roles. Every `OPERATOR` check is passed in practice by an `ADMIN`. To make an operator, stop the API, edit the user's `roles` in `users.json` (see [Configuration Files](../storage/configuration-files.md#2-usersjson-user-accounts)), and start it again. The API holds the users in memory and writes them back on every save (each login updates `lastLogin`), so an edit made while it runs is lost. Tokens hold no roles: each request uses the stored user's, so a changed role applies at once, also to a user who is already signed in, and a deleted account's tokens stop working. The role is kept so that read-only access can be given out later without changing the checks.
 
 ### Schema Directives
 
@@ -137,16 +137,16 @@ The [authentication mutations](auth.md) are the exception: they return `AuthPayl
 
 Errors appear in two places:
 
-1. **`errors` array in the GraphQL response** -- For authentication, authorization and unexpected errors. The code is in `extensions.errorCode`, which comic-hub reads to decide when to refresh a token.
+1. **`errors` array in the GraphQL response** -- For authentication, authorization and unexpected errors. The code is in `extensions.errorCode`. A field that needs a login returns `UNAUTHENTICATED` when the token is missing, expired or revoked, which tells comic-hub to refresh it, and `FORBIDDEN` when the signed-in user lacks the role.
 2. **`errors` field inside mutation payloads** -- For domain-level validation errors (UserError objects).
 
 ### ErrorCode Enum
 
-The `ErrorCode` enum provides machine-readable error codes. The API sends `UNAUTHENTICATED`, `FORBIDDEN`, `COMIC_NOT_FOUND`, `VALIDATION_ERROR` and `INTERNAL_ERROR`; nothing sends the others today:
+The `ErrorCode` enum provides machine-readable error codes. The API sends `UNAUTHENTICATED`, `FORBIDDEN`, `COMIC_NOT_FOUND`, `INVALID_CREDENTIALS`, `VALIDATION_ERROR` and `INTERNAL_ERROR`; nothing sends the others today:
 
 | Code | Description |
 |---|---|
-| `UNAUTHENTICATED` | Authentication required but not provided |
+| `UNAUTHENTICATED` | Authentication required but not provided, or no longer valid |
 | `FORBIDDEN` | User does not have permission |
 | `NOT_FOUND` | Requested resource not found |
 | `VALIDATION_ERROR` | Input validation failed |
@@ -154,7 +154,7 @@ The `ErrorCode` enum provides machine-readable error codes. The API sends `UNAUT
 | `STRIP_NOT_FOUND` | Strip not available for requested date |
 | `USER_NOT_FOUND` | User account not found |
 | `USER_ALREADY_EXISTS` | Username or email already exists |
-| `INVALID_CREDENTIALS` | Invalid credentials provided |
+| `INVALID_CREDENTIALS` | Invalid credentials provided, such as a wrong current password in `updatePassword` |
 | `TOKEN_EXPIRED` | Token has expired |
 | `INVALID_TOKEN` | Token is invalid or malformed |
 | `INVALID_PASSWORD` | Password does not meet requirements |

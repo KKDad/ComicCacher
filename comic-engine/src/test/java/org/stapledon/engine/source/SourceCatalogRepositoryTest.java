@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,6 +18,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.util.GsonUtils;
@@ -127,6 +129,9 @@ class SourceCatalogRepositoryTest {
         Files.writeString(cacheRoot.resolve(SourceCatalogRepository.FILENAME), "{not json");
 
         assertThat(repository(NOW).find("gocomics")).isEmpty();
+        try (Stream<Path> files = Files.list(cacheRoot)) {
+            assertThat(files).singleElement().satisfies(aside -> assertThat(aside.getFileName().toString()).startsWith("source-catalog.json.corrupt-"));
+        }
     }
 
     @Test
@@ -197,5 +202,27 @@ class SourceCatalogRepositoryTest {
         assertThat(reloaded.getDescription()).isEqualTo("About A");
         assertThat(reloaded.getTags()).containsExactly("Classics");
         assertThat(reloaded.getThumbnailSavedAt()).isEqualTo(OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void anUnreadableFileIsKeptAndItsContentReplacesWhatWasMergedMeanwhile() throws IOException {
+        repository(NOW).merge("gocomics", List.of(entry("a", "A")));
+        Path file = cacheRoot.resolve(SourceCatalogRepository.FILENAME);
+        String before = Files.readString(file);
+        SourceCatalogRepository repository = repository(NOW);
+
+        setReadable(file, false);
+        repository.merge("gocomics", List.of(entry("b", "B")));
+        assertThat(repository.find("gocomics").orElseThrow().getEntries()).containsOnlyKeys("b");
+
+        setReadable(file, true);
+        assertThat(Files.readString(file)).isEqualTo(before);
+        assertThat(repository.find("gocomics").orElseThrow().getEntries()).containsOnlyKeys("a");
+        repository.merge("gocomics", List.of(entry("a", "A"), entry("b", "B")));
+        assertThat(repository(NOW).find("gocomics").orElseThrow().getEntries()).containsOnlyKeys("a", "b");
+    }
+
+    private static void setReadable(Path file, boolean readable) throws IOException {
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(readable ? "rw-------" : "---------"));
     }
 }

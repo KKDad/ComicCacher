@@ -1,16 +1,15 @@
 package org.stapledon.metrics.repository;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.common.util.NfsFileOperations;
 import org.stapledon.metrics.dto.AccessMetricsData;
 
 import com.google.gson.Gson;
 import java.io.IOException;
-import java.io.Reader;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 public class AccessMetricsRepository {
 
     private final Gson gson;
-    private final String cacheLocation;
+    private final JsonStateFile<AccessMetricsData> file;
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
 
     private AccessMetricsData cachedMetrics;
@@ -36,7 +35,7 @@ public class AccessMetricsRepository {
             @Qualifier("gsonWithLocalDate") Gson gson,
             @Qualifier("cacheLocation") String cacheLocation) {
         this.gson = gson;
-        this.cacheLocation = cacheLocation;
+        this.file = new JsonStateFile<>(NfsFileOperations.resolvePath(cacheLocation, ACCESS_METRICS_FILE), this::parse);
     }
 
     /**
@@ -44,85 +43,63 @@ public class AccessMetricsRepository {
      */
     @jakarta.annotation.PostConstruct
     public void init() {
-        load();
+        read();
     }
 
     /**
-     * Get the current access metrics.
-     * Returns cached metrics if available, otherwise loads from disk.
+     * Get the current access metrics: empty ones when none were saved yet, or while the file can't be read.
      */
     public AccessMetricsData get() {
+        return read().orElseGet(this::createEmpty);
+    }
+
+    /**
+     * The current access metrics, from memory once the file has been read. Empty while the file can't be read, so its history is unknown; each call
+     * tries it again.
+     */
+    public Optional<AccessMetricsData> read() {
         lock.readLock().lock();
         try {
-            if (cachedMetrics == null) {
-                lock.readLock().unlock();
-                load();
-                lock.readLock().lock();
+            if (cachedMetrics != null) {
+                return Optional.of(cachedMetrics);
             }
-            return cachedMetrics;
         } finally {
             lock.readLock().unlock();
         }
-    }
-
-    /**
-     * Load access metrics from the JSON file.
-     */
-    public void load() {
         lock.writeLock().lock();
         try {
-            Path filePath = NfsFileOperations.resolvePath(cacheLocation, ACCESS_METRICS_FILE);
-
-            if (Files.exists(filePath)) {
-                try (Reader reader = Files.newBufferedReader(filePath)) {
-                    AccessMetricsData loadedData = gson.fromJson(reader, AccessMetricsData.class);
-
-                    if (loadedData != null) {
-                        cachedMetrics = loadedData;
-                        log.info("Loaded access metrics for {} comics from {}",
-                                cachedMetrics.getComicMetrics().size(), ACCESS_METRICS_FILE);
-                    } else {
-                        cachedMetrics = createEmpty();
-                        log.info("Access metrics file was empty, initialized new metrics");
-                    }
-                } catch (Exception e) {
-                    // Starts empty; the next save replaces the unreadable file, losing its history. Kept as-is because the metrics can be rebuilt.
-                    log.error("Failed to load access metrics from {}, initializing empty", filePath, e);
-                    cachedMetrics = createEmpty();
-                }
-            } else {
-                log.info("Access metrics file does not exist yet, will be created on first save");
-                cachedMetrics = createEmpty();
+            if (cachedMetrics == null) {
+                cachedMetrics = file.read().orElseGet(this::createEmpty);
+                log.info("Loaded access metrics for {} comics from {}", cachedMetrics.getComicMetrics().size(), ACCESS_METRICS_FILE);
             }
+            return Optional.of(cachedMetrics);
+        } catch (IOException _) {
+            return Optional.empty();
         } finally {
             lock.writeLock().unlock();
         }
     }
 
+    private AccessMetricsData parse(String json) {
+        return Optional.ofNullable(gson.fromJson(json, AccessMetricsData.class))
+                .filter(metrics -> metrics.getComicMetrics() != null)
+                .orElse(null);
+    }
+
     /**
-     * Save access metrics to the JSON file.
+     * Save access metrics to the JSON file. Returns false when they weren't saved, which includes a file that can't be read.
      */
     public boolean save(AccessMetricsData metrics) {
         lock.writeLock().lock();
         try {
             // Update timestamp
             metrics.setLastUpdated(OffsetDateTime.now(ZoneOffset.UTC));
-
-            Path directory = NfsFileOperations.resolvePath(cacheLocation);
-            if (!Files.exists(directory)) {
-                Files.createDirectories(directory);
-            }
-
-            Path filePath = directory.resolve(ACCESS_METRICS_FILE);
-
-            // Use atomic write to prevent corruption on NFS
-            String json = gson.toJson(metrics);
-            NfsFileOperations.atomicWrite(filePath, json);
+            file.write(gson.toJson(metrics));
             cachedMetrics = metrics;
             log.debug("Saved access metrics for {} comics", metrics.getComicMetrics().size());
             return true;
         } catch (IOException e) {
-            log.error("Failed to save access metrics to {}", NfsFileOperations.resolvePath(cacheLocation, ACCESS_METRICS_FILE), e);
+            log.error("Failed to save access metrics to {}", ACCESS_METRICS_FILE, e);
             return false;
         } finally {
             lock.writeLock().unlock();

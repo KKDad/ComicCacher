@@ -14,13 +14,15 @@ Six JSON files and the daily metrics snapshots track runtime state, job history 
 | `access-metrics.json` | Per-comic access statistics | `comic-metrics` | `AccessMetricsRepository` | Yes |
 | `metrics-history/{yyyy-MM-dd}.json` | Daily snapshot of combined metrics | `comic-metrics` | `MetricsArchiver` | Yes |
 
+A corrupt file is moved aside and an unreadable one is never overwritten: see [Reading State Files](overview.md#reading-state-files).
+
 ---
 
 ## 1. batch-executions.json
 
 Tracks Spring Batch job execution history. Written after each job completion via `JobExecutionListener`. The legacy single-entry-per-job format is still read and converted to the list format.
 
-**Retention:** each job keeps the executions that started in the last `batch.tracking.history-days` days (default: **30**), and always its newest one, so a job that runs rarely still shows its last run. New executions are prepended. History for a job that no longer exists (e.g. the removed `MetricsUpdateJob`) is dropped on the next write, and no job keeps more than 500 executions.
+**Retention:** each job keeps the executions that started in the last `batch.tracking.history-days` days (default: **30**), and always its newest one, so a job that runs rarely still shows its last run. New executions are prepended. History for a job that no longer exists (e.g. the removed `MetricsUpdateJob`) is dropped on the next write; a job that is only switched off in configuration keeps its history. No job keeps more than 500 executions.
 
 **DTO:** `Map<String, List<BatchExecutionSummary>>` (`comic-engine`)
 

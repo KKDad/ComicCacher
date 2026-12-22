@@ -1,7 +1,6 @@
 package org.stapledon.engine.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.lenient;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -10,28 +9,25 @@ import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ImageHashRecord;
 
-@ExtendWith(MockitoExtension.class)
 class DuplicateImageHashRepositoryTest {
 
     @TempDir
     Path tempDir;
-
-    @Mock
-    private CacheProperties cacheProperties;
 
     private DuplicateImageHashRepository repository;
 
@@ -49,8 +45,7 @@ class DuplicateImageHashRepositoryTest {
                         (JsonDeserializer<LocalDate>) (json, typeOfT, context) -> LocalDate.parse(json.getAsString()))
                 .create();
 
-        lenient().when(cacheProperties.getLocation()).thenReturn(tempDir.toString());
-        repository = new DuplicateImageHashRepository(gson, cacheProperties);
+        repository = new DuplicateImageHashRepository(gson, CacheProperties.builder().location(tempDir.toString()).build());
     }
 
     @Test
@@ -283,6 +278,45 @@ class DuplicateImageHashRepositoryTest {
 
         // Assert
         assertThat(toString).isNotNull();
+    }
+
+    @Test
+    void hashesAddedWhileTheFileCannotBeReadAreAddedToItLater() throws IOException {
+        repository.addHash(comicId, comicName, year, hashRecord("before"));
+        Path file = repository.getYearDirectory(comicId, comicName, year).resolve("image-hashes.json");
+        String before = Files.readString(file);
+        repository.clearCache();
+
+        setReadable(file, false);
+        assertThat(repository.addHash(comicId, comicName, year, hashRecord("during"))).isFalse();
+        assertThat(repository.loadHashes(comicId, comicName, year)).containsOnlyKeys("during");
+
+        setReadable(file, true);
+        assertThat(Files.readString(file)).isEqualTo(before);
+        assertThat(repository.addHash(comicId, comicName, year, hashRecord("after"))).isTrue();
+        repository.clearCache();
+        assertThat(repository.loadHashes(comicId, comicName, year)).containsOnlyKeys("before", "during", "after");
+    }
+
+    @Test
+    void aCorruptFileStartsEmptySoItIsRebuiltFromTheImages() throws IOException {
+        Path yearDirectory = Files.createDirectories(repository.getYearDirectory(comicId, comicName, year));
+        Files.writeString(yearDirectory.resolve("image-hashes.json"), "{not json");
+
+        assertThat(repository.loadHashes(comicId, comicName, year)).isEmpty();
+        assertThat(repository.addHash(comicId, comicName, year, hashRecord("new"))).isTrue();
+
+        try (Stream<Path> files = Files.list(yearDirectory)) {
+            assertThat(files.map(file -> file.getFileName().toString()).filter(name -> name.startsWith("image-hashes.json.corrupt-"))).hasSize(1);
+        }
+    }
+
+    private static ImageHashRecord hashRecord(String hash) {
+        return ImageHashRecord.builder().date(LocalDate.of(2024, 6, 15)).hash(hash).filePath("/comics/" + hash + ".png").build();
+    }
+
+    private static void setReadable(Path file, boolean readable) throws IOException {
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(readable ? "rw-------" : "---------"));
     }
 
     @Test

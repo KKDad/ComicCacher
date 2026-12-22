@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { JWT_COOKIE, PATHNAME_HEADER, REFRESH_COOKIE, REMEMBER_COOKIE } from '@/lib/auth/constants';
-import { isAccessTokenUsable, refreshTokens, setAuthCookies } from '@/lib/auth/tokens';
+import { clearAuthCookies, isAccessTokenUsable, refreshTokens, setAuthCookies } from '@/lib/auth/tokens';
 import { REQUEST_ID_HEADER, resolveRequestId } from '@/lib/server-log';
 
 // Refreshes an expired access token before a page renders. Server components can't set cookies, so without this
@@ -19,12 +19,12 @@ export async function proxy(request: NextRequest) {
   if (!refresh || (jwt && isAccessTokenUsable(jwt))) return forward();
 
   const tokens = await refreshTokens(refresh, requestId);
-  if (!tokens) {
+  // The API is down or broken: keep the cookies, as the session is still good once it's back
+  if (tokens === 'unavailable') return forward();
+  if (tokens === 'rejected') {
     // Refresh token expired or revoked: clear the cookies so the layout's redirect to /login sticks
     const response = forward();
-    response.cookies.delete(JWT_COOKIE);
-    response.cookies.delete(REFRESH_COOKIE);
-    response.cookies.delete(REMEMBER_COOKIE);
+    clearAuthCookies(response.cookies);
     return response;
   }
 

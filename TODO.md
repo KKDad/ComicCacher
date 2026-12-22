@@ -62,6 +62,16 @@
 - Renames must not change persisted JSON field names, Spring Batch job names or config property keys without a migration
 - Priority: Low
 
+## Review the interfaces with one implementation
+
+- 17 interfaces have a single implementation. Our rule is concrete classes until a second one exists, but some of these may get one, so decide each case rather than removing them all
+- **Needed for now:** `ComicConfigurationService` and `RetrievalStatusService`. comic-engine uses them, but comic-api implements them, and comic-engine can't depend on comic-api
+- **Interface and implementation in different modules, but both within reach of every caller:** `AnalysisService`, `ComicStorageFacade`, `DuplicateValidationService`, `RetrievalStatusRepository`, `ValidationService`
+- **Both in the same module:** `AuthService`, `ConfigurationFacade`, `DownloaderFacade`, `HealthService`, `InspectorService`, `MailService`, `ManagementFacade`, `PreferenceService`, `UserRepository`, `UserService`
+- For each: keep it if a second implementation is planned, and say which here. Otherwise use the class directly
+- `DailyComicDownloaderStrategy` and `IndexedComicDownloaderStrategy` stay: they tell the two kinds of source apart
+- Priority: Low
+
 ## Stop `next dev` writing `comic-hub/AGENTS.md`
 
 - Running `utils/dev-ui.sh` creates an untracked `comic-hub/AGENTS.md`, and `utils/deploy.sh prod` refuses to run with untracked files

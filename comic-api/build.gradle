@@ -114,6 +114,13 @@ bootRun {
     } else {
         systemProperty('spring.profiles.active', 'production')
     }
+
+    // The API needs a JWT secret; without one in the environment each local run gets its own
+    doFirst {
+        if (!System.getenv('JWT_SECRET')) {
+            environment 'JWT_SECRET', "${UUID.randomUUID()}${UUID.randomUUID()}"
+        }
+    }
 }
 
 // Read when the build info is written, not when the build is configured, so a new commit doesn't discard the configuration cache

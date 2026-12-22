@@ -21,6 +21,7 @@ ComicCacher uses a flat-file JSON storage model on an NFS-mounted filesystem. Th
   {ComicDirName}/                           # One directory per comic
     avatar.png                              # Comic avatar image
     available-dates.json                    # Date index for fast navigation
+    downloaded-strips.json                  # Downloaded strip numbers (indexed comics only)
     {Year}/                                 # One directory per year (e.g., 2025)
       {yyyy-MM-dd}.png                      # Strip image
       {yyyy-MM-dd}.json                     # Metadata sidecar
@@ -60,6 +61,33 @@ NfsFileOperations.atomicWrite(target, content)
 
 Nothing writes JSON to the cache without it. Strip images and catalog thumbnails are written the same way.
 
+## Reading State Files
+
+A failed read must never look like an empty file, because the next save would replace everything in it. The operational state files, the date and strip indexes and the image hashes are read through `JsonStateFile` (`comic-common`):
+
+| The file is | What happens |
+|:---|:---|
+| Missing | The owner starts empty |
+| Corrupt: not valid JSON, empty, or `null` | It is moved to `{name}.corrupt-{yyyyMMddTHHmmssZ}` beside it (UTC), one ERROR names both files, and the owner starts empty. If it can't be moved, it counts as unreadable |
+| Unreadable: any other I/O error | One ERROR for the whole outage. The file isn't written. The owner works from memory and tries the read again on its next use |
+
+What happens to the changes kept in memory once the file can be read again:
+
+| File | Changes made meanwhile |
+|:---|:---|
+| `retrieval-status.json` | Saved again on top of the file's records, in order, so attempt counts add up |
+| `batch-executions.json` | Finished executions are added with the next job. Until then history shows them after the last known content |
+| `scheduler-state.json` | Pauses and resumes win over the file and are saved. Jobs paused before a restart count as running until the file is read |
+| `access-metrics.json` | The file's counts are added to the ones in memory |
+| `downloaded-strips.json` | Added to the file's numbers, and saved with the next download |
+| `image-hashes.json` | Added to the file's hashes. Meanwhile the hashes are rebuilt from the images, in memory |
+| `backfill-state.json`, `source-catalog.json` | Dropped for the file's content: the backfill learns them again, and the next refresh reads the catalog again |
+| `available-dates.json` | Doesn't wait: a complete scan of the images replaces the file. If the scan fails too, nothing is cached or written |
+
+Nothing reads or deletes a file that was moved aside. No scan matches its name, and `utils/verify-json-files.sh` lists them.
+
+`comics.json`, `users.json` and `preferences.json` are stricter: `ApplicationConfigurationFacade` refuses to continue on a corrupt or unreadable file.
+
 ## Non-Comic Directories
 
 `CacheLayout` (`comic-common`) lists the cache-root directories that aren't comics: `@eaDir`, `batch-logs`, `metrics-history` and `tmp`. `StorageMetricsCollector` and `ImageMetadataBackfillJob` skip them, and comic validation refuses a comic name whose directory would be one of them.
@@ -79,6 +107,7 @@ The cache is typically hosted on a Synology NAS. Synology creates `@eaDir` metad
 |:---|:---|
 | `FileSystemComicStorageFacade.java` | `comic-engine` |
 | `NfsFileOperations.java` | `comic-common` |
+| `JsonStateFile.java` | `comic-common` |
 | `CacheProperties.java` | `comic-common` |
 | `ComicIdentifier.java` | `comic-common` |
 | `ComicIndexService.java` | `comic-engine` |
