@@ -36,7 +36,7 @@ sequenceDiagram
 
         Strategy->>IV: validate(imageData)
         IV->>IV: Null/empty check
-        IV->>IV: Size check (max 10 MB)
+        IV->>IV: Size check (max 15 MB)
         IV->>IV: ImageIO.read() decode test
         IV->>IV: Dimension check (width > 0, height > 0)
         IV->>IV: determineFormat() via ImageIO readers

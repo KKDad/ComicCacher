@@ -33,7 +33,7 @@ Validates that raw image bytes represent a well-formed, decodable image.
 | Step | Check | Failure Message |
 |------|-------|----------------|
 | 1 | `imageData == null \|\| imageData.length == 0` | "Image data is null or empty" |
-| 2 | `imageData.length > 10 * 1024 * 1024` (10 MB) | "Image exceeds maximum size" |
+| 2 | `imageData.length > 15 * 1024 * 1024` (15 MB) | "Image exceeds maximum size" |
 | 3 | `ImageIO.read(data) == null` | "ImageIO could not decode image data" |
 | 4 | `width <= 0 \|\| height <= 0` | "Invalid dimensions" |
 | 5 | Format detection via `ImageIO.getImageReaders()` | Falls back to `UNKNOWN` |

@@ -192,8 +192,8 @@ class ImageValidationServiceTest {
 
     @Test
     void oversizedImage() {
-        // Create an image larger than MAX_IMAGE_SIZE (10MB)
-        byte[] oversizedData = new byte[11 * 1024 * 1024]; // 11MB
+        // Create an image larger than MAX_IMAGE_SIZE (15MB)
+        byte[] oversizedData = new byte[15 * 1024 * 1024 + 1]; // one byte over
 
         ImageValidationResult result = imageValidationService.validate(oversizedData);
 
@@ -271,7 +271,7 @@ class ImageValidationServiceTest {
 
     @Test
     void largeValidImage() throws Exception {
-        // Test with large but valid image (under 10MB limit)
+        // Test with large but valid image (under 15MB limit)
         byte[] imageData = createTestImage(2000, 2000, "PNG");
 
         ImageValidationResult result = imageValidationService.validate(imageData);
