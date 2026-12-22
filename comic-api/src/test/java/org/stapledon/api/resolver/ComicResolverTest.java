@@ -195,6 +195,22 @@ class ComicResolverTest {
     // =========================================================================
 
     @Nested
+    class BoundaryStripTests {
+
+        @ParameterizedTest
+        @CsvSource({"true", "false"})
+        void comicWithoutStripsHasNoFirstOrLastStrip(boolean first) {
+            DataLoader<StripLoaderKey, ComicNavigationResult> loader = DataLoaderFactory.newDataLoader(keys -> CompletableFuture.completedFuture(
+                    keys.stream().map(_ -> ComicNavigationResult.notFound("NO_STRIPS", null, null, null)).toList()));
+
+            CompletableFuture<ComicResolver.ComicStrip> strip = first ? resolver.firstStrip(testComic, loader) : resolver.lastStrip(testComic, loader);
+            loader.dispatch();
+
+            assertThat(strip.join()).isNull();
+        }
+    }
+
+    @Nested
     class StripWindowTests {
 
         @Test

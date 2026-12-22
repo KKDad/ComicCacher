@@ -26,6 +26,19 @@ query {
 
 ## Mutations
 
+### Account Rules
+
+The API checks a new account's details; Comics Hub's forms have the same rules. Signing in doesn't apply them.
+
+| Field | Rule | Checked by |
+|-------|------|------------|
+| `username` | 3 to 30 letters, numbers, underscores or hyphens | `register` |
+| `password` | 8 to 100 characters with a lowercase letter, an uppercase letter and a number | `register`, `resetPassword`, `updatePassword` |
+| `email` | A valid address of at most 100 characters | `register`, `updateProfile` |
+| `displayName` | 1 to 50 characters, when given | `register`, `updateProfile` |
+
+`register` and `resetPassword` answer a broken rule with a `VALIDATION_ERROR` whose message says what is wrong. `updateProfile` and `updatePassword` report it in their payload's `errors`. A rejected `resetPassword` leaves the emailed token usable.
+
 ### register
 
 Register a new user account. Returns an authentication payload with JWT tokens on success.
@@ -252,7 +265,7 @@ Access tokens last 15 minutes (`jwt.expiration`) and refresh tokens 24 hours (`j
 
 ## Password Reset Email
 
-Mail is off by default (`spring.mail.host` is empty), so `forgotPassword` returns `true` but no email is sent. To turn it on, set these environment variables on the API:
+Mail is off by default (`spring.mail.host` is empty), so `forgotPassword` returns `true` but no email is sent and the API logs a WARN. To turn it on, set these environment variables on the API:
 
 | Variable | Default | Description |
 |---|---|---|

@@ -80,7 +80,7 @@ public class GlobalExceptionHandler {
                 ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown", 30);
 
         log.warn("Type mismatch exception: Invalid value '{}' for field '{}'. Expected type: {}",
-                sanitizeAndTruncate(value, 20), propertyName, requiredType, ex);
+                sanitizeAndTruncate(value, 20), propertyName, requiredType);
 
         String detail = String.format("Invalid value for field '%s'. Expected type: %s", propertyName, requiredType);
         return problem(HttpStatus.BAD_REQUEST, detail, request);

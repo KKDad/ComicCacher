@@ -253,6 +253,20 @@ describe('RetrievalStatusPage', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it('keeps every letter typed while the address lags behind', async () => {
+    const router = mockRouter();
+    givenHealth();
+    render(<RetrievalStatusPage />);
+    const search = screen.getByRole('searchbox', { name: 'Search comics' });
+
+    // The mocked router never moves the address, as with letters arriving faster than it updates
+    await userEvent.type(search, 'zits');
+
+    expect(search).toHaveValue('zits');
+    expect(gridRows()).toEqual(['Zits']);
+    expect(router.replace).toHaveBeenLastCalledWith('/?q=zits', { scroll: false });
+  });
+
   it('leaves the arrow keys to the search box', async () => {
     const router = mockRouter();
     givenHealth();

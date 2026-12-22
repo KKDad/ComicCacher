@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useUser } from '@/contexts/user-context';
 import { useLogout } from '@/hooks/use-auth';
+import { useUrlText } from '@/hooks/use-url-text';
 import { getGravatarUrl } from '@/lib/gravatar';
 import { initials } from '@/lib/initials';
 import { isOperator } from '@/lib/roles';
@@ -66,16 +67,10 @@ export function Header() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const urlQuery = pathname === '/comics' ? (searchParams.get('q') ?? '') : '';
-  const [searchValue, setSearchValue] = useState(urlQuery);
+  // The box keeps its own text, and takes the address's only when something else changed it (the back button, a link)
+  const { text: searchValue, setText: setSearchValue, markWritten } = useUrlText(urlQuery);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [gravatarUrl, setGravatarUrl] = useState<string | null>(null);
-
-  // Sync the search input when the URL changes (e.g. clearing via the back button)
-  const [prevUrlQuery, setPrevUrlQuery] = useState(urlQuery);
-  if (urlQuery !== prevUrlQuery) {
-    setPrevUrlQuery(urlQuery);
-    setSearchValue(urlQuery);
-  }
 
   // Refining a search replaces the history entry; arriving from elsewhere pushes one.
   const navigateSearch = useCallback((value: string) => {
@@ -83,11 +78,13 @@ export function Header() {
     const onComics = pathname === '/comics';
     const navigate = onComics ? router.replace : router.push;
     if (trimmed) {
+      markWritten(trimmed);
       navigate(`/comics?q=${encodeURIComponent(trimmed)}`);
     } else if (onComics) {
+      markWritten('');
       navigate('/comics');
     }
-  }, [router, pathname]);
+  }, [router, pathname, markWritten]);
 
   // Debounced live search — updates the URL 300ms after the user stops typing
   useEffect(() => {

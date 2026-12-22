@@ -64,6 +64,16 @@ public class GraphQLExceptionHandlerConfig {
                 .build();
     }
 
+    @GraphQlExceptionHandler(AccountRuleException.class)
+    public GraphQLError handleAccountRuleException(AccountRuleException ex, DataFetchingEnvironment env) {
+        log.warn("GraphQL account details rejected on field '{}': {}", env.getField().getName(), ex.getMessage());
+        return GraphQLError.newError()
+                .errorType(ErrorClassification.errorClassification("BAD_REQUEST"))
+                .message(ex.getMessage())
+                .extensions(java.util.Map.of("errorCode", "VALIDATION_ERROR"))
+                .build();
+    }
+
     @GraphQlExceptionHandler(ComicNotFoundException.class)
     public GraphQLError handleComicNotFoundException(ComicNotFoundException ex, DataFetchingEnvironment env) {
         log.warn("GraphQL comic not found on field '{}': {}", env.getField().getName(), sanitize(ex.getMessage()));
