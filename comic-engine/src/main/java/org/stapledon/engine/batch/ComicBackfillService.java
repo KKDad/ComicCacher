@@ -80,14 +80,8 @@ public class ComicBackfillService {
     }
 
     /**
-     * Scans all eligible comics and identifies missing strips with no source filter.
-     */
-    public List<BackfillTask> findMissingStrips() {
-        return findMissingStrips(null);
-    }
-
-    /**
-     * Picks this run's backfill tasks. When sourceFilter is non-null and not "ALL", only comics from that source are considered.
+     * Picks this run's backfill tasks. When sourceFilter is non-null and not "ALL", only comics from that source are considered; when comicId is non-null,
+     * only that comic.
      * <p>
      * For each source, within its per-run budget ({@code max-per-run}, further capped by what is left of {@code max-per-day}):
      * <ol>
@@ -98,13 +92,6 @@ public class ComicBackfillService {
      * Both passes honour the publication-day schedule, the source's {@code max-days-back}, the comic's known oldest date, and what
      * {@link BackfillStateService} has learned (given-up dates and history horizons). The history pass also stops a comic after
      * {@code max-consecutive-failures} missing strips in a row (it likely didn't exist that far back). Returns the tasks in the order they should run.
-     */
-    public List<BackfillTask> findMissingStrips(String sourceFilter) {
-        return findMissingStrips(sourceFilter, null);
-    }
-
-    /**
-     * Like {@link #findMissingStrips(String)}, limited to one comic when {@code comicId} is not null.
      */
     public List<BackfillTask> findMissingStrips(String sourceFilter, Integer comicId) {
         return selectTasks(sourceFilter, comicId, true, Integer.MAX_VALUE);
@@ -202,7 +189,7 @@ public class ComicBackfillService {
     }
 
     /**
-     * Recent pass across every comic, then a round-robin history pass (see {@link #findMissingStrips(String)}).
+     * Recent pass across every comic, then a round-robin history pass (see {@link #findMissingStrips(String, Integer)}).
      */
     private List<BackfillTask> selectDateTasks(List<ComicItem> comics, String source, int budget, ScanStats stats) {
         LocalDate today = LocalDate.now(clock);
@@ -446,22 +433,11 @@ public class ComicBackfillService {
      * <li>Today's date (don't scan future dates)</li>
      * <li>Comic's first strip at its source ({@code sourceStartDate}) when known, otherwise its oldest stored strip</li>
      * <li>Source-specific max-days-back limit</li>
-     * <li>Comic's newest date (for inactive comics)</li>
      * <li>The comic's or source's learned history horizon</li>
      * </ul>
-     * The range starts at the most recent date and ends at the oldest. Returns null when there is nothing to scan.
+     * The range starts at today and ends at the oldest date. Returns null when there is nothing to scan.
      */
     private DateRange calculateScanRange(ComicItem comic, LocalDate today) {
-
-        // Start from today (scan backwards from most recent)
-        LocalDate scanStart = today;
-
-        // If the comic is inactive and has a newest date, don't scan after it
-        if (!comic.isActive() && comic.getNewest() != null
-                && comic.getNewest().isBefore(scanStart)) {
-            scanStart = comic.getNewest();
-        }
-
         // End at the source limit, or later where the comic starts. A known start date lets backfill reach past the oldest stored strip;
         // without one, the oldest stored strip is the floor.
         LocalDate scanEnd = config.getEarliestAllowedDate(comic.getSource(), today);
@@ -478,11 +454,11 @@ public class ComicBackfillService {
         }
 
         // Validate the range makes sense (start should be after or equal to end)
-        if (scanStart.isBefore(scanEnd)) {
+        if (today.isBefore(scanEnd)) {
             return null;
         }
 
-        return new DateRange(scanStart, scanEnd);
+        return new DateRange(today, scanEnd);
     }
 
     /**

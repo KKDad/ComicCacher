@@ -174,7 +174,7 @@ In both cases, `replaceHashes()` overwrites the file atomically. While the file 
 
 ### In-Memory Cache
 
-`DuplicateImageHashRepository` maintains a `ConcurrentHashMap` keyed by `"{comicId}:{year}"`. Loaded on first access per comic/year. `clearCache()` evicts all entries.
+`DuplicateImageHashRepository` maintains a `ConcurrentHashMap` keyed by `"{comicId}:{year}"`. Loaded on first access per comic/year. `invalidateCache(comicId)` drops a comic's entries.
 
 ---
 

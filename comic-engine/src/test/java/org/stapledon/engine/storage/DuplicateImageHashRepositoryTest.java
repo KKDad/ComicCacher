@@ -89,8 +89,8 @@ class DuplicateImageHashRepositoryTest {
         // Act
         repository.addHash(comicId, comicName, year, record);
 
-        // Clear cache to force reload from disk
-        repository.clearCache();
+        // Drop what is in memory, so it is read from disk
+        repository.invalidateCache(comicId);
 
         Optional<ImageHashRecord> result = repository.findByHash(comicId, comicName, year, testHash);
 
@@ -196,31 +196,6 @@ class DuplicateImageHashRepositoryTest {
     }
 
     @Test
-    void shouldClearCache() {
-        // Arrange
-        ImageHashRecord record = ImageHashRecord.builder()
-                .date(LocalDate.of(2024, 6, 15))
-                .hash(testHash)
-                .filePath("/comics/test/2024/2024-06-15.png")
-                .build();
-
-        repository.addHash(comicId, comicName, year, record);
-
-        // Act
-        repository.clearCache();
-
-        // Should still find because it's persisted to disk
-        Optional<ImageHashRecord> result = repository.findByHash(comicId, comicName, year, testHash);
-
-        // Assert
-        assertThat(result.isPresent()).isTrue();
-        assertThat(result.get()).isNotNull();
-        assertThat(result.get().getHash()).isEqualTo(testHash);
-        assertThat(result.get().getDate()).isEqualTo(LocalDate.of(2024, 6, 15));
-        assertThat(result.get().getFilePath()).isEqualTo("/comics/test/2024/2024-06-15.png");
-    }
-
-    @Test
     void shouldHandleSpacesInComicName() {
         // Arrange
         String comicNameWithSpaces = "Test Comic Name";
@@ -285,7 +260,7 @@ class DuplicateImageHashRepositoryTest {
         repository.addHash(comicId, comicName, year, hashRecord("before"));
         Path file = repository.getYearDirectory(comicId, comicName, year).resolve("image-hashes.json");
         String before = Files.readString(file);
-        repository.clearCache();
+        repository.invalidateCache(comicId);
 
         setReadable(file, false);
         assertThat(repository.addHash(comicId, comicName, year, hashRecord("during"))).isFalse();
@@ -294,7 +269,7 @@ class DuplicateImageHashRepositoryTest {
         setReadable(file, true);
         assertThat(Files.readString(file)).isEqualTo(before);
         assertThat(repository.addHash(comicId, comicName, year, hashRecord("after"))).isTrue();
-        repository.clearCache();
+        repository.invalidateCache(comicId);
         assertThat(repository.loadHashes(comicId, comicName, year)).containsOnlyKeys("before", "during", "after");
     }
 

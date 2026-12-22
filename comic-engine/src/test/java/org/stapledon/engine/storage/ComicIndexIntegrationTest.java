@@ -27,7 +27,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -63,18 +62,18 @@ class ComicIndexIntegrationTest {
 
         // Mock metadata repository (not critical for this test)
         metadataRepository = mock(ImageMetadataRepository.class);
-        lenient().when(metadataRepository.saveMetadata(any())).thenReturn(true);
+        when(metadataRepository.saveMetadata(any())).thenReturn(true);
 
         // Real ComicIndexService - this is what we're testing
         indexService = new ComicIndexService(gson, cacheProperties, Clock.systemDefaultZone());
 
         // Mock validation services (not critical for this test)
         ValidationService validationService = mock(ValidationService.class);
-        lenient().when(validationService.validateWithMinDimensions(any(byte[].class), anyInt(), anyInt()))
+        when(validationService.validateWithMinDimensions(any(byte[].class), anyInt(), anyInt()))
                 .thenReturn(ImageValidationResult.success(ImageFormat.PNG, 200, 100, 1000));
 
         DuplicateValidationService duplicateValidationService = mock(DuplicateValidationService.class);
-        lenient().when(duplicateValidationService.validateNoDuplicate(anyInt(), anyString(), any(LocalDate.class), any(byte[].class)))
+        when(duplicateValidationService.validateNoDuplicate(anyInt(), anyString(), any(LocalDate.class), any(byte[].class)))
                 .thenReturn(DuplicateValidationResult.unique("test-hash"));
 
         DuplicateHashCacheService hashCacheService = mock(DuplicateHashCacheService.class);

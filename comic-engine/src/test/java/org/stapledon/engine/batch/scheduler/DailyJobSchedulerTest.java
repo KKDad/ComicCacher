@@ -3,7 +3,6 @@ package org.stapledon.engine.batch.scheduler;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -52,9 +51,8 @@ class DailyJobSchedulerTest {
     private DailyJobScheduler scheduler;
 
     @BeforeEach
-    void setUp() throws Exception {
-        lenient().when(job.getName()).thenReturn("TestJob");
-        lenient().when(jobOperator.start(eq(job), any(JobParameters.class))).thenReturn(execution);
+    void setUp() {
+        when(job.getName()).thenReturn("TestJob");
         scheduler = new DailyJobScheduler(job, CRON, "America/Toronto", jobOperator, tracker);
     }
 
@@ -71,6 +69,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("runs again the same day when multiple runs are allowed")
     void allowsSecondRunWhenMultipleRunsPerDay() throws Exception {
+        jobStarts();
         scheduler.setMultipleRunsPerDay(true);
 
         scheduler.executeScheduled();
@@ -92,6 +91,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("runs when the precondition itself fails")
     void runsWhenPreconditionThrows() throws Exception {
+        jobStarts();
         scheduler.setMultipleRunsPerDay(true);
         scheduler.setPrecondition(() -> {
             throw new IllegalStateException("boom");
@@ -105,6 +105,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("manual triggers ignore the precondition")
     void manualTriggerIgnoresPrecondition() throws Exception {
+        jobStarts();
         scheduler.setPrecondition(() -> false, "nothing to do");
 
         scheduler.triggerManually();
@@ -145,6 +146,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("makes up a missed run at startup by default")
     void runsMissedExecutionByDefault() throws Exception {
+        jobStarts();
         when(tracker.hasJobRunToday("TestJob")).thenReturn(false);
 
         scheduler.runMissedExecutionIfNeeded();
@@ -187,6 +189,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("makes up a missed run at startup when the precondition is true")
     void runsMissedExecutionWhenPreconditionTrue() throws Exception {
+        jobStarts();
         when(tracker.hasJobRunToday("TestJob")).thenReturn(false);
         scheduler.setPrecondition(() -> true, "nothing to do");
 
@@ -198,6 +201,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("makes up a missed run at startup when the job is not paused")
     void runsMissedExecutionWhenNotPaused() throws Exception {
+        jobStarts();
         when(schedulerStateService.isPaused("TestJob")).thenReturn(false);
         when(tracker.hasJobRunToday("TestJob")).thenReturn(false);
         scheduler.setSchedulerStateService(schedulerStateService);
@@ -236,6 +240,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("keeps scheduled runs on the scheduler thread")
     void runsScheduledTriggersSynchronously() throws Exception {
+        jobStarts();
         ManualJobLauncher launcher = mock(ManualJobLauncher.class);
         scheduler.setManualJobLauncher(launcher);
         scheduler.setMultipleRunsPerDay(true);
@@ -259,5 +264,9 @@ class DailyJobSchedulerTest {
         scheduler.triggerManually();
 
         verify(launcher, times(2)).start(eq(job), any(JobParameters.class), any(Runnable.class));
+    }
+
+    private void jobStarts() throws Exception {
+        when(jobOperator.start(eq(job), any(JobParameters.class))).thenReturn(execution);
     }
 }

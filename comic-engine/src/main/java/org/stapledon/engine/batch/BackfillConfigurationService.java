@@ -5,7 +5,6 @@ import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.ToString;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.LocalDate;
@@ -39,7 +38,6 @@ import org.stapledon.common.dto.BackfillSourceConfig;
  * batch.comic-backfill.sources.gocomics.max-days-back=730
  * </pre>
  */
-@Slf4j
 @Getter
 @ToString
 @EqualsAndHashCode
