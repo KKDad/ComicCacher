@@ -6,6 +6,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-12-22
+### Added
+- Penny Arcade (penny-arcade.com) as a comic source, published Monday, Wednesday and Friday, from 1998-11-18. It waits 1-3 s between requests and backfills 10 strips per run, up to 365 days back. The source download pool grows from 7 to 8 threads (#531)
+- Retrieval Status page: admins have a **Retry** button on each missing day in a comic's detail panel, backed by the `retryComicRetrieval` mutation and `RetrievalDay.retryPending`. It isn't offered for numbered sources such as xkcd, which only fetch their latest strip (#533)
+- Comics Hub logs one line per server error, with the digest and the API's request id, and the error pages show the same digest as "Error reference". The query string is never logged, as it can hold a password-reset token (#530)
+
+### Changed
+- **View Logs** on a running batch job shows the log as it's written and follows the newest lines. Before, it showed nothing until the job ended. The Retrieval Status page reloads every 15 s while the daily download runs (#532)
+- A comic added from the catalog gets its source's publication days; sources that don't name any stay daily (#531)
+- Comics Hub is marked `noindex, nofollow`, and no longer sends the obsolete `X-XSS-Protection` header (#530)
+- `TODO.md` is cut to what's still worth doing, and the SMTP settings for password reset emails moved to `docs/api/auth.md` (#528)
+
+### Removed
+- The OpenRewrite Gradle plugin and `rewrite.yaml`; Checkstyle is what the build enforces (#529)
+
+### Fixed
+- Downloading a strip for a given date, as backfill does, never moved the comic's newest date, and saved the comic twice from a possibly stale copy, so one write could undo the other or overwrite newer details (#533)
+
 ## [2.7.1] - 2026-12-21
 ### Changed
 - Strips up to 15 MB are accepted, up from 10 MB. Blondie's 2026-12-20 strip (11.3 MB) was rejected (#527)

@@ -50,3 +50,7 @@ gradle-app.setting
 **/C:/**
 **/batch-integration-cache/**
 **/integration-cache/**/
+
+# Agent worktrees and the root Vite cache; untracked files stop a prod deploy
+.claude/worktrees/
+/node_modules/
