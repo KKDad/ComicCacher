@@ -14,7 +14,6 @@ const comic: NonNullable<GetComicQuery['comic']> = {
   description: 'A lazy cat comic',
   author: 'Jim Davis',
   source: 'gocomics',
-  sourceIdentifier: 'garfield',
   oldest: '1978-06-19',
   newest: '2024-01-15',
   avatarUrl: 'https://example.com/garfield.png',
@@ -24,7 +23,6 @@ const comic: NonNullable<GetComicQuery['comic']> = {
     width: null,
     height: null,
   },
-  firstStrip: null,
 };
 
 async function renderPage(id = '1') {

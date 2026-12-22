@@ -15,8 +15,6 @@ describe('ReadingListDrawer', () => {
   it('renders trigger button', () => {
     vi.mocked(useReadingList).mockReturnValue({
       comics: [],
-      previousComic: null,
-      nextComic: null,
       navigateToComic: mockNavigateToComic,
       isLoading: false,
     });
@@ -29,8 +27,6 @@ describe('ReadingListDrawer', () => {
   it('shows loading state', async () => {
     vi.mocked(useReadingList).mockReturnValue({
       comics: [],
-      previousComic: null,
-      nextComic: null,
       navigateToComic: mockNavigateToComic,
       isLoading: true,
     });
@@ -44,8 +40,6 @@ describe('ReadingListDrawer', () => {
   it('shows empty state when no comics', async () => {
     vi.mocked(useReadingList).mockReturnValue({
       comics: [],
-      previousComic: null,
-      nextComic: null,
       navigateToComic: mockNavigateToComic,
       isLoading: false,
     });
@@ -62,8 +56,6 @@ describe('ReadingListDrawer', () => {
         { id: 1, name: 'Garfield', avatarUrl: null, lastReadDate: null, newest: null, hasUnread: false },
         { id: 2, name: 'Zits', avatarUrl: null, lastReadDate: null, newest: null, hasUnread: true },
       ],
-      previousComic: null,
-      nextComic: null,
       navigateToComic: mockNavigateToComic,
       isLoading: false,
     });

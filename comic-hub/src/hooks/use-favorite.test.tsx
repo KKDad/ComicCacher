@@ -8,7 +8,7 @@ import {
 import { useFavorite } from './use-favorite';
 
 vi.mock('@/generated/graphql', () => ({
-  useGetUserPreferencesQuery: vi.fn(),
+  useGetUserPreferencesQuery: Object.assign(vi.fn(), { getKey: () => ['GetUserPreferences'] }),
   useAddFavoriteMutation: vi.fn(),
   useRemoveFavoriteMutation: vi.fn(),
 }));

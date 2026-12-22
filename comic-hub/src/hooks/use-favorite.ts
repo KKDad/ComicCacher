@@ -15,7 +15,7 @@ export function useFavorites() {
   const favoriteComics = data?.preferences?.favoriteComics;
   const favoriteIds = useMemo(() => new Set(favoriteComics ?? []), [favoriteComics]);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['GetUserPreferences'] });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: useGetUserPreferencesQuery.getKey() });
   const add = useAddFavoriteMutation({
     onSuccess: (result) => {
       if (result.addFavorite.errors.length === 0) refresh();

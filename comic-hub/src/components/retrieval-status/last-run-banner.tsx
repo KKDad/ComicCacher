@@ -7,13 +7,14 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { LogViewer } from '@/components/batch-jobs/log-viewer';
 import { formatDuration, formatFullDate } from '@/lib/date-utils';
+import { STATUS_TONES } from '@/lib/status-tones';
 import { countDay, isRunInProgress, type ComicHealth, type RetrievalHealth } from './health';
 
 const runStatusColors: Record<string, string> = {
-  COMPLETED: 'bg-success-subtle text-success',
-  FAILED: 'bg-error-subtle text-error',
-  STARTED: 'bg-warning-subtle text-warning',
-  STARTING: 'bg-warning-subtle text-warning',
+  COMPLETED: STATUS_TONES.success,
+  FAILED: STATUS_TONES.error,
+  STARTED: STATUS_TONES.warning,
+  STARTING: STATUS_TONES.warning,
 };
 
 interface LastRunBannerProps {
@@ -39,7 +40,7 @@ export function LastRunBanner({ targetDate, lastRun, comics }: LastRunBannerProp
             <p className="flex flex-wrap items-center gap-2 text-sm text-ink-subtle">
               <span>Last daily run</span>
               <span
-                className={`rounded-full px-2 py-0.5 text-xs font-medium ${runStatusColors[lastRun.status] ?? 'bg-muted text-muted-foreground'}`}
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${runStatusColors[lastRun.status] ?? STATUS_TONES.neutral}`}
               >
                 {lastRun.status}
               </span>

@@ -11,6 +11,7 @@ export function createMockUser(overrides?: Partial<User>): User {
     displayName: 'Test User',
     roles: ['USER'],
     created: '2024-01-01T00:00:00Z',
+    lastLogin: null,
     ...overrides,
   };
 }
@@ -61,5 +62,5 @@ export type ComicNode = GetComicsQuery['comics']['edges'][number]['node'];
 
 /** A comic with empty optional fields, for the ones a test doesn't care about. */
 export function mockComic(comic: Partial<ComicNode> & Pick<ComicNode, 'id' | 'name'>): ComicNode {
-  return { description: null, oldest: null, newest: null, avatarUrl: null, lastStrip: null, ...comic };
+  return { newest: null, avatarUrl: null, lastStrip: null, ...comic };
 }

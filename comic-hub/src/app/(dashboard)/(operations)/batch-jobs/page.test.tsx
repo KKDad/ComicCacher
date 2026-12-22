@@ -35,11 +35,8 @@ function recentJob(status: BatchStatusEnum): GetRecentBatchJobsQuery['recentBatc
     jobName: 'ComicDownloadJob',
     status,
     startTime: new Date().toISOString(),
-    endTime: null,
     durationMs: null,
-    exitCode: null,
     exitDescription: null,
-    steps: null,
   };
 }
 
@@ -76,8 +73,8 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetBatchSchedulersQuery).mockReturnValue(mockQueryResult({
       data: {
         batchSchedulers: [
-          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: false, lastToggled: null, toggledBy: null, availableParameters: [] },
-          { jobName: 'ComicBackfillJob', cronExpression: '0 0 7 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: true, lastToggled: null, toggledBy: null, availableParameters: [] },
+          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: false, availableParameters: [] },
+          { jobName: 'ComicBackfillJob', cronExpression: '0 0 7 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: true, availableParameters: [] },
         ],
       },
       isLoading: false,
@@ -93,8 +90,8 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetBatchSchedulersQuery).mockReturnValue(mockQueryResult({
       data: {
         batchSchedulers: [
-          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: false, lastToggled: null, toggledBy: null, availableParameters: [] },
-          { jobName: 'ComicBackfillJob', cronExpression: '0 0 7 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: true, lastToggled: null, toggledBy: null, availableParameters: [] },
+          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: false, availableParameters: [] },
+          { jobName: 'ComicBackfillJob', cronExpression: '0 0 7 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: true, availableParameters: [] },
         ],
       },
       isLoading: false,
@@ -118,7 +115,7 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetBatchSchedulersQuery).mockReturnValue(mockQueryResult({
       data: {
         batchSchedulers: [
-          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: false, lastToggled: null, toggledBy: null, availableParameters: [] },
+          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: false, availableParameters: [] },
         ],
       },
       isLoading: false,
@@ -126,7 +123,7 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetRecentBatchJobsQuery).mockReturnValue(mockQueryResult({
       data: {
         recentBatchJobs: [
-          { executionId: 1, jobName: 'ComicDownloadJob', status: 'COMPLETED' as BatchStatusEnum, startTime: new Date().toISOString(), endTime: new Date().toISOString(), durationMs: 5000, exitCode: 'COMPLETED', exitDescription: null, steps: [] },
+          { executionId: 1, jobName: 'ComicDownloadJob', status: 'COMPLETED' as BatchStatusEnum, startTime: new Date().toISOString(), durationMs: 5000, exitDescription: null },
         ],
       },
       isLoading: false,
@@ -140,7 +137,7 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetBatchSchedulersQuery).mockReturnValue(mockQueryResult({
       data: {
         batchSchedulers: [
-          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: false, lastToggled: null, toggledBy: null, availableParameters: [] },
+          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: false, availableParameters: [] },
         ],
       },
       isLoading: false,
@@ -148,7 +145,7 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetRecentBatchJobsQuery).mockReturnValue(mockQueryResult({
       data: {
         recentBatchJobs: [
-          { executionId: 1, jobName: 'ComicDownloadJob', status: 'FAILED' as BatchStatusEnum, startTime: new Date(Date.now() - 300_000).toISOString(), endTime: null, durationMs: null, exitCode: 'FAILED', exitDescription: 'Error', steps: [] },
+          { executionId: 1, jobName: 'ComicDownloadJob', status: 'FAILED' as BatchStatusEnum, startTime: new Date(Date.now() - 300_000).toISOString(), durationMs: null, exitDescription: 'Error' },
         ],
       },
       isLoading: false,
@@ -164,14 +161,14 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetBatchSchedulersQuery).mockReturnValue(mockQueryResult({
       data: {
         batchSchedulers: [
-          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: false, lastToggled: null, toggledBy: null, availableParameters: [] },
+          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: false, availableParameters: [] },
         ],
       },
       isLoading: false,
     }));
     vi.mocked(useGetRecentBatchJobsQuery).mockReturnValue(mockQueryResult({
       data: { recentBatchJobs: [
-        { executionId: 1, jobName: 'ComicDownloadJob', status: 'COMPLETED' as BatchStatusEnum, startTime: new Date().toISOString(), endTime: new Date().toISOString(), durationMs: 5000, exitCode: 'COMPLETED', exitDescription: null, steps: [] },
+        { executionId: 1, jobName: 'ComicDownloadJob', status: 'COMPLETED' as BatchStatusEnum, startTime: new Date().toISOString(), durationMs: 5000, exitDescription: null },
       ] },
       isLoading: false,
     }));
@@ -185,7 +182,7 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetBatchSchedulersQuery).mockReturnValue(mockQueryResult({
       data: {
         batchSchedulers: [
-          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: false, lastToggled: null, toggledBy: null, availableParameters: [] },
+          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: false, availableParameters: [] },
         ],
       },
       isLoading: false,
@@ -193,7 +190,7 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetRecentBatchJobsQuery).mockReturnValue(mockQueryResult({
       data: {
         recentBatchJobs: [
-          { executionId: 1, jobName: 'ComicDownloadJob', status: 'FAILED' as BatchStatusEnum, startTime: new Date(Date.now() - 3 * 86_400_000).toISOString(), endTime: null, durationMs: null, exitCode: 'FAILED', exitDescription: 'Error', steps: [] },
+          { executionId: 1, jobName: 'ComicDownloadJob', status: 'FAILED' as BatchStatusEnum, startTime: new Date(Date.now() - 3 * 86_400_000).toISOString(), durationMs: null, exitDescription: 'Error' },
         ],
       },
       isLoading: false,
@@ -227,17 +224,14 @@ describe('BatchJobsPage', () => {
       jobName: 'ComicDownloadJob',
       status: 'COMPLETED' as BatchStatusEnum,
       startTime: new Date().toISOString(),
-      endTime: new Date().toISOString(),
       durationMs: 5000,
-      exitCode: 'COMPLETED',
       exitDescription: null,
-      steps: [],
     }));
 
     vi.mocked(useGetBatchSchedulersQuery).mockReturnValue(mockQueryResult({
       data: {
         batchSchedulers: [
-          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: false, lastToggled: null, toggledBy: null, availableParameters: [] },
+          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: false, availableParameters: [] },
         ],
       },
       isLoading: false,
@@ -256,7 +250,7 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetBatchSchedulersQuery).mockReturnValue(mockQueryResult({
       data: {
         batchSchedulers: [
-          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, enabled: true, paused: false, lastToggled: null, toggledBy: null, availableParameters: [] },
+          { jobName: 'ComicDownloadJob', cronExpression: '0 0 6 * * ?', timezone: 'America/Toronto', nextRunTime: null, paused: false, availableParameters: [] },
         ],
       },
       isLoading: false,
@@ -264,7 +258,7 @@ describe('BatchJobsPage', () => {
     vi.mocked(useGetRecentBatchJobsQuery).mockReturnValue(mockQueryResult({
       data: {
         recentBatchJobs: [
-          { executionId: 1, jobName: 'ComicDownloadJob', status: 'FAILED' as BatchStatusEnum, startTime: new Date(Date.now() - 7_200_000).toISOString(), endTime: null, durationMs: null, exitCode: 'FAILED', exitDescription: 'Error', steps: [] },
+          { executionId: 1, jobName: 'ComicDownloadJob', status: 'FAILED' as BatchStatusEnum, startTime: new Date(Date.now() - 7_200_000).toISOString(), durationMs: null, exitDescription: 'Error' },
         ],
       },
       isLoading: false,

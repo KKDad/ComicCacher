@@ -105,7 +105,7 @@ describe('ComicRetrievalDetail', () => {
     const retry = vi.fn();
 
     function renderAs(role: string, shown = peanuts) {
-      const user = { username: 'sam', email: 'sam@example.com', displayName: 'Sam', created: '2026-01-01', roles: [role] };
+      const user = { username: 'sam', email: 'sam@example.com', displayName: 'Sam', created: '2026-01-01', lastLogin: null, roles: [role] };
       return render(
         <UserProvider user={user}>
           <ComicRetrievalDetail comic={shown} />

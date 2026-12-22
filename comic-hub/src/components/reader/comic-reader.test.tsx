@@ -66,8 +66,6 @@ describe('ComicReader', () => {
     vi.mocked(useReader).mockReturnValue(mockReader);
     vi.mocked(useReadingList).mockReturnValue({
       comics: [],
-      previousComic: null,
-      nextComic: null,
       navigateToComic: vi.fn(),
       isLoading: false,
     });

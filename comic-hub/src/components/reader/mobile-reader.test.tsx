@@ -59,8 +59,6 @@ vi.mock('@/hooks/use-pinch-zoom', () => ({
 vi.mock('@/hooks/use-reading-list', () => ({
   useReadingList: vi.fn().mockReturnValue({
     comics: [],
-    previousComic: null,
-    nextComic: null,
     navigateToComic: vi.fn(),
     isLoading: false,
   }),

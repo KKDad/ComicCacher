@@ -1,14 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { InfiniteData } from '@tanstack/react-query';
 import {
   useGetStripWindowQuery,
   useInfiniteGetStripWindowQuery,
-  useUpdateLastReadMutation,
   type GetStripWindowQuery,
 } from '@/generated/graphql';
 import { useRandomStrip } from './use-random-strip';
+import { useSaveLastRead } from './use-save-last-read';
 import { latestStripVariables, STRIP_WINDOW_OPTIONS, stripWindowVariables } from '@/lib/reader-window';
 
 export interface Strip {
@@ -51,6 +51,9 @@ interface UseReaderReturn {
   isLoadingRandom: boolean;
 }
 
+/** While scrolling, a strip counts as read once it has been the current one this long. */
+const LAST_READ_DELAY_MS = 1000;
+
 type StripPage = GetStripWindowQuery;
 
 function preloadImage(url: string | null) {
@@ -91,8 +94,6 @@ export function useReader({ comicId, initialDate, mode }: UseReaderOptions): Use
   const [chosenAnchor, setChosenAnchor] = useState<string | undefined>(initialDate);
   // The strip being read. Tracked by date so strips loading above it don't move it.
   const [chosenDate, setChosenDate] = useState<string | undefined>(initialDate);
-
-  const queryClient = useQueryClient();
 
   // If no date was given, fetch the comic to find its newest date. The window's last entry
   // is the far-future centre itself (returned as unavailable), so read `newest` instead.
@@ -154,42 +155,7 @@ export function useReader({ comicId, initialDate, mode }: UseReaderOptions): Use
     window.history.replaceState(null, '', `?${params.toString()}`);
   }, [currentStripDate]);
 
-  // Last-read tracking
-  const updateLastRead = useUpdateLastReadMutation({
-    onSuccess: (data) => {
-      if (data.updateLastRead.errors.length === 0) {
-        queryClient.invalidateQueries({ queryKey: ['GetUserPreferences'] });
-      }
-    },
-  });
-
-  const lastReadRef = useRef<string | null>(null);
-  const lastReadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const currentStrip = foundIndex >= 0 ? strips[foundIndex] : undefined;
-  useEffect(() => {
-    if (!currentStrip || !currentStrip.available || !currentStrip.imageUrl) return;
-
-    const key = `${comicId}:${currentStrip.date}`;
-    if (lastReadRef.current === key) return;
-
-    const doUpdate = () => {
-      lastReadRef.current = key;
-      updateLastRead.mutate({ comicId, date: currentStrip.date });
-    };
-
-    if (mode === 'snap') {
-      doUpdate();
-    } else {
-      // Debounce 1s for scroll mode
-      if (lastReadTimerRef.current) clearTimeout(lastReadTimerRef.current);
-      lastReadTimerRef.current = setTimeout(doUpdate, 1000);
-    }
-
-    return () => {
-      if (lastReadTimerRef.current) clearTimeout(lastReadTimerRef.current);
-    };
-  }, [currentStrip, comicId, mode, updateLastRead]);
+  useSaveLastRead(comicId, foundIndex >= 0 ? strips[foundIndex] : undefined, mode === 'snap' ? 0 : LAST_READ_DELAY_MS);
 
   // Navigation functions — declared before effects that use them
   const goToDate = useCallback((date: string) => {

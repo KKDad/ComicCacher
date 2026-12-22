@@ -73,6 +73,7 @@ src/
 │   ├── comics/                   # ComicTile, FavoriteCard
 │   ├── dashboard/                # Dashboard sections
 │   ├── grid-reader/              # Date-column grid reader, lightbox
+│   ├── metrics/                  # Per-comic metrics table
 │   ├── reader/                   # Single-comic reader (desktop scroll, mobile swipe)
 │   ├── retrieval-status/         # Results grid, source health, comic detail panel
 │   ├── sources/                  # Source cards and catalog
@@ -82,17 +83,23 @@ src/
 │   └── user-context.tsx          # Server-fetched user data
 ├── hooks/
 │   ├── use-auth.ts               # useLogout (the auth pages call the API routes directly)
-│   ├── use-all-comics.ts         # Follows the comics cursor past the 50-per-page cap
+│   ├── use-fetch-all-pages.ts    # Follows an infinite query's cursor to the last page
+│   ├── use-all-comics.ts         # Every comic, past the 50-per-page cap
 │   ├── use-favorite.ts           # Add/remove a favorite with an optimistic update
 │   ├── use-reader.ts             # Strip reader state (infinite stripWindow query)
+│   ├── use-save-last-read.ts     # Saves the strip being read as the last read
+│   ├── use-strip-scroller.ts     # Desktop reader's virtual list: scrolling and loading more
+│   ├── use-strip-lightbox.ts     # Desktop reader's fullscreen view
+│   ├── use-reader-keys.ts        # The desktop readers' keyboard shortcuts
 │   ├── use-newest-first.ts       # Reader scroll order preference
 │   ├── use-grid-reader.ts        # Grid reader state
 │   ├── use-reading-list.ts       # Reader's reading list
 │   ├── use-random-strip.ts       # Random strip button
 │   ├── use-missing-dates.ts      # Dates with no strip, for the date picker
 │   ├── use-retry-strip.ts        # Retry a failed download (Retrieval Status)
-│   ├── use-source-*.ts, use-catalog-thumbnails.ts   # Sources page
+│   ├── use-source-*.ts, use-catalog-*.ts   # Sources page
 │   ├── use-lightbox.ts, use-pinch-zoom.ts, use-swipe.ts, use-fullscreen.ts
+│   ├── use-landscape-fullscreen.ts # Full screen when a phone turns sideways
 │   ├── use-hydrated.ts           # False until hydration, for client-only state
 │   └── use-responsive-nav.ts     # Breakpoint detection
 ├── lib/
@@ -109,6 +116,7 @@ src/
 │   ├── server-log.ts             # Server-side API call logging
 │   ├── comic-title.ts            # Page titles
 │   ├── date-utils.ts             # Strip dates (YYYY-MM-DD) as local calendar days, display formats
+│   ├── initials.ts               # Initials for comics and users without a picture
 │   ├── navigation-history.ts     # In-app back navigation
 │   ├── gravatar.ts               # Gravatar URL generation
 │   ├── preferences-defaults.ts   # Default preference values
@@ -116,6 +124,7 @@ src/
 │   ├── roles.ts                  # Role utilities (USER, OPERATOR, ADMIN)
 │   ├── safe-redirect.ts          # Rejects off-site ?from= redirects
 │   ├── sort.ts                   # Name ordering shared by every comic list
+│   ├── status-tones.ts           # Status badge colours
 │   ├── theme.ts                  # Applies the theme to <html>
 │   ├── utils.ts                  # General utilities
 │   └── validations/auth.ts       # Zod schemas

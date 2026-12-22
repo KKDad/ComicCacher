@@ -12,9 +12,8 @@ vi.mock('next/headers', () => ({ cookies: vi.fn() }));
 function page(id: number, name: string, endCursor: string | null): GetComicsQuery {
   return {
     comics: {
-      totalCount: 2,
-      edges: [{ cursor: `c${id}`, node: mockComic({ id, name, newest: '2024-01-15' }) }],
-      pageInfo: { hasNextPage: endCursor !== null, hasPreviousPage: false, startCursor: null, endCursor },
+      edges: [{ node: mockComic({ id, name, newest: '2024-01-15' }) }],
+      pageInfo: { hasNextPage: endCursor !== null, endCursor },
     },
   };
 }

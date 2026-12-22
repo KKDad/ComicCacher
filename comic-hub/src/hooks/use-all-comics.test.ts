@@ -11,12 +11,10 @@ vi.mock('@/generated/graphql', () => ({
 function page(ids: number[], hasNextPage: boolean, endCursor: string | null = null): GetComicsQuery {
   return {
     comics: {
-      totalCount: ids.length,
       edges: ids.map((id) => ({
-        cursor: `c${id}`,
-        node: { id, name: `Comic ${id}`, description: null, oldest: null, newest: null, avatarUrl: null, lastStrip: null },
+        node: { id, name: `Comic ${id}`, newest: null, avatarUrl: null, lastStrip: null },
       })),
-      pageInfo: { hasNextPage, hasPreviousPage: false, startCursor: null, endCursor },
+      pageInfo: { hasNextPage, endCursor },
     },
   };
 }

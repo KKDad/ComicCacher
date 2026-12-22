@@ -15,7 +15,7 @@ vi.mock('sonner', () => ({
 }));
 
 vi.mock('@/generated/graphql', () => ({
-  useGetUserPreferencesQuery: vi.fn(),
+  useGetUserPreferencesQuery: Object.assign(vi.fn(), { getKey: () => ['GetUserPreferences'] }),
   useUpdateDisplaySettingsMutation: vi.fn(),
 }));
 
