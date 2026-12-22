@@ -1,37 +1,90 @@
-'use client';
+import { Suspense } from 'react';
+import { OpeningStripPreload, type OpeningStrip } from '@/components/reader/opening-strip-preload';
+import { ReaderClient } from '@/components/reader/reader-client';
+import { StripHydration } from '@/components/reader/strip-hydration';
+import {
+  GetStripWindowDocument,
+  useGetStripWindowQuery,
+  useInfiniteGetStripWindowQuery,
+  type GetStripWindowQuery,
+} from '@/generated/graphql';
+import { serverGraphql } from '@/lib/auth/graphql-server';
+import { streamState } from '@/lib/query-prefetch';
+import {
+  lastReadDate,
+  latestStripVariables,
+  STRIP_WINDOW_OPTIONS,
+  stripWindowVariables,
+  urlStripDate,
+} from '@/lib/reader-window';
+import { getUserPreferences } from '@/lib/server-queries';
+import ReaderLoading from './loading';
 
-import { useParams, useSearchParams } from 'next/navigation';
-import { useGetUserPreferencesQuery } from '@/generated/graphql';
-import { ComicReader } from '@/components/reader/comic-reader';
-import { Skeleton } from '@/components/ui/skeleton';
+interface ReaderPageProps {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ date?: string | string[] }>;
+}
 
-export default function ReaderPage() {
-  const params = useParams();
-  const searchParams = useSearchParams();
-  const comicId = parseInt(params.id as string);
-  const dateParam = searchParams.get('date') ?? undefined;
+const fetchStripWindow = (variables: Record<string, unknown>) =>
+  serverGraphql<GetStripWindowQuery>(GetStripWindowDocument.toString(), variables);
 
-  const { data: prefsData, isLoading: prefsLoading } = useGetUserPreferencesQuery(
-    undefined,
-    { staleTime: 5 * 60 * 1000 },
-  );
+const findStrip = (comic: GetStripWindowQuery['comic'], date: string | null | undefined) =>
+  comic?.stripWindow.find((strip) => strip.date === date);
 
-  // Resolve start date: URL param > last read > undefined (will use newest)
-  const lastReadDate = prefsData?.preferences?.lastReadDates?.find(
-    (lr) => lr.comicId === comicId,
-  )?.date;
-  const startDate = dateParam ?? lastReadDate ?? undefined;
+/**
+ * Starts what useReader will ask for. The page waits for the saved position but not for the strips: they reach
+ * the browser in the page's stream. `opening` is the strip the reader will open on, undefined if that fails.
+ */
+async function streamReader(comicId: number, urlDate: string | undefined) {
+  let opening: Promise<OpeningStrip | undefined> | undefined;
+  const state = await streamState(async (queryClient) => {
+    const anchor = urlDate ?? lastReadDate(await getUserPreferences(), comicId);
+    if (!anchor) {
+      // The window's key needs the newest date, so this streams its lookup and the browser asks for the window
+      const variables = latestStripVariables(comicId);
+      const latest = queryClient.query({
+        queryKey: useGetStripWindowQuery.getKey(variables),
+        queryFn: () => fetchStripWindow(variables),
+      });
+      opening = latest.then(
+        ({ comic }) => findStrip(comic, comic?.newest),
+        () => undefined,
+      );
+      return [latest];
+    }
 
-  if (prefsLoading && !dateParam) {
-    return (
-      <div className="min-h-dvh bg-canvas flex items-center justify-center">
-        <div className="w-full max-w-3xl mx-auto p-4 space-y-4">
-          <Skeleton className="h-8 w-48 bg-muted" />
-          <Skeleton className="w-full aspect-[3/1] bg-muted" />
-        </div>
-      </div>
+    const variables = stripWindowVariables(comicId, anchor);
+    const strips = queryClient.infiniteQuery({
+      ...STRIP_WINDOW_OPTIONS,
+      queryKey: useInfiniteGetStripWindowQuery.getKey(variables),
+      queryFn: ({ pageParam }) => fetchStripWindow({ ...variables, ...pageParam }),
+    });
+    opening = strips.then(
+      ({ pages }) => findStrip(pages[0].comic, anchor),
+      () => undefined,
     );
-  }
+    return [strips];
+  });
+  return { state, opening };
+}
 
-  return <ComicReader comicId={comicId} initialDate={startDate} />;
+export default async function ReaderPage({ params, searchParams }: ReaderPageProps) {
+  const comicId = Number.parseInt((await params).id, 10);
+  // A repeated ?date= reads as its first value, as useSearchParams().get does
+  const urlDate = urlStripDate([(await searchParams).date].flat()[0]);
+  const reader = Number.isNaN(comicId) ? undefined : await streamReader(comicId, urlDate);
+
+  return (
+    <StripHydration state={reader?.state}>
+      {reader?.opening && (
+        // Its own boundary, so the preload goes out as soon as the strip is known
+        <Suspense fallback={null}>
+          <OpeningStripPreload strip={reader.opening} />
+        </Suspense>
+      )}
+      <Suspense fallback={<ReaderLoading />}>
+        <ReaderClient />
+      </Suspense>
+    </StripHydration>
+  );
 }

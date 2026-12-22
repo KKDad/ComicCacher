@@ -22,6 +22,7 @@ export const getUserPreferences = cache(() =>
 /** The signed-in layouts' hydration state for `useGetUserPreferencesQuery`. */
 export function prefetchPreferences(): Promise<DehydratedState> {
   return prefetchState((queryClient) =>
-    queryClient.query({ queryKey: useGetUserPreferencesQuery.getKey(), queryFn: getUserPreferences }),
+    // Called without TanStack's context argument: cache() keys on arguments, and the page calls it with none
+    queryClient.query({ queryKey: useGetUserPreferencesQuery.getKey(), queryFn: () => getUserPreferences() }),
   );
 }
