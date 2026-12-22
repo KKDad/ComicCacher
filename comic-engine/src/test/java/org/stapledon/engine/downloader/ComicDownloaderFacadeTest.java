@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -21,23 +22,24 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
-import java.time.DayOfWeek;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
+import org.stapledon.common.dto.StripText;
 import org.stapledon.common.service.RetrievalStatusService;
 
 @ExtendWith(MockitoExtension.class)
 class ComicDownloaderFacadeTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-08T12:00:00Z"), ZoneOffset.UTC);
 
     private final LocalDate testDate = LocalDate.of(2023, 1, 1);
     private final byte[] testImageData = "test-image-data".getBytes();
@@ -207,194 +209,122 @@ class ComicDownloaderFacadeTest {
         verify(comicsKingdomStrategy, never()).downloadAvatar(anyInt(), anyString(), anyString());
     }
 
-    @Test
-    void shouldDownloadComicsForDate() {
-        // Arrange
-        List<ComicItem> comics = new ArrayList<>();
-        comics.add(ComicItem.builder()
-                .id(1)
-                .name("calvin")
-                .source("gocomics")
-                .sourceIdentifier("calvinandhobbes")
-                .build());
-        comics.add(
-                ComicItem.builder()
-                        .id(2)
-                        .name("dilbert")
-                        .source("comicskingdom")
-                        .sourceIdentifier("dilbert")
-                        .build());
-        ComicConfig config = new ComicConfig();
-        config.setComics(comics);
+    /**
+     * The three ways a strip is downloaded, all recorded the same way.
+     */
+    enum Download {
+        DAILY("gocomics", DailyComicDownloaderStrategy.class, "comic calvin for date 2023-01-01") {
+            @Override
+            ComicDownloadResult run(DownloaderFacade facade) {
+                return facade.downloadComic(REQUEST);
+            }
+        },
+        LATEST("freefall", IndexedComicDownloaderStrategy.class, "latest strip for Freefall") {
+            @Override
+            ComicDownloadResult run(DownloaderFacade facade) {
+                return facade.downloadLatestStrip(NUMBERED);
+            }
+        },
+        BY_NUMBER("freefall", IndexedComicDownloaderStrategy.class, "strip #42 for Freefall") {
+            @Override
+            ComicDownloadResult run(DownloaderFacade facade) {
+                return facade.downloadStrip(NUMBERED, 42);
+            }
+        };
 
-        ComicDownloadRequest request1 = ComicDownloadRequest.builder()
-                .comicId(1)
-                .comicName("calvin")
-                .source("gocomics")
-                .sourceIdentifier("calvinandhobbes")
-                .date(testDate)
-                .build();
+        private static final ComicDownloadRequest REQUEST = ComicDownloadRequest.builder().comicId(1).comicName("calvin").source("gocomics")
+                .date(LocalDate.of(2023, 1, 1)).build();
+        private static final ComicItem NUMBERED = ComicItem.builder().id(2).name("Freefall").source("freefall").build();
 
-        ComicDownloadRequest request2 = ComicDownloadRequest.builder()
-                .comicId(2)
-                .comicName("dilbert")
-                .source("comicskingdom")
-                .sourceIdentifier("dilbert")
-                .date(testDate)
-                .build();
+        private final String source;
+        private final Class<? extends ComicDownloaderStrategy> strategy;
+        private final String what;
 
-        ComicDownloadResult result1 = ComicDownloadResult.success(request1, testImageData);
-        ComicDownloadResult result2 = ComicDownloadResult.failure(request2, "Test error");
+        Download(String source, Class<? extends ComicDownloaderStrategy> strategy, String what) {
+            this.source = source;
+            this.strategy = strategy;
+            this.what = what;
+        }
 
-        when(goComicsStrategy.downloadComic(any(ComicDownloadRequest.class))).thenReturn(result1);
-        when(comicsKingdomStrategy.downloadComic(any(ComicDownloadRequest.class))).thenReturn(result2);
+        abstract ComicDownloadResult run(DownloaderFacade facade);
+    }
 
-        // Act
-        List<ComicDownloadResult> results = facade.downloadComicsForDate(config, testDate);
+    @ParameterizedTest
+    @EnumSource
+    void recordsAStrategyThatThrows(Download download) {
+        RetrievalStatusService recorder = Mockito.mock(RetrievalStatusService.class);
+        ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(recorder, CLOCK);
+        recordingFacade.registerDownloaderStrategy(download.source, Mockito.mock(download.strategy, _ -> {
+            throw new IllegalStateException("boom");
+        }));
 
-        // Assert
-        assertThat(results.size()).isEqualTo(2);
-        assertThat(results.get(0).isSuccessful()).isTrue();
-        assertThat(results.get(1).isSuccessful()).isFalse();
+        ComicDownloadResult result = download.run(recordingFacade);
 
-        verify(goComicsStrategy).downloadComic(any(ComicDownloadRequest.class));
-        verify(comicsKingdomStrategy).downloadComic(any(ComicDownloadRequest.class));
+        assertThat(result.isSuccessful()).isFalse();
+        assertThat(result.getFailureKind()).isEqualTo(ComicDownloadResult.FailureKind.ERROR);
+        ComicRetrievalRecord recorded = recorded(recorder);
+        assertThat(recorded.getStatus()).isEqualTo(ComicRetrievalStatus.UNKNOWN_ERROR);
+        assertThat(recorded.getErrorMessage()).isEqualTo("Error downloading " + download.what + ": boom").isEqualTo(result.getErrorMessage());
+        assertThat(recorded.getComicDate()).isEqualTo(download == Download.DAILY ? testDate : LocalDate.now(CLOCK));
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void recordsASourceWithoutAStrategy(Download download) {
+        RetrievalStatusService recorder = Mockito.mock(RetrievalStatusService.class);
+
+        ComicDownloadResult result = download.run(new ComicDownloaderFacade(recorder, CLOCK));
+
+        assertThat(result.getFailureKind()).isEqualTo(ComicDownloadResult.FailureKind.ERROR);
+        assertThat(result.getErrorMessage()).contains("downloader strategy", download.source);
+        assertThat(recorded(recorder).getStatus()).isEqualTo(ComicRetrievalStatus.UNKNOWN_ERROR);
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"LATEST", "BY_NUMBER"})
+    void recordsANumberedStripUnderItsOwnDate(Download download) {
+        LocalDate stripDate = LocalDate.of(1998, 4, 1);
+        RetrievalStatusService recorder = Mockito.mock(RetrievalStatusService.class);
+        ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(recorder, CLOCK);
+        recordingFacade.registerDownloaderStrategy("freefall", Mockito.mock(IndexedComicDownloaderStrategy.class, _ -> numberedResult(stripDate)));
+
+        download.run(recordingFacade);
+
+        assertThat(recorded(recorder).getStatus()).isEqualTo(ComicRetrievalStatus.SUCCESS);
+        assertThat(recorded(recorder).getComicDate()).isEqualTo(stripDate);
     }
 
     @Test
-    void shouldHandleNullConfigWhenDownloadingComics() {
-        // Act
-        List<ComicDownloadResult> results = facade.downloadComicsForDate(null, testDate);
+    void recordsANumberedComicAskedForByDateUnderTheRequestedDate() {
+        RetrievalStatusService recorder = Mockito.mock(RetrievalStatusService.class);
+        ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(recorder, CLOCK);
+        recordingFacade.registerDownloaderStrategy("freefall", Mockito.mock(IndexedComicDownloaderStrategy.class, _ -> numberedResult(LocalDate.of(1998, 4, 1))));
 
-        // Assert
-        assertThat(results.isEmpty()).isTrue();
-        verify(goComicsStrategy, never()).downloadComic(any());
-        verify(comicsKingdomStrategy, never()).downloadComic(any());
+        recordingFacade.downloadComic(ComicDownloadRequest.builder().comicId(2).comicName("Freefall").source("freefall").date(testDate).build());
+
+        assertThat(recorded(recorder).getComicDate()).isEqualTo(testDate);
     }
 
     @Test
-    void shouldSkipInactiveComics() {
-        // Arrange
-        List<ComicItem> comics = new ArrayList<>();
-        comics.add(ComicItem.builder()
-                .id(1)
-                .name("Active Comic")
-                .source("gocomics")
-                .sourceIdentifier("active")
-                .active(true)
-                .build());
-        comics.add(ComicItem.builder()
-                .id(2)
-                .name("Inactive Comic")
-                .source("gocomics")
-                .sourceIdentifier("inactive")
-                .active(false)
-                .build());
+    void recordsAnUnclassifiedFailureAsUnknown() {
+        RetrievalStatusService recorder = Mockito.mock(RetrievalStatusService.class);
+        ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(recorder, CLOCK);
+        recordingFacade.registerDownloaderStrategy("gocomics", goComicsStrategy);
+        when(goComicsStrategy.downloadComic(Download.REQUEST)).thenReturn(ComicDownloadResult.failure(Download.REQUEST, "failed"));
 
-        ComicConfig config = new ComicConfig();
-        config.setComics(comics);
+        recordingFacade.downloadComic(Download.REQUEST);
 
-        ComicDownloadResult mockResult = ComicDownloadResult.success(
-                ComicDownloadRequest.builder()
-                        .comicId(1)
-                        .comicName("Active Comic")
-                        .source("gocomics")
-                        .sourceIdentifier("active")
-                        .date(testDate)
-                        .build(),
-                testImageData);
-
-        when(goComicsStrategy.downloadComic(any(ComicDownloadRequest.class))).thenReturn(mockResult);
-
-        // Act
-        List<ComicDownloadResult> results = facade.downloadComicsForDate(config, testDate);
-
-        // Assert
-        assertThat(results.size()).isEqualTo(1);
-        assertThat(results.get(0).getRequest().getComicName()).isEqualTo("Active Comic");
+        assertThat(recorded(recorder).getStatus()).isEqualTo(ComicRetrievalStatus.UNKNOWN_ERROR);
     }
 
-    @Test
-    void shouldSkipComicsNotPublishingOnTargetDay() {
-        // Arrange
-        LocalDate monday = LocalDate.of(2025, 10, 27); // A Monday
-        DayOfWeek mondayDay = monday.getDayOfWeek();
-
-        List<ComicItem> comics = new ArrayList<>();
-        comics.add(ComicItem.builder()
-                .id(1)
-                .name("Daily Comic")
-                .source("gocomics")
-                .sourceIdentifier("daily")
-                .active(true)
-                .build()); // No publication days = publishes daily
-        comics.add(ComicItem.builder()
-                .id(2)
-                .name("Sunday Only")
-                .source("gocomics")
-                .sourceIdentifier("sunday-only")
-                .active(true)
-                .publicationDays(List.of(DayOfWeek.SUNDAY))
-                .build());
-
-        ComicConfig config = new ComicConfig();
-        config.setComics(comics);
-
-        ComicDownloadResult mockResult = ComicDownloadResult.success(
-                ComicDownloadRequest.builder()
-                        .comicId(1)
-                        .comicName("Daily Comic")
-                        .source("gocomics")
-                        .sourceIdentifier("daily")
-                        .date(monday)
-                        .build(),
-                testImageData);
-
-        when(goComicsStrategy.downloadComic(any(ComicDownloadRequest.class))).thenReturn(mockResult);
-
-        // Act
-        List<ComicDownloadResult> results = facade.downloadComicsForDate(config, monday);
-
-        // Assert - only the daily comic should be downloaded
-        assertThat(results.size()).isEqualTo(1);
-        assertThat(results.get(0).getRequest().getComicName()).isEqualTo("Daily Comic");
+    private ComicDownloadResult numberedResult(LocalDate stripDate) {
+        ComicDownloadRequest request = ComicDownloadRequest.builder().comicId(2).comicName("Freefall").source("freefall").date(stripDate).build();
+        return ComicDownloadResult.successWithMetadata(request, testImageData, stripDate, 42, StripText.NONE);
     }
 
-    @Test
-    void shouldIncludeComicWhenPublicationDaysMatchesTargetDay() {
-        // Arrange
-        LocalDate monday = LocalDate.of(2025, 10, 27); // A Monday
-
-        List<ComicItem> comics = new ArrayList<>();
-        comics.add(ComicItem.builder()
-                .id(1)
-                .name("Monday Comic")
-                .source("gocomics")
-                .sourceIdentifier("monday")
-                .active(true)
-                .publicationDays(List.of(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
-                .build());
-
-        ComicConfig config = new ComicConfig();
-        config.setComics(comics);
-
-        ComicDownloadResult mockResult = ComicDownloadResult.success(
-                ComicDownloadRequest.builder()
-                        .comicId(1)
-                        .comicName("Monday Comic")
-                        .source("gocomics")
-                        .sourceIdentifier("monday")
-                        .date(monday)
-                        .build(),
-                testImageData);
-
-        when(goComicsStrategy.downloadComic(any(ComicDownloadRequest.class))).thenReturn(mockResult);
-
-        // Act
-        List<ComicDownloadResult> results = facade.downloadComicsForDate(config, monday);
-
-        // Assert
-        assertThat(results.size()).isEqualTo(1);
-        assertThat(results.get(0).getRequest().getComicName()).isEqualTo("Monday Comic");
+    private static ComicRetrievalRecord recorded(RetrievalStatusService recorder) {
+        ArgumentCaptor<ComicRetrievalRecord> captor = ArgumentCaptor.forClass(ComicRetrievalRecord.class);
+        verify(recorder).recordRetrievalResult(captor.capture());
+        return captor.getValue();
     }
 }
