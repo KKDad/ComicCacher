@@ -23,21 +23,21 @@ Reading a four-panel strip online usually means autoplay video, cookie banners, 
 
 ## Reading with Comics Hub
 
-- **Today.** All of your favorites for the day on one page, with the date picker a tap away.
+- **Today.** All of your favorites for the day on one page. Step from day to day, pick a date from the calendar, or jump straight to a comic with the **Comics** button.
 - **Pick up where you left off.** Your place is saved in each comic, and the address follows along, so a refresh or a shared link opens the same strip.
-- **Made for reading.** A floating bar steps through strips and jumps to any date; on a phone, swipe sideways. Scroll with the keyboard (PageDown, Space), step one strip with the left and right arrows, or open a strip fullscreen with **F**.
+- **Made for reading.** A floating bar has Previous, Next and a calendar, with first, random and latest in its menu. Scroll with the keyboard (PageDown, Space), step one strip with the left and right arrows, or open a strip fullscreen with **F**.
 - **Your library.** Browse, filter and ❤️ comics; favorites feed Today and the home page.
 - **Easy on the eyes.** A warm Newsprint theme and a dark Ink theme that dims bright strips, following your system setting by default.
-- **At home on a phone.** A thumb-friendly tab bar and full-width strips.
+- **At home on a phone.** A thumb-friendly tab bar, full-width strips and sideways swipes between them.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/reader.png" alt="Reading one comic: strips in order with Prev, Next, random, date picker, fullscreen and favorite controls"></td>
-    <td width="50%"><img src="docs/images/readme/today.png" alt="Today: every favorite comic for the day on one page"></td>
+    <td width="50%"><img src="docs/images/readme/reader.png" alt="Reading one comic: strips in order, with fullscreen and favorite buttons above and a floating Previous, date and Next bar below"></td>
+    <td width="50%"><img src="docs/images/readme/today.png" alt="Today: every favorite comic for the day on one page, with the Comics button and the floating date bar"></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/readme/library.png" alt="The library: every comic, with a filter and favorite hearts"></td>
-    <td width="50%"><img src="docs/images/readme/phones.png" alt="Comics Hub on a phone: the home page and today's favorites"></td>
+    <td width="50%"><img src="docs/images/readme/phones.png" alt="Comics Hub on a phone: the home page, and today's favorites with the floating date bar"></td>
   </tr>
 </table>
 

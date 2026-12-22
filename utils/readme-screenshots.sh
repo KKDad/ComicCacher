@@ -9,7 +9,7 @@
 #   - Captures light-mode desktop and phone screenshots with headless Chrome
 #     (utils/readme-demo/capture.mjs), then stops both servers
 #
-# Needs Google Chrome (or set CHROME) and port 3000 free: stop any other comic-hub
+# Runs on Linux and macOS. Needs Google Chrome (or set CHROME) and port 3000 free: stop any other comic-hub
 # dev server first, since Next allows one per checkout.
 #
 # Usage:
@@ -41,6 +41,11 @@ case "${1:-}" in
     *) die "Unknown argument: $1" ;;
 esac
 
+# macOS installs Chrome as an app, with no google-chrome command on the PATH
+MAC_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+if [[ -z "${CHROME:-}" && -x "$MAC_CHROME" ]] && ! command -v google-chrome >/dev/null; then
+    export CHROME="$MAC_CHROME"
+fi
 command -v "${CHROME:-google-chrome}" >/dev/null || die "Chrome not found (set CHROME to its path)"
 if curl -s -m 2 -o /dev/null "$UI_URL"; then
     die "Something is already serving ${UI_URL}; stop the other comic-hub dev server first"
@@ -62,7 +67,7 @@ fi
 
 pids=()
 cleanup() {
-    for pid in "${pids[@]}"; do
+    for pid in ${pids[@]+"${pids[@]}"}; do
         # dev-ui.sh execs npm, which starts next as a child: stop the whole group
         kill -- -"$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
     done
@@ -79,13 +84,17 @@ wait_for() {
     die "${name} didn't start; logs in ${LOG_DIR}"
 }
 
+# Job control gives each background job its own process group, which cleanup stops.
+# (setsid would do the same, but macOS doesn't have it.)
+set -m
+
 echo "--- Demo API on :${DEMO_PORT} ---"
-DEMO_API_PORT="$DEMO_PORT" setsid node "${DEMO_DIR}/demo-api.mjs" >"${LOG_DIR}/demo-api.log" 2>&1 &
+DEMO_API_PORT="$DEMO_PORT" node "${DEMO_DIR}/demo-api.mjs" >"${LOG_DIR}/demo-api.log" 2>&1 &
 pids+=($!)
 wait_for "http://localhost:${DEMO_PORT}/banner" "Demo API" 20
 
 echo "--- comic-hub dev server -> demo API ---"
-setsid "${SCRIPT_DIR}/dev-ui.sh" --api "http://localhost:${DEMO_PORT}/graphql" >"${LOG_DIR}/dev-ui.log" 2>&1 &
+"${SCRIPT_DIR}/dev-ui.sh" --api "http://localhost:${DEMO_PORT}/graphql" >"${LOG_DIR}/dev-ui.log" 2>&1 &
 pids+=($!)
 wait_for "${UI_URL}/login" "comic-hub dev server"
 
