@@ -79,7 +79,6 @@ Alphabetical ordering required for: enum entries, import statements, class membe
 
 ## 11. Quality Enforcement
 - Run `./gradlew clean checkstyleMain` before every commit.
-- Use `./gradlew rewriteRun` for trivial auto-fixes (imports, spacing, formatting).
 - Zero new warnings in any PR. Clean up legacy warnings when modifying a file.
 
 ## 12. Integration Tests

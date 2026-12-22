@@ -151,7 +151,6 @@ Gradle multi-module project with centralized dependency management in the root `
 - Java 25 toolchain
 - JaCoCo coverage enforcement (per-module thresholds)
 - Checkstyle via `config/checkstyle/checkstyle.xml`
-- OpenRewrite recipes for style enforcement
 - Lombok annotation processing
 
 The `testAll` task runs all tests across all subprojects and enforces coverage thresholds.
