@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-21
+### Changed
+- Strips up to 15 MB are accepted, up from 10 MB. Blondie's 2026-12-20 strip (11.3 MB) was rejected (#527)
+
 ## [2.7.0] - 2026-12-21
 ### Added
 - Kevin and Kell (kevinandkell.com) as a daily comic source. A strip's image URL follows from its date, so each strip is one request. It waits 10-12 s between requests, as the site's robots.txt asks, and backfills 10 strips per run, up to 365 days back (#521)

@@ -34,7 +34,7 @@ public class ImageValidationService implements ValidationService {
 
     private static final int MIN_COMIC_WIDTH = 100;
     private static final int MIN_COMIC_HEIGHT = 50;
-    private static final long MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
+    private static final long MAX_IMAGE_SIZE = 15 * 1024 * 1024; // 15MB
 
     @Override
     public ImageValidationResult validate(byte[] imageData) {

@@ -22,7 +22,7 @@ Strip images are stored as PNG files named by date in ISO-8601 format.
 
 - **Path pattern:** `{CacheRoot}/{ComicDirName}/{yyyy}/{yyyy-MM-dd}.png`
 - **Naming:** `DateTimeFormatter.ofPattern("yyyy-MM-dd")` for the filename, `DateTimeFormatter.ofPattern("yyyy")` for the year directory
-- **Validation before save:** Images must pass `ImageValidationService` checks -- minimum dimensions of 100x50 pixels, valid decodable format, max 10MB file size
+- **Validation before save:** Images must pass `ImageValidationService` checks -- minimum dimensions of 100x50 pixels, valid decodable format, max 15MB file size
 - **Duplicate check:** Before saving, `DuplicateValidationService` checks the image hash against existing hashes for the same comic/year. Duplicates are skipped.
 
 ### Save Sequence (FileSystemComicStorageFacade.saveComicStripWithResult)
