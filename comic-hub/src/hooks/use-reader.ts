@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import {
   useGetStripWindowQuery,
+  useGetUserPreferencesQuery,
   useInfiniteGetStripWindowQuery,
   useUpdateLastReadMutation,
   type GetStripWindowQuery,
@@ -158,7 +159,7 @@ export function useReader({ comicId, initialDate, mode }: UseReaderOptions): Use
   const updateLastRead = useUpdateLastReadMutation({
     onSuccess: (data) => {
       if (data.updateLastRead.errors.length === 0) {
-        queryClient.invalidateQueries({ queryKey: ['GetUserPreferences'] });
+        queryClient.invalidateQueries({ queryKey: useGetUserPreferencesQuery.getKey() });
       }
     },
   });
