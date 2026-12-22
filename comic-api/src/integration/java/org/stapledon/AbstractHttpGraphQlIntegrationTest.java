@@ -1,8 +1,13 @@
 package org.stapledon;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.graphql.ResponseError;
 import org.springframework.graphql.test.tester.HttpGraphQlTester;
 
+import java.util.List;
+import java.util.function.Consumer;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -15,6 +20,14 @@ public abstract class AbstractHttpGraphQlIntegrationTest extends AbstractSpringI
 
     @Autowired
     protected HttpGraphQlTester graphQlTester;
+
+    /**
+     * Expects a request that failed with this classification and errorCode. On a non-null field, a second error about the null follows it.
+     */
+    protected static Consumer<List<ResponseError>> failedWith(String classification, String errorCode) {
+        return errors -> assertThat(errors).first().satisfies(error ->
+                assertThat(error.getExtensions()).containsEntry("classification", classification).containsEntry("errorCode", errorCode));
+    }
 
     /**
      * Create a test user with the given username and attempt to authenticate
@@ -43,7 +56,7 @@ public abstract class AbstractHttpGraphQlIntegrationTest extends AbstractSpringI
     protected String authenticateAsOperator() {
         try {
             StapledonAccountGivens.GivenAccountContext context = givens.givenUser();
-            context.setRoles(java.util.List.of("USER", "OPERATOR"));
+            context.setRoles(List.of("USER", "OPERATOR"));
             String jwtToken = context.authenticate();
             log.info("Using operator user: {}", context.getUsername());
             graphQlTester = getGraphQlTester()
@@ -64,7 +77,7 @@ public abstract class AbstractHttpGraphQlIntegrationTest extends AbstractSpringI
     protected String authenticateAsAdmin() {
         try {
             StapledonAccountGivens.GivenAccountContext context = givens.givenAdministrator();
-            context.setRoles(java.util.List.of("USER", "ADMIN"));
+            context.setRoles(List.of("USER", "ADMIN"));
             String jwtToken = context.authenticate();
             log.info("Using admin user: {}", context.getUsername());
             graphQlTester = getGraphQlTester()

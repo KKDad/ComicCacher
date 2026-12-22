@@ -1,180 +1,85 @@
 package org.stapledon.infrastructure.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.stapledon.api.dto.auth.JwtTokenDto;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.infrastructure.config.properties.JwtProperties;
+import org.stapledon.infrastructure.security.JwtTokenUtil.TokenDetails;
 
-import java.time.OffsetDateTime;
-import java.util.Date;
-import java.util.List;
-import java.util.UUID;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 class JwtTokenUtilTest {
 
-    private UserDetails userDetails;
+    private static final String SECRET = "testSecretKeyWithAtLeast32Characters0123456789";
+    private static final User USER = User.builder().username("testuser").build();
 
-    private JwtTokenUtil jwtTokenUtil;
+    private final JwtTokenUtil jwtTokenUtil = tokenUtil(SECRET, 900_000);
 
-    @BeforeEach
-    void setUp() {
-        // Setup mock properties
-        JwtProperties jwtProperties = mock(JwtProperties.class);
-        when(jwtProperties.getSecret()).thenReturn("testSecretKeyWithAtLeast32Characters0123456789");
-        when(jwtProperties.getExpiration()).thenReturn(900000L); // 15 minutes
-        when(jwtProperties.getRefreshExpiration()).thenReturn(86400000L); // 24 hours
+    @ParameterizedTest
+    @EnumSource
+    void readsBackATokenOfItsOwnType(TokenType type) {
+        TokenDetails details = jwtTokenUtil.parse(generate(jwtTokenUtil, type), type);
 
-        jwtTokenUtil = new JwtTokenUtil(jwtProperties);
+        assertThat(details.username()).isEqualTo("testuser");
+        assertThat(details.issuedAt()).isCloseTo(Instant.now(), within(10, ChronoUnit.SECONDS));
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void rejectsATokenOfAnyOtherType(TokenType type) {
+        String token = generate(jwtTokenUtil, type);
+
+        for (TokenType other : TokenType.values()) {
+            if (other != type) {
+                assertThatThrownBy(() -> jwtTokenUtil.parse(token, other)).isInstanceOf(JwtException.class);
+            }
+        }
     }
 
     @Test
-    void generateTokenShouldCreateValidToken() {
-        // Given
-        User user = createTestUser("testuser");
+    void rejectsAnExpiredToken() {
+        String token = tokenUtil(SECRET, -60_000).generateToken(USER);
 
-        // When
-        String token = jwtTokenUtil.generateToken(user);
-
-        // Then
-        assertThat(token).isNotNull();
-        assertThat(jwtTokenUtil.extractUsername(token)).isEqualTo("testuser");
-
-        List<String> roles = jwtTokenUtil.extractRoles(token);
-        assertThat(roles).isNotNull();
-        assertThat(roles.size()).isEqualTo(1);
-        assertThat(roles.getFirst()).isEqualTo("USER");
+        assertThatThrownBy(() -> jwtTokenUtil.parse(token, TokenType.ACCESS)).isInstanceOf(ExpiredJwtException.class);
     }
 
     @Test
-    void generateRefreshTokenShouldCreateValidToken() {
-        // Given
-        User user = createTestUser("testuser");
+    void rejectsATokenSignedWithAnotherSecret() {
+        String token = tokenUtil("another" + SECRET, 900_000).generateToken(USER);
 
-        // When
-        String refreshToken = jwtTokenUtil.generateRefreshToken(user);
-
-        // Then
-        assertThat(refreshToken).isNotNull();
-        assertThat(jwtTokenUtil.extractUsername(refreshToken)).isEqualTo("testuser");
+        assertThatThrownBy(() -> jwtTokenUtil.parse(token, TokenType.ACCESS)).isInstanceOf(JwtException.class);
     }
 
     @Test
-    void createTokenShouldReturnTokenDtoWithCorrectValues() {
-        // Given
-        User user = createTestUser("testuser");
+    void rejectsATokenWithoutAnIssueTimeOrType() {
+        var signed = Jwts.builder().subject("testuser").signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)));
+        String withoutType = signed.compact();
+        String withoutIssueTime = signed.claim("type", "ACCESS").compact();
 
-        // When
-        JwtTokenDto tokenDto = jwtTokenUtil.createToken(user);
-
-        // Then
-        assertThat(tokenDto).isNotNull();
-        assertThat(tokenDto.getUsername()).isEqualTo("testuser");
-        assertThat(tokenDto.getToken()).isNotNull();
-        assertThat(tokenDto.getIssuedAt()).isNotNull();
-        assertThat(tokenDto.getExpiresAt()).isNotNull();
+        assertThatThrownBy(() -> jwtTokenUtil.parse(withoutType, TokenType.ACCESS)).isInstanceOf(JwtException.class);
+        assertThatThrownBy(() -> jwtTokenUtil.parse(withoutIssueTime, TokenType.ACCESS)).isInstanceOf(JwtException.class);
     }
 
-    @Test
-    void validateTokenShouldReturnTrueForValidToken() {
-        // Given
-        User user = createTestUser("testuser");
-        String token = jwtTokenUtil.generateToken(user);
-
-        userDetails = mock(UserDetails.class);
-        when(userDetails.getUsername()).thenReturn("testuser");
-
-        // When
-        boolean isValid = jwtTokenUtil.validateToken(token, userDetails);
-
-        // Then
-        assertThat(isValid).isTrue();
+    private static String generate(JwtTokenUtil tokenUtil, TokenType type) {
+        return switch (type) {
+            case ACCESS -> tokenUtil.generateToken(USER);
+            case PASSWORD_RESET -> tokenUtil.generatePasswordResetToken(USER.getUsername());
+            case REFRESH -> tokenUtil.generateRefreshToken(USER);
+        };
     }
 
-    @Test
-    void validateTokenShouldReturnFalseForTokenWithDifferentUsername() {
-        // Given
-        User user = createTestUser("testuser");
-        String token = jwtTokenUtil.generateToken(user);
-
-        userDetails = mock(UserDetails.class);
-        when(userDetails.getUsername()).thenReturn("differentuser");
-
-        // When
-        boolean isValid = jwtTokenUtil.validateToken(token, userDetails);
-
-        // Then
-        assertThat(isValid).isFalse();
-    }
-
-    @Test
-    void extractExpirationShouldReturnExpirationDate() {
-        // Given
-        User user = createTestUser("testuser");
-        String token = jwtTokenUtil.generateToken(user);
-
-        // When
-        Date expiration = jwtTokenUtil.extractExpiration(token);
-
-        // Then
-        assertThat(expiration).isNotNull();
-        // Expiration should be in the future
-        assertThat(expiration.after(new Date())).isTrue();
-    }
-
-    @Test
-    void generatePasswordResetTokenShouldRoundTrip() {
-        // Given
-        String username = "resetuser";
-
-        // When
-        String resetToken = jwtTokenUtil.generatePasswordResetToken(username);
-        java.util.Optional<String> result = jwtTokenUtil.validatePasswordResetToken(resetToken);
-
-        // Then
-        assertThat(result).isPresent().contains(username);
-    }
-
-    @Test
-    void validatePasswordResetTokenShouldRejectNonResetToken() {
-        // Given — a regular access token, not a password reset token
-        User user = createTestUser("testuser");
-        String accessToken = jwtTokenUtil.generateToken(user);
-
-        // When
-        java.util.Optional<String> result = jwtTokenUtil.validatePasswordResetToken(accessToken);
-
-        // Then
-        assertThat(result).isEmpty();
-    }
-
-    @Test
-    void extractRolesShouldReturnEmptyListWhenNoRolesClaim() {
-        // Given — a refresh token has no roles claim
-        User user = createTestUser("testuser");
-        String refreshToken = jwtTokenUtil.generateRefreshToken(user);
-
-        // When
-        List<String> roles = jwtTokenUtil.extractRoles(refreshToken);
-
-        // Then
-        assertThat(roles).isEmpty();
-    }
-
-    private User createTestUser(String username) {
-        return User.builder()
-                .username(username)
-                .passwordHash("hashedPassword")
-                .email(username + "@example.com")
-                .displayName("Test " + username)
-                .created(OffsetDateTime.now())
-                .roles(List.of("USER"))
-                .userToken(UUID.randomUUID())
-                .build();
+    private static JwtTokenUtil tokenUtil(String secret, long expiration) {
+        return new JwtTokenUtil(JwtProperties.builder().secret(secret).expiration(expiration).refreshExpiration(86_400_000).build());
     }
 }

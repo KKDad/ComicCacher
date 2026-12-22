@@ -247,7 +247,8 @@ type Mutation {
     login(input: LoginInput!): AuthPayload! @public
 
     """
-    Refresh an expired JWT token using a refresh token.
+    Refresh an expired access token using a refresh token.
+    Only a refresh token is accepted, not an access or password reset token.
     """
     refreshToken(refreshToken: String!): AuthPayload! @public
 
@@ -266,6 +267,7 @@ type Mutation {
 
     """
     Reset password using a token from the password reset email.
+    Revokes every token issued to the user before, and returns new ones.
     """
     resetPassword(token: String!, newPassword: String!): AuthPayload! @public
 
@@ -281,9 +283,11 @@ type Mutation {
 
     """
     Update the current user's password.
+    Revokes every token issued to the user before, including the one making this call.
+    A wrong current password is reported in the payload with code INVALID_CREDENTIALS.
     Requires authentication.
     """
-    updatePassword(newPassword: String!): UpdatePasswordPayload! @authenticated
+    updatePassword(currentPassword: String!, newPassword: String!): UpdatePasswordPayload! @authenticated
 
     """
     Delete a user account (admin only).

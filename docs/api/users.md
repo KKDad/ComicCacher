@@ -14,7 +14,7 @@ query {
 
 **Auth:** `@authenticated`
 
-**Returns:** `User` (null if not authenticated)
+**Returns:** `User`. Without a valid access token the field is null, with an `UNAUTHENTICATED` error
 
 ```graphql
 query {
@@ -104,11 +104,11 @@ mutation {
 
 ### updatePassword
 
-Update the current user's password.
+Update the current user's password. On success every token issued to the user before is revoked, including the one that made this call, so all their sessions end and they sign in again with the new password.
 
 ```graphql
 mutation {
-  updatePassword(newPassword: String!): UpdatePasswordPayload!
+  updatePassword(currentPassword: String!, newPassword: String!): UpdatePasswordPayload!
 }
 ```
 
@@ -116,16 +116,18 @@ mutation {
 
 | Parameter | Type | Description |
 |---|---|---|
+| `currentPassword` | `String!` | The password in use now |
 | `newPassword` | `String!` | New password |
 
-**Returns:** `UpdatePasswordPayload!` -- `{ success: Boolean!, errors: [UserError!]! }`
+**Returns:** `UpdatePasswordPayload!` -- `{ success: Boolean!, errors: [UserError!]! }`. A wrong current password changes nothing and returns an error with code `INVALID_CREDENTIALS` and field `currentPassword`.
 
 ```graphql
 mutation {
-  updatePassword(newPassword: "n3wS3cureP@ss") {
+  updatePassword(currentPassword: "s3cureP@ss", newPassword: "n3wS3cureP@ss") {
     success
     errors {
       message
+      field
       code
     }
   }

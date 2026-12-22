@@ -2,31 +2,33 @@ package org.stapledon.core.auth.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOfType;
-import static org.mockito.Mockito.any;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.stapledon.api.dto.auth.AuthRequest;
 import org.stapledon.api.dto.auth.AuthResponse;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
+import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.mail.service.MailService;
 import org.stapledon.core.user.service.UserService;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
-import org.stapledon.infrastructure.security.JwtUserDetailsService;
+import org.stapledon.infrastructure.security.TokenType;
+import org.stapledon.infrastructure.security.TokenVerifier;
 
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -40,19 +42,16 @@ class JwtAuthServiceTest {
     private JwtTokenUtil jwtTokenUtil;
 
     @Mock
-    private JwtUserDetailsService userDetailsService;
+    private TokenVerifier tokenVerifier;
 
     @Mock
     private MailService mailService;
-
-    @Mock
-    private UserDetails userDetails;
 
     private JwtAuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new JwtAuthService(userService, jwtTokenUtil, userDetailsService, mailService);
+        authService = new JwtAuthService(userService, jwtTokenUtil, mailService, tokenVerifier);
     }
 
     @Test
@@ -157,91 +156,53 @@ class JwtAuthServiceTest {
     }
 
     @Test
-    void refreshTokenShouldReturnNewTokensForValidRefreshToken() {
-        // Given
-        String refreshToken = "validRefreshToken";
-        String username = "user";
-
-        when(jwtTokenUtil.extractUsername(refreshToken)).thenReturn(username);
-
-        User user = createTestUser(username);
-        when(userService.getUser(username)).thenReturn(Optional.of(user));
-
-        when(userDetailsService.loadUserByUsername(username)).thenReturn(userDetails);
-        when(jwtTokenUtil.validateToken(refreshToken, userDetails)).thenReturn(true);
-
+    void refreshTokenShouldReturnNewTokensForAnAcceptedToken() {
+        User user = createTestUser("user");
+        when(tokenVerifier.verify("refreshToken", TokenType.REFRESH)).thenReturn(Optional.of(user));
         when(jwtTokenUtil.generateToken(user)).thenReturn("newJwtToken");
         when(jwtTokenUtil.generateRefreshToken(user)).thenReturn("newRefreshToken");
 
-        // When
-        Optional<AuthResponse> result = authService.refreshToken(refreshToken);
-
-        // Then
-        assertThat(result.isPresent()).isTrue();
-        assertThat(result.get().username()).isEqualTo(username);
-        assertThat(result.get().token()).isEqualTo("newJwtToken");
-        assertThat(result.get().refreshToken()).isEqualTo("newRefreshToken");
-
-        verify(jwtTokenUtil).extractUsername(refreshToken);
-        verify(userService).getUser(username);
-        verify(userDetailsService).loadUserByUsername(username);
-        verify(jwtTokenUtil).validateToken(refreshToken, userDetails);
-        verify(jwtTokenUtil).generateToken(user);
-        verify(jwtTokenUtil).generateRefreshToken(user);
+        assertThat(authService.refreshToken("refreshToken")).contains(new AuthResponse("newJwtToken", "newRefreshToken", "user", "Test user"));
     }
 
     @Test
-    void refreshTokenShouldReturnEmptyForInvalidRefreshToken() {
-        // Given
-        String refreshToken = "invalidRefreshToken";
+    void refreshTokenShouldReturnEmptyForARejectedToken() {
+        when(tokenVerifier.verify("refreshToken", TokenType.REFRESH)).thenReturn(Optional.empty());
 
-        when(jwtTokenUtil.extractUsername(refreshToken)).thenReturn(null);
-
-        // When
-        Optional<AuthResponse> result = authService.refreshToken(refreshToken);
-
-        // Then
-        assertThat(result.isEmpty()).isTrue();
-        verify(jwtTokenUtil).extractUsername(refreshToken);
-        verifyNoMoreInteractions(userService, userDetailsService);
-        verify(jwtTokenUtil, never()).generateToken(any());
-        verify(jwtTokenUtil, never()).generateRefreshToken(any());
+        assertThat(authService.refreshToken("refreshToken")).isEmpty();
+        verifyNoInteractions(jwtTokenUtil);
     }
 
     @Test
-    void validateTokenShouldReturnTrueForValidToken() {
-        // Given
-        String token = "validToken";
-        String username = "user";
+    void resetPasswordShouldChangeThePasswordBeforeIssuingTokens() {
+        User user = createTestUser("user");
+        when(tokenVerifier.verify("resetToken", TokenType.PASSWORD_RESET)).thenReturn(Optional.of(user));
+        when(userService.updatePassword("user", "newPassword")).thenReturn(Optional.of(user));
+        when(jwtTokenUtil.generateToken(user)).thenReturn("newJwtToken");
+        when(jwtTokenUtil.generateRefreshToken(user)).thenReturn("newRefreshToken");
 
-        when(jwtTokenUtil.extractUsername(token)).thenReturn(username);
-        when(userDetailsService.loadUserByUsername(username)).thenReturn(userDetails);
-        when(jwtTokenUtil.validateToken(token, userDetails)).thenReturn(true);
+        assertThat(authService.resetPassword("resetToken", "newPassword")).contains(new AuthResponse("newJwtToken", "newRefreshToken", "user", "Test user"));
 
-        // When
-        boolean result = authService.validateToken(token);
-
-        // Then
-        assertThat(result).isTrue();
-        verify(jwtTokenUtil).extractUsername(token);
-        verify(userDetailsService).loadUserByUsername(username);
-        verify(jwtTokenUtil).validateToken(token, userDetails);
+        InOrder inOrder = inOrder(userService, jwtTokenUtil);
+        inOrder.verify(userService).updatePassword("user", "newPassword");
+        inOrder.verify(jwtTokenUtil).generateToken(user);
+        inOrder.verify(jwtTokenUtil).generateRefreshToken(user);
     }
 
     @Test
-    void validateTokenShouldReturnFalseForInvalidToken() {
-        // Given
-        String token = "invalidToken";
+    void resetPasswordShouldRejectATokenThatIsNotAccepted() {
+        when(tokenVerifier.verify("resetToken", TokenType.PASSWORD_RESET)).thenReturn(Optional.empty());
 
-        when(jwtTokenUtil.extractUsername(token)).thenReturn(null);
+        assertThatExceptionOfType(AuthenticationException.class).isThrownBy(() -> authService.resetPassword("resetToken", "newPassword"));
+        verifyNoInteractions(userService);
+    }
 
-        // When
-        boolean result = authService.validateToken(token);
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void logoutShouldReportWhetherTheTokensWereRevoked(boolean revoked) {
+        when(userService.revokeTokens("user")).thenReturn(revoked ? Optional.of(createTestUser("user")) : Optional.empty());
 
-        // Then
-        assertThat(result).isFalse();
-        verify(jwtTokenUtil).extractUsername(token);
-        verifyNoInteractions(userDetailsService);
+        assertThat(authService.logout("user")).isEqualTo(revoked);
     }
 
     private User createTestUser(String username) {

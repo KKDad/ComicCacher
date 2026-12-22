@@ -2,6 +2,8 @@ package org.stapledon.api.exception;
 
 import org.springframework.graphql.data.method.annotation.GraphQlExceptionHandler;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationTrustResolver;
+import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -28,6 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 public class GraphQLExceptionHandlerConfig {
 
     private static final int MAX_MESSAGE_LENGTH = 100;
+    private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
 
     @GraphQlExceptionHandler({AuthenticationException.class, BadCredentialsException.class, UsernameNotFoundException.class})
     public GraphQLError handleAuthenticationException(Exception ex, DataFetchingEnvironment env) {
@@ -39,10 +42,14 @@ public class GraphQLExceptionHandlerConfig {
                 .build();
     }
 
+    /**
+     * UNAUTHENTICATED when nobody is signed in, which tells comic-hub to refresh the token. FORBIDDEN for a user without the role.
+     */
     @GraphQlExceptionHandler(AccessDeniedException.class)
     public GraphQLError handleAccessDeniedException(AccessDeniedException ex, DataFetchingEnvironment env) {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
+        // isAuthenticated() alone is true for Spring's anonymous token
+        if (!TRUST_RESOLVER.isAuthenticated(authentication)) {
             log.warn("GraphQL unauthorized on field '{}': no valid authentication", env.getField().getName());
             return GraphQLError.newError()
                     .errorType(ErrorClassification.errorClassification("UNAUTHORIZED"))

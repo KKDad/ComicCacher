@@ -106,7 +106,7 @@ mutation {
 
 ### refreshToken
 
-Refresh an expired JWT access token using a refresh token.
+Refresh an expired JWT access token using a refresh token. Any other kind of token is rejected. A refresh token isn't used up: parallel requests can each refresh with the same one until it expires or is revoked.
 
 ```graphql
 mutation {
@@ -136,7 +136,7 @@ mutation {
 
 ### logout
 
-Revoke every token issued to the authenticated user so far. The backend stores a `tokensInvalidatedBefore` cutoff, and both the JWT filter and `refreshToken` reject tokens issued before it. comic-hub's `/api/logout` calls this before clearing its cookies.
+Revoke every token issued to the authenticated user so far. The backend stores a `tokensInvalidatedBefore` cutoff, and tokens issued before it are rejected everywhere: access, refresh and password reset tokens alike. comic-hub's `/api/logout` calls this before clearing its cookies.
 
 ```graphql
 mutation {
@@ -146,7 +146,7 @@ mutation {
 
 **Auth:** `@authenticated`
 
-**Returns:** `Boolean!` -- `true` on success.
+**Returns:** `Boolean!` -- `true` on success, `false` without a valid access token or when the change couldn't be saved.
 
 Logging out ends the user's sessions on every device, not just the current one.
 
@@ -201,7 +201,7 @@ mutation {
 
 ### resetPassword
 
-Reset password using a token from the password reset email.
+Reset password using a token from the password reset email. This revokes every token issued to the user before, on every device. That includes the emailed token, so it works once. The returned tokens are new and work right away.
 
 ```graphql
 mutation {
@@ -234,11 +234,21 @@ mutation {
 
 1. **Obtain tokens** via `login` or `register`. Both return an `AuthPayload` containing `token` (access) and `refreshToken`.
 2. **Use the access token** in the `Authorization` header for authenticated requests: `Bearer <token>`.
-3. **When the access token expires**, the request is treated as anonymous: public fields still work, and a field that needs a login returns an error with code `FORBIDDEN`.
+3. **When the access token expires**, the request is treated as anonymous: public fields still work, and a field that needs a login returns an error with code `UNAUTHENTICATED` (classification `UNAUTHORIZED`). comic-hub refreshes the token on that error and retries. `FORBIDDEN` means the token is fine but the user lacks the role.
 4. **Refresh the token** by calling `refreshToken` with the refresh token. A new `AuthPayload` with fresh tokens is returned.
 5. **Reset a forgotten password** by calling `forgotPassword` with the user's email, then `resetPassword` with the emailed token and the new password. A new `AuthPayload` is returned on success.
 
-Access tokens last 15 minutes (`jwt.expiration`) and refresh tokens 24 hours (`jwt.refresh-expiration`).
+### Token Checks
+
+Each token carries its type (`ACCESS`, `REFRESH` or `PASSWORD_RESET`) and is only accepted for that use. `TokenVerifier` makes every check in one place. It accepts a token only when:
+
+- its signature, expiry and type are right,
+- the user it was issued to still exists, and
+- it was issued at or after the user's `tokensInvalidatedBefore`, compared to the millisecond.
+
+`logout`, `updatePassword` and `resetPassword` move that cutoff to now, so tokens issued before stop working and a login straight after works. Tokens hold no roles: the API reads the roles from the stored user on each request.
+
+Access tokens last 15 minutes (`jwt.expiration`) and refresh tokens 24 hours (`jwt.refresh-expiration`), password reset tokens 15 minutes.
 
 ## Password Reset Email
 

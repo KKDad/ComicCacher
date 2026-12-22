@@ -63,9 +63,7 @@ public class AuthResolver {
 
     /**
      * Invalidate all tokens previously issued to the authenticated user.
-     * Sets the user's tokensInvalidatedBefore timestamp so that any token
-     * (access or refresh) issued before this call is rejected by the JWT filter.
-     * Returns false when there is no authenticated session.
+     * Returns false when there is no authenticated session, or the logout couldn't be saved.
      */
     @MutationMapping
     public boolean logout() {
@@ -79,8 +77,7 @@ public class AuthResolver {
 
         String username = authentication.getName();
         log.info("GraphQL: Logout request for user: {}", username);
-        authService.logout(username);
-        return true;
+        return authService.logout(username);
     }
 
     /**

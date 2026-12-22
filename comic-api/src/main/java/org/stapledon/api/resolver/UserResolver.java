@@ -7,9 +7,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Controller;
+import org.stapledon.api.dto.ErrorCode;
 import org.stapledon.api.dto.payload.MutationPayloads.DeleteAccountPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.UpdatePasswordPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.UpdateProfilePayload;
+import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.user.service.UserService;
@@ -80,21 +82,28 @@ public class UserResolver {
     }
 
     /**
-     * Update the current user's password.
+     * Update the current user's password, which ends all their sessions. The current password is required too.
      */
     @MutationMapping
     @PreAuthorize("isAuthenticated()")
     public UpdatePasswordPayload updatePassword(
             @AuthenticationPrincipal UserDetails userDetails,
+            @Argument String currentPassword,
             @Argument String newPassword) {
 
         if (newPassword == null || newPassword.isEmpty()) {
             throw new IllegalArgumentException("New password is required");
         }
 
-        log.info("Updating password for user: {}", userDetails.getUsername());
+        String username = userDetails.getUsername();
+        if (!userService.isPassword(username, currentPassword)) {
+            log.warn("Password change rejected for user {}: wrong current password", username);
+            return new UpdatePasswordPayload(false, List.of(new UserError("The current password is incorrect.", "currentPassword", ErrorCode.INVALID_CREDENTIALS)));
+        }
 
-        boolean updated = userService.updatePassword(userDetails.getUsername(), newPassword).isPresent();
+        log.info("Updating password for user: {}", username);
+
+        boolean updated = userService.updatePassword(username, newPassword).isPresent();
         return new UpdatePasswordPayload(updated, List.of());
     }
 

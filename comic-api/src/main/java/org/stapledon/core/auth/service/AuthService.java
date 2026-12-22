@@ -19,21 +19,14 @@ public interface AuthService {
     Optional<AuthResponse> login(AuthRequest authRequest);
 
     /**
-     * Refresh token.
+     * Issue new tokens for a refresh token. Empty when it isn't accepted.
      */
     Optional<AuthResponse> refreshToken(String refreshToken);
 
     /**
-     * Validate token.
+     * Revoke every token issued to a user so far. False when that couldn't be saved.
      */
-    boolean validateToken(String token);
-
-    /**
-     * Invalidate all tokens previously issued to a user.
-     * Sets the user's tokensInvalidatedBefore timestamp so that subsequent token
-     * validation (including refresh) rejects any token issued before the call.
-     */
-    void logout(String username);
+    boolean logout(String username);
 
     /**
      * Initiate a password reset by sending a reset email.
@@ -42,7 +35,7 @@ public interface AuthService {
     void forgotPassword(String email);
 
     /**
-     * Reset a user's password using a password-reset token.
+     * Reset a user's password using a password-reset token, revoke every token issued before, and sign the user in.
      */
     Optional<AuthResponse> resetPassword(String token, String newPassword);
 }

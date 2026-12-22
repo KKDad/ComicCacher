@@ -44,9 +44,20 @@ public class JsonUserService implements UserService {
     }
 
     @Override
+    public boolean isPassword(String username, String password) {
+        return userConfigWriter.isPassword(username, password);
+    }
+
+    @Override
     public Optional<User> updatePassword(String username, String newPassword) {
         log.debug("Updating password for user: {}", username);
         return userConfigWriter.updatePassword(username, newPassword);
+    }
+
+    @Override
+    public Optional<User> revokeTokens(String username) {
+        log.debug("Revoking tokens of user: {}", username);
+        return userConfigWriter.revokeTokens(username);
     }
 
     @Override

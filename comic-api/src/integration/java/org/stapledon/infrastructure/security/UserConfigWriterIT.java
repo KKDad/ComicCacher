@@ -16,6 +16,7 @@ import org.stapledon.infrastructure.config.UserConfigWriter;
 class UserConfigWriterIT extends AbstractIntegrationTest {
 
     @Autowired private UserConfigWriter userConfigWriter;
+    @Autowired private TokenVerifier tokenVerifier;
 
     @Test
     @DisplayName("Should be able to register and retrieve users")
@@ -51,5 +52,19 @@ class UserConfigWriterIT extends AbstractIntegrationTest {
         assertThat(retrievedUser.getEmail()).isEqualTo(username + "@example.com");
         assertThat(retrievedUser.getDisplayName()).isEqualTo("Test User");
         assertThat(retrievedUser.getRoles()).containsExactly("USER");
+    }
+
+    @Test
+    @DisplayName("Should not accept tokens of a deleted account for a new one with the same username")
+    void reusedUsernameTest() {
+        String username = "reused_user_" + System.currentTimeMillis();
+        UserRegistrationDto registration = UserRegistrationDto.builder().username(username).password("test_password").build();
+        String token = jwtTokenUtil.generateToken(userConfigWriter.registerUser(registration).orElseThrow());
+        assertThat(tokenVerifier.verify(token, TokenType.ACCESS)).isPresent();
+
+        userConfigWriter.deleteUser(username);
+        userConfigWriter.registerUser(registration);
+
+        assertThat(tokenVerifier.verify(token, TokenType.ACCESS)).isEmpty();
     }
 }
