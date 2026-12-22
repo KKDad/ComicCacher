@@ -1,9 +1,5 @@
 import { useSyncExternalStore } from 'react';
-
-// A phone on its side: wider than the md breakpoint, but short and touch-driven. Tablets
-// are taller than 500px either way round.
-export const PHONE_LANDSCAPE_QUERY =
-  '(orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
+import { PHONE_LANDSCAPE_QUERY } from '@/lib/media-queries';
 
 function subscribe(onChange: () => void) {
   const query = window.matchMedia(PHONE_LANDSCAPE_QUERY);

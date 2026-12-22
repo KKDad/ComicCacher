@@ -117,13 +117,14 @@ function comic(c) {
     strips: ({ dates }) => dates.map((d) => strip(c, d)),
     firstStrip: () => strip(c, oldest(c)),
     lastStrip: () => strip(c, newest(c)),
+    // As ComicManagementFacade.getStripWindow: up to `before` stored strips, the centre even when it has
+    // none, then up to `after` stored strips
     stripWindow: ({ center, before, after }) => {
-      const out = [];
-      for (let i = -before; i <= after; i++) {
-        const s = strip(c, addDays(center, i));
-        if (s.available) out.push(s);
-      }
-      return out;
+      const stored = Array.from({ length: DAYS }, (_, i) => addDays(oldest(c), i));
+      const earlier = stored.filter((d) => d < center);
+      const later = stored.filter((d) => d > center);
+      const dates = [...earlier.slice(Math.max(0, earlier.length - before)), center, ...later.slice(0, after)];
+      return dates.map((d) => strip(c, d));
     },
   };
 }

@@ -1,5 +1,6 @@
 import { renderHook, act } from '@testing-library/react';
-import { PHONE_LANDSCAPE_QUERY, usePhoneLandscape } from './use-phone-landscape';
+import { PHONE_LANDSCAPE_QUERY } from '@/lib/media-queries';
+import { usePhoneLandscape } from './use-phone-landscape';
 
 describe('usePhoneLandscape', () => {
   it('follows the phone-landscape media query', () => {

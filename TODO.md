@@ -1,14 +1,11 @@
 # ComicCacher TODO
 
-## Fetch page data on the server instead of after hydration
+## Fetch `comics` and `read` data on the server
 
-- Most signed-in pages are `'use client'` and fetch through TanStack Query after the JavaScript loads: `comics`, `metrics`, `retrieval-status`, `batch-jobs`, `preferences`, `sources`, `read` and `comics/[id]/read`. A first load goes HTML with skeleton → JS → `/api/graphql` → backend, one step after another, and `loading.tsx` only covers `getSession()`
-- This goes against "server components by default" in `comic-hub/CLAUDE.md`
-- Fix without losing the client cache: make each `page.tsx` a server component that prefetches its queries with `serverGraphql()` into a `QueryClient` and wraps the existing client component in `<HydrationBoundary state={dehydrate(queryClient)}>` (TanStack's Next.js App Router pattern). Start with the reader (`comics/[id]/read`: strip image is the LCP)
-- Read `params` and `searchParams` from the page props (they're Promises in Next 16) instead of `useParams()` / `useSearchParams()` in the page. Where a client component still needs `useSearchParams()`, wrap it in `<Suspense>` as the `use-search-params` docs recommend (`comics/page.tsx` and `read/page.tsx` don't today)
-- `proxy.ts` (#397) already refreshes an expired access token before the render, so server fetches get a usable token
-- First step: measure the reader's first load (LCP, and the `graphql … in …ms` lines), to see whether the extra round trip is worth removing
-- Priority: Medium. Scope the first pass to the reader
+- Both pages still fetch after hydration. Follow the pattern of the dashboard (`prefetchState()`) or the reader (`streamState()`) with `<HydrationBoundary>` (see "Prefetch and hydrate" in `comic-hub/CLAUDE.md`)
+- Wrap their `useSearchParams()` in `<Suspense>`, as the `use-search-params` docs recommend
+- The operator pages have too few users to be worth converting
+- Priority: Low
 
 ## Generate missing transcripts with an LLM
 
@@ -33,6 +30,15 @@
 - Alert when a comic hasn't had a new strip on disk for N days
 - Base it on the files, not the retrieval status: the Mother Goose & Grimm bug went unnoticed for eight months because the status said `SUCCESS`
 - Could be webhook, email, or in-app notification
+- Priority: Low
+
+## Rename `GetMe` and review class and function names
+
+- `GetMe` (`comic-hub/src/graphql/operations/auth.graphql`) is a bad name: it doesn't say what it returns. Rename it to say so, e.g. `GetCurrentUser`, then run codegen. Its only caller is `getSession()` in `comic-hub/src/lib/auth/session.ts`
+- Decide whether the API's `me` query it calls should be renamed too. That changes the schema, so the API and UI have to deploy in a compatible order
+- Then review the other class and function names in every module, backend and frontend. Look for names that are vague, misleading, or inconsistent with their siblings
+- List the proposed renames and agree on them first, then make them in small PRs, one module at a time
+- Renames must not change persisted JSON field names, Spring Batch job names or config property keys without a migration
 - Priority: Low
 
 ## Stop `next dev` writing `comic-hub/AGENTS.md`

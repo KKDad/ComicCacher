@@ -9,6 +9,7 @@ import {
   type GetStripWindowQuery,
 } from '@/generated/graphql';
 import { useRandomStrip } from './use-random-strip';
+import { latestStripVariables, STRIP_WINDOW_OPTIONS, stripWindowVariables } from '@/lib/reader-window';
 
 export interface Strip {
   date: string;
@@ -49,13 +50,6 @@ interface UseReaderReturn {
   goOlder: () => void;
   isLoadingRandom: boolean;
 }
-
-/** Strips either side of the date the reader opens on. */
-const INITIAL_SPAN = 10;
-/** Strips per older/newer page. The backend caps `stripWindow` before/after at 20. */
-const PAGE_SIZE = 20;
-/** Strips before the newest shown when the reader opens without a date. */
-const LATEST_SPAN = 2;
 
 type StripPage = GetStripWindowQuery;
 
@@ -103,18 +97,10 @@ export function useReader({ comicId, initialDate, mode }: UseReaderOptions): Use
   // If no date was given, fetch the comic to find its newest date. The window's last entry
   // is the far-future centre itself (returned as unavailable), so read `newest` instead.
   const needsLatest = !chosenAnchor;
-  const { data: latestData } = useGetStripWindowQuery(
-    {
-      comicId,
-      center: '9999-12-31',
-      before: LATEST_SPAN,
-      after: 0,
-    },
-    {
-      enabled: needsLatest,
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  const { data: latestData } = useGetStripWindowQuery(latestStripVariables(comicId), {
+    enabled: needsLatest,
+    staleTime: 5 * 60 * 1000,
+  });
   const latestDate: string | undefined = latestData?.comic?.newest ?? undefined;
   const anchorDate = chosenAnchor ?? latestDate;
   const currentDate = chosenDate ?? anchorDate;
@@ -130,31 +116,10 @@ export function useReader({ comicId, initialDate, mode }: UseReaderOptions): Use
     hasNextPage,
     fetchPreviousPage,
     fetchNextPage,
-  } = useInfiniteGetStripWindowQuery(
-    {
-      comicId,
-      center: anchorDate ?? '',
-      before: INITIAL_SPAN,
-      after: INITIAL_SPAN,
-    },
-    {
-      enabled: !!anchorDate,
-      staleTime: 5 * 60 * 1000,
-      initialPageParam: {},
-      getPreviousPageParam: (firstPage) => {
-        const comic = firstPage.comic;
-        const first = comic?.stripWindow[0]?.date;
-        if (!first || !comic?.oldest || first <= comic.oldest) return undefined;
-        return { center: first, before: PAGE_SIZE, after: 0 };
-      },
-      getNextPageParam: (lastPage) => {
-        const comic = lastPage.comic;
-        const last = comic?.stripWindow.at(-1)?.date;
-        if (!last || !comic?.newest || last >= comic.newest) return undefined;
-        return { center: last, before: 0, after: PAGE_SIZE };
-      },
-    },
-  );
+  } = useInfiniteGetStripWindowQuery(stripWindowVariables(comicId, anchorDate ?? ''), {
+    ...STRIP_WINDOW_OPTIONS,
+    enabled: !!anchorDate,
+  });
 
   const strips = useMemo(() => flattenStrips(stripData?.pages), [stripData]);
   const comicMeta = stripData?.pages[0]?.comic;
