@@ -14,7 +14,7 @@ import java.util.Set;
 
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.StartSource;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.ComicValidator.Problem;
 import org.stapledon.engine.source.SourceCatalogState.Entry;
 import org.stapledon.engine.source.SourceCatalogState.SourceEntries;
@@ -29,7 +29,7 @@ public class SourceCatalogService {
 
     private final SourceRegistry sources;
     private final SourceCatalogRepository repository;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
     private final ComicValidator validator;
     private final AvatarRequestService avatars;
     private final StartDetectionService starts;

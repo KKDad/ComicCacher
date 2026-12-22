@@ -17,7 +17,7 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 import org.stapledon.common.dto.ComicItem;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.SourceCatalogRepository.MergeResult;
 import org.stapledon.engine.source.SourceCatalogState.Entry;
 import org.stapledon.engine.source.SourceCatalogState.SourceEntries;
@@ -32,7 +32,7 @@ public class CatalogRefreshService {
 
     private final SourceRegistry sources;
     private final SourceCatalogRepository repository;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
     private final StartDetectionService starts;
     private final Clock clock;
 

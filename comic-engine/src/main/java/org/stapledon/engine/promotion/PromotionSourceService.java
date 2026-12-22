@@ -7,7 +7,7 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.PromotionManifest;
 import org.stapledon.common.service.ComicStorageFacade;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -25,13 +25,13 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class PromotionSourceService {
 
-    private final ManagementFacade managementFacade;
+    private final ComicRecordService comicRecords;
     private final ComicStorageFacade storageFacade;
     private final int maxDays;
 
-    public PromotionSourceService(ManagementFacade managementFacade, ComicStorageFacade storageFacade,
+    public PromotionSourceService(ComicRecordService comicRecords, ComicStorageFacade storageFacade,
             @Value("${comics.promotion.max-days:7}") int maxDays) {
-        this.managementFacade = managementFacade;
+        this.comicRecords = comicRecords;
         this.storageFacade = storageFacade;
         this.maxDays = maxDays;
     }
@@ -43,7 +43,7 @@ public class PromotionSourceService {
     public PromotionManifest manifest(LocalDate from, LocalDate to, String source, String sourceIdentifier) {
         checkRange(from, to, maxDays);
         List<PromotionManifest.Comic> comics = new ArrayList<>();
-        for (ComicItem comic : managementFacade.getAllComics()) {
+        for (ComicItem comic : comicRecords.getAllComics()) {
             if (comic.getSource() == null || comic.getSourceIdentifier() == null
                     || source != null && !source.equals(comic.getSource())
                     || sourceIdentifier != null && !sourceIdentifier.equals(comic.getSourceIdentifier())) {
@@ -64,7 +64,7 @@ public class PromotionSourceService {
      * The strip (with its transcript and alt text) of the comic with this source and identifier on this date, if it is on disk.
      */
     public Optional<ImageDto> strip(String source, String sourceIdentifier, LocalDate date) {
-        return managementFacade.getAllComics().stream()
+        return comicRecords.getAllComics().stream()
                 .filter(comic -> Objects.equals(source, comic.getSource()) && Objects.equals(sourceIdentifier, comic.getSourceIdentifier()))
                 .findFirst()
                 .flatMap(comic -> storageFacade.getComicStrip(ComicIdentifier.from(comic), date));

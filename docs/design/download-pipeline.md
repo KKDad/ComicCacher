@@ -7,7 +7,7 @@ End-to-end flow of the daily download: web scraping, validation, deduplication, 
 ```mermaid
 sequenceDiagram
     participant Job as ComicDownloadJob
-    participant MF as ComicManagementFacade
+    participant SD as StripDownloadService
     participant DF as ComicDownloaderFacade
     participant Strategy as AbstractDailyDownloaderStrategy
     participant Source as Comic source
@@ -19,10 +19,10 @@ sequenceDiagram
     participant IDX as ComicIndexService
     participant SNI as StripNumberIndexService
 
-    Job->>MF: updateComicsForDate(date)
-    MF->>MF: Load ComicConfig, filter by active + publication day
+    Job->>SD: updateComicsForDate(date, source)
+    SD->>SD: Load ComicConfig, filter by active + publication day
     loop For each eligible ComicItem
-        MF->>DF: downloadComic(ComicDownloadRequest)
+        SD->>DF: downloadComic(ComicDownloadRequest)
         DF->>DF: Resolve strategy from request.source
         DF->>Strategy: downloadComic(request)
 
@@ -49,16 +49,16 @@ sequenceDiagram
         end
 
         DF->>DF: recordSuccess() or recordFailure()
-        DF-->>MF: ComicDownloadResult
+        DF-->>SD: ComicDownloadResult
 
         alt Download successful
-            MF->>SF: saveComicStripWithResult(comic, date, imageData)
+            SD->>SF: saveComicStripWithResult(comic, date, imageData)
 
             SF->>IV: validateWithMinDimensions(imageData, 100, 50)
             IV-->>SF: ImageValidationResult
 
             alt Validation failed
-                SF-->>MF: SaveResult.validationFailed()
+                SF-->>SD: SaveResult.validationFailed()
             else Validation passed
                 SF->>DV: validateNoDuplicate(comicId, name, date, imageData)
                 DV->>DV: Check if duplicate detection enabled
@@ -69,7 +69,7 @@ sequenceDiagram
 
                 alt Duplicate found (different date)
                     DV-->>SF: DuplicateValidationResult.duplicate()
-                    SF-->>MF: SaveResult.duplicateSkipped()
+                    SF-->>SD: SaveResult.duplicateSkipped()
                 else Unique or same-date overwrite
                     DV-->>SF: DuplicateValidationResult.unique()
                     SF->>SF: Create directory structure
@@ -81,12 +81,12 @@ sequenceDiagram
                     IA->>IA: detectColorMode() via pixel sampling
                     IA-->>SF: ImageMetadata
                     SF->>SF: imageMetadataRepository.saveMetadata()
-                    SF-->>MF: SaveResult.saved()
+                    SF-->>SD: SaveResult.saved()
                 end
             end
         end
     end
-    MF-->>Job: List<ComicDownloadResult>
+    SD-->>Job: List<ComicDownloadResult>
 ```
 
 ## Strategy Dispatch

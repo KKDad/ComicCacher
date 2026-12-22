@@ -32,7 +32,7 @@ import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.CatchUpWeight;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.source.SourceRegistry;
 
 /**
@@ -45,7 +45,7 @@ import org.stapledon.engine.source.SourceRegistry;
 @ConditionalOnProperty(name = "batch.comic-download.enabled", havingValue = "true", matchIfMissing = true)
 public class ComicRetrievalJobConfig {
 
-    private final ManagementFacade managementFacade;
+    private final StripDownloadService stripDownloads;
     private final Clock clock;
 
     @Value("${batch.comic-download.cron}")
@@ -115,7 +115,7 @@ public class ComicRetrievalJobConfig {
             long startTime = System.currentTimeMillis();
 
             // Management facade handles download + save + metadata update
-            List<ComicDownloadResult> results = managementFacade.updateComicsForDate(date, sourceFilter);
+            List<ComicDownloadResult> results = stripDownloads.updateComicsForDate(date, sourceFilter);
 
             long duration = System.currentTimeMillis() - startTime;
 

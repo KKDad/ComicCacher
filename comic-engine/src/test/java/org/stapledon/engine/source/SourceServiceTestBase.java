@@ -25,7 +25,8 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.util.GsonUtils;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.downloader.IndexedComicDownloaderStrategy;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicAvatarService;
+import org.stapledon.engine.management.ComicRecordService;
 
 /**
  * Two stub sources and the comics configured in memory, for the tests of the services behind the Sources page. Queued work runs at once.
@@ -43,7 +44,8 @@ abstract class SourceServiceTestBase {
     final Map<Integer, ComicItem> stored = new ConcurrentHashMap<>();
     /** An edit by someone else, landing after the service read the comic and before its own update. */
     Runnable duringTheNextUpdate = () -> { };
-    ManagementFacade comics;
+    ComicRecordService comics;
+    ComicAvatarService comicAvatars;
     SourceRegistry registry;
     SourceCatalogRepository repository;
     CatalogThumbnailService thumbnails;
@@ -53,7 +55,8 @@ abstract class SourceServiceTestBase {
 
     @BeforeEach
     void setUpSources() {
-        comics = mock(ManagementFacade.class);
+        comics = mock(ComicRecordService.class);
+        comicAvatars = mock(ComicAvatarService.class);
         when(comics.getAllComics()).thenAnswer(_ -> new ArrayList<>(stored.values()));
         when(comics.getComic(anyInt())).thenAnswer(inv -> Optional.ofNullable(stored.get(inv.<Integer>getArgument(0))));
         when(comics.createComic(any())).thenAnswer(inv -> {
@@ -73,7 +76,7 @@ abstract class SourceServiceTestBase {
         refreshes = new CatalogRefreshService(registry, repository, comics, starts, CLOCK);
         thumbnails = mock(CatalogThumbnailService.class);
         catalog = new SourceCatalogService(registry, repository, comics, new ComicValidator(registry, comics, CLOCK),
-                new AvatarRequestService(registry, comics, thumbnails, Runnable::run), starts);
+                new AvatarRequestService(registry, comics, comicAvatars, thumbnails, Runnable::run), starts);
     }
 
     void listInCatalog(String identifier, String name, LocalDate start) {

@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { useReader } from './use-reader';
 
 // A fake backend behind the generated hooks' fetcher, so the real TanStack Query
-// paging runs. stripWindow mirrors ComicManagementFacade.getStripWindow: up to
+// paging runs. stripWindow mirrors StripQueryService.getStripWindow: up to
 // `before` strips, the centre date, then up to `after` strips.
 const backend = vi.hoisted(() => ({
   dates: [] as string[],

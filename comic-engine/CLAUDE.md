@@ -12,7 +12,7 @@ The download and processing engine. Owns scrapers, Spring Batch jobs, the image 
 | `engine.analysis` | Color/grayscale detection |
 | `engine.storage` | `FileSystemComicStorageFacade` and supporting classes |
 | `engine.caching` | `CacheException` only (no cache implementations live here) |
-| `engine.management` | Comic management facade |
+| `engine.management` | `ComicRecordService` (the comics, `comics.json`), `StripDownloadService`, `StripQueryService`, `ComicAvatarService`, plus `StripRetryService`. Inject the one you need |
 | `engine.source` | `ComicSource` per source, `SourceRegistry`, source catalogs (`source-catalog.json`): refresh, details, thumbnails, start detection; comic validation |
 | `engine.health` | Custom health indicators |
 
@@ -51,13 +51,13 @@ See [@~/docs/design/image-validation.md](../docs/design/image-validation.md).
 
 - All persistence goes through `FileSystemComicStorageFacade`. Atomic writes (write-temp-then-move). Never write directly with `Files.write` for JSON metadata.
 - Read JSON state through `JsonStateFile` (`comic-common`), never with an `exists()` check and a catch that starts empty: the next save would wipe a file that merely couldn't be read. See [@~/docs/storage/overview.md](../docs/storage/overview.md#reading-state-files).
-- Change a comic with `ManagementFacade.updateComic(id, change)`: a function of the comic as it is now, never a copy read before a download.
+- Change a comic with `ComicRecordService.updateComic(id, change)`: a function of the comic as it is now, never a copy read before a download.
 - Layout: `${comics.cache.location}/<ComicDirName>/<yyyy>/<yyyy-MM-dd>.png` with a `.json` metadata sidecar beside each strip, plus per-comic `avatar.png` and index files; `ComicIdentifier.getDirectoryName()` gives the directory name. See [@~/docs/storage/comic-data.md](../docs/storage/comic-data.md).
 
 ## Caching
 
 - **Do not cache images, strips or navigation results in memory.** Caching has served the wrong images before, which is why no such caches exist.
-- The only Caffeine cache is `comicMetadata`, which holds the comic configuration list (`@Cacheable` on `ComicManagementFacade.getAllComics()`). Every comic write goes through `ComicManagementFacade.persist()`, which clears it directly: `@CacheEvict` never fires for the facade's calls to itself. It is wired in comic-api's `CaffeineCacheConfiguration` and configured with `comics.cache.caffeine.*` (`CaffeineCacheProperties`). Don't add caches to it without a clear need.
+- The only Caffeine cache is `comicMetadata`, which holds the comic configuration list (`@Cacheable` on `ComicRecordService.getAllComics()`). Every comic write goes through `ComicRecordService.persist()`, which clears it directly: `@CacheEvict` never fires for the service's calls to itself. It is wired in comic-api's `CaffeineCacheConfiguration` and configured with `comics.cache.caffeine.*` (`CaffeineCacheProperties`). Don't add caches to it without a clear need.
 - Where a small in-memory memo is justified, keep it away from anything that serves images. It needs:
   - a property that switches it off (off when unset);
   - a recheck against disk where correctness matters;

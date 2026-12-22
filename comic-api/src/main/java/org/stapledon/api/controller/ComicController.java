@@ -10,7 +10,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.stapledon.common.model.ComicImageNotFoundException;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicAvatarService;
+import org.stapledon.engine.management.ComicRecordService;
+import org.stapledon.engine.management.StripQueryService;
 import org.stapledon.metrics.collector.AccessMetricsCollector;
 
 import java.time.LocalDate;
@@ -31,7 +33,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequestMapping({ "/api/v1" })
 public class ComicController {
 
-    private final ManagementFacade comicManagementFacade;
+    private final ComicRecordService comicRecords;
+    private final StripQueryService stripQueries;
+    private final ComicAvatarService comicAvatars;
     private final AccessMetricsCollector accessMetricsCollector;
 
     /**
@@ -40,7 +44,7 @@ public class ComicController {
     @GetMapping("/comics/{comic}/avatar")
     public @ResponseBody ResponseEntity<byte[]> retrieveAvatar(@PathVariable(name = "comic") Integer comicId) {
         long start = System.nanoTime();
-        return comicManagementFacade.getAvatar(comicId)
+        return comicAvatars.getAvatar(comicId)
                 .map(imageDto -> {
                     byte[] imageBytes = Base64.getDecoder().decode(imageDto.getImageData());
                     trackAccess(comicId, true, (System.nanoTime() - start) / 1_000_000);
@@ -62,11 +66,11 @@ public class ComicController {
             @PathVariable(name = "comic") Integer comicId,
             @PathVariable(name = "date") LocalDate date) {
         long start = System.nanoTime();
-        boolean hidden = comicManagementFacade.getComic(comicId).map(comic -> !comic.isEnabled()).orElse(false);
+        boolean hidden = comicRecords.getComic(comicId).map(comic -> !comic.isEnabled()).orElse(false);
         if (hidden) {
             throw new ComicImageNotFoundException(comicId, date);
         }
-        return comicManagementFacade.getComicStripOnDate(comicId, date)
+        return stripQueries.getComicStripOnDate(comicId, date)
                 .map(imageDto -> {
                     byte[] imageBytes = Base64.getDecoder().decode(imageDto.getImageData());
                     trackAccess(comicId, true, (System.nanoTime() - start) / 1_000_000);
@@ -83,7 +87,7 @@ public class ComicController {
      * Track access metrics for a comic retrieval.
      */
     private void trackAccess(int comicId, boolean isHit, long accessTimeMs) {
-        comicManagementFacade.getComic(comicId)
+        comicRecords.getComic(comicId)
                 .ifPresent(comic -> accessMetricsCollector.trackAccess(comic.getName(), isHit, accessTimeMs));
     }
 }

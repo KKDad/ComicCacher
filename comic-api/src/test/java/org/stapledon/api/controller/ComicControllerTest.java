@@ -15,7 +15,9 @@ import org.springframework.http.ResponseEntity;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.model.ComicImageNotFoundException;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicAvatarService;
+import org.stapledon.engine.management.ComicRecordService;
+import org.stapledon.engine.management.StripQueryService;
 import org.stapledon.metrics.collector.AccessMetricsCollector;
 
 import java.time.LocalDate;
@@ -33,7 +35,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ComicControllerTest {
 
     @Mock
-    private ManagementFacade comicManagementFacade;
+    private ComicRecordService comicRecords;
+    @Mock
+    private StripQueryService stripQueries;
+    @Mock
+    private ComicAvatarService comicAvatars;
 
     @Mock
     private AccessMetricsCollector accessMetricsCollector;
@@ -64,8 +70,8 @@ class ComicControllerTest {
     void retrieveAvatar_tracksAccessOnlyOnSuccess(AvatarCase tc) {
         if (tc.avatarExists) {
             var imageDto = ImageDto.builder().mimeType("image/png").imageData(IMAGE_DATA).build();
-            when(comicManagementFacade.getAvatar(COMIC_ID)).thenReturn(Optional.of(imageDto));
-            when(comicManagementFacade.getComic(COMIC_ID)).thenReturn(
+            when(comicAvatars.getAvatar(COMIC_ID)).thenReturn(Optional.of(imageDto));
+            when(comicRecords.getComic(COMIC_ID)).thenReturn(
                     Optional.of(ComicItem.builder().id(COMIC_ID).name(COMIC_NAME).build()));
 
             ResponseEntity<byte[]> response = controller.retrieveAvatar(COMIC_ID);
@@ -73,7 +79,7 @@ class ComicControllerTest {
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             verify(accessMetricsCollector).trackAccess(eq(COMIC_NAME), eq(true), anyLong());
         } else {
-            when(comicManagementFacade.getAvatar(COMIC_ID)).thenReturn(Optional.empty());
+            when(comicAvatars.getAvatar(COMIC_ID)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> controller.retrieveAvatar(COMIC_ID))
                     .isInstanceOf(ComicImageNotFoundException.class);
@@ -103,8 +109,8 @@ class ComicControllerTest {
 
         if (tc.stripExists) {
             var imageDto = ImageDto.builder().mimeType("image/jpeg").imageData(IMAGE_DATA).build();
-            when(comicManagementFacade.getComicStripOnDate(COMIC_ID, date)).thenReturn(Optional.of(imageDto));
-            when(comicManagementFacade.getComic(COMIC_ID)).thenReturn(
+            when(stripQueries.getComicStripOnDate(COMIC_ID, date)).thenReturn(Optional.of(imageDto));
+            when(comicRecords.getComic(COMIC_ID)).thenReturn(
                     Optional.of(ComicItem.builder().id(COMIC_ID).name(COMIC_NAME).build()));
 
             ResponseEntity<byte[]> response = controller.retrieveStrip(COMIC_ID, date);
@@ -112,7 +118,7 @@ class ComicControllerTest {
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             verify(accessMetricsCollector).trackAccess(eq(COMIC_NAME), eq(true), anyLong());
         } else {
-            when(comicManagementFacade.getComicStripOnDate(COMIC_ID, date)).thenReturn(Optional.empty());
+            when(stripQueries.getComicStripOnDate(COMIC_ID, date)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> controller.retrieveStrip(COMIC_ID, date))
                     .isInstanceOf(ComicImageNotFoundException.class);
@@ -139,8 +145,8 @@ class ComicControllerTest {
     @MethodSource("nameResolutionCases")
     void retrieveAvatar_resolvesComicNameForTracking(NameResolutionCase tc) {
         var imageDto = ImageDto.builder().mimeType("image/png").imageData(IMAGE_DATA).build();
-        when(comicManagementFacade.getAvatar(COMIC_ID)).thenReturn(Optional.of(imageDto));
-        when(comicManagementFacade.getComic(COMIC_ID)).thenReturn(
+        when(comicAvatars.getAvatar(COMIC_ID)).thenReturn(Optional.of(imageDto));
+        when(comicRecords.getComic(COMIC_ID)).thenReturn(
                 Optional.of(ComicItem.builder().id(COMIC_ID).name(tc.comicName).build()));
 
         controller.retrieveAvatar(COMIC_ID);

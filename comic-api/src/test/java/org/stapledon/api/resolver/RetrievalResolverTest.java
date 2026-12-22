@@ -21,7 +21,7 @@ import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.core.comic.service.RetrievalHealthService;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripRetryService;
 
 import java.time.LocalDate;
@@ -47,13 +47,13 @@ class RetrievalResolverTest {
     private StripRetryService stripRetryService;
 
     @Mock
-    private ManagementFacade managementFacade;
+    private ComicRecordService comicRecords;
 
     private RetrievalResolver resolver;
 
     @BeforeEach
     void setUp() {
-        resolver = new RetrievalResolver(retrievalStatusService, retrievalHealthService, stripRetryService, managementFacade);
+        resolver = new RetrievalResolver(retrievalStatusService, retrievalHealthService, stripRetryService, comicRecords);
     }
 
     // =========================================================================
@@ -326,7 +326,7 @@ class RetrievalResolverTest {
         LocalDate date = LocalDate.of(2024, 1, 15);
         ComicItem comic = ComicItem.builder().id(3).name("Garfield").build();
         when(stripRetryService.request(3, date)).thenReturn(StripRetryService.Outcome.QUEUED);
-        when(managementFacade.getComic(3)).thenReturn(Optional.of(comic));
+        when(comicRecords.getComic(3)).thenReturn(Optional.of(comic));
 
         var result = resolver.retryComicRetrieval(3, date);
 

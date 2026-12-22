@@ -8,7 +8,8 @@ import java.util.Optional;
 import java.util.concurrent.Executor;
 
 import org.stapledon.common.dto.ComicItem;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicAvatarService;
+import org.stapledon.engine.management.ComicRecordService;
 
 /**
  * Fetches a configured comic's avatar when the Sources page asks for one, from its catalog thumbnail or its source. Queued on the
@@ -19,17 +20,19 @@ import org.stapledon.engine.management.ManagementFacade;
 public class AvatarRequestService {
 
     private final SourceRegistry sources;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
+    private final ComicAvatarService avatars;
     private final CatalogThumbnailService thumbnails;
     private final ComicTaskQueue queue;
 
     /**
      * Queues requested avatars on {@code executor}.
      */
-    public AvatarRequestService(SourceRegistry sources, ManagementFacade comics, CatalogThumbnailService thumbnails,
+    public AvatarRequestService(SourceRegistry sources, ComicRecordService comics, ComicAvatarService avatars, CatalogThumbnailService thumbnails,
             @Qualifier("catalogTaskExecutor") Executor executor) {
         this.sources = sources;
         this.comics = comics;
+        this.avatars = avatars;
         this.thumbnails = thumbnails;
         this.queue = new ComicTaskQueue(executor, comics);
     }
@@ -59,10 +62,10 @@ public class AvatarRequestService {
         }
         Optional<ComicSource> source = sources.find(comic.get().getSource());
         Optional<CatalogThumbnailService.Thumbnail> thumbnail = source.flatMap(s -> thumbnails.load(s.id(), s.identifierFor(comic.get())));
-        if (thumbnail.isPresent() && comics.saveAvatar(comicId, thumbnail.get().data())) {
+        if (thumbnail.isPresent() && avatars.saveAvatar(comicId, thumbnail.get().data())) {
             log.info("Avatar for {} copied from its catalog thumbnail", comic.get().getName());
             return;
         }
-        comics.fetchAvatar(comicId);
+        avatars.fetchAvatar(comicId);
     }
 }

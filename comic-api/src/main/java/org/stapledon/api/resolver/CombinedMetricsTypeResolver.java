@@ -10,7 +10,7 @@ import org.stapledon.api.dto.metrics.ComicStorageMetricView;
 import org.stapledon.api.dto.metrics.StorageMetricsView;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicItem;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.metrics.dto.CombinedMetricsData;
 import org.stapledon.metrics.dto.CombinedMetricsData.ComicCombinedMetrics;
 
@@ -31,7 +31,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class CombinedMetricsTypeResolver {
 
-    private final ManagementFacade comicManagementFacade;
+    private final ComicRecordService comicRecords;
 
     /**
      * Return lastUpdated as OffsetDateTime for GraphQL DateTime scalar.
@@ -103,7 +103,7 @@ public class CombinedMetricsTypeResolver {
     }
 
     private Map<String, ComicItem> comicsByDirectory() {
-        return comicManagementFacade.getAllComics().stream()
+        return comicRecords.getAllComics().stream()
                 .collect(Collectors.toMap(c -> ComicIdentifier.from(c).getDirectoryName(), Function.identity(), (a, _) -> a));
     }
 

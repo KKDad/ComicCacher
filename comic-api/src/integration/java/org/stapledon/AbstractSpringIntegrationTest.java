@@ -10,7 +10,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.storage.ComicIndexService;
 import org.stapledon.engine.storage.StripNumberIndexService;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
@@ -64,7 +64,7 @@ public abstract class AbstractSpringIntegrationTest {
     protected JwtTokenUtil jwtTokenUtil;
 
     @Autowired
-    private ManagementFacade sharedComics;
+    private ComicRecordService sharedComics;
 
     @Autowired
     private ComicIndexService sharedIndex;

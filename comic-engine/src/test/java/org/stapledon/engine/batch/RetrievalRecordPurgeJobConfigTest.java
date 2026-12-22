@@ -17,9 +17,9 @@ import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.tasklet.Tasklet;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 
+import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.engine.batch.config.RetrievalRecordPurgeJobConfig;
 import org.stapledon.engine.batch.logging.BatchJobLogService;
-import org.stapledon.engine.management.ManagementFacade;
 
 import java.time.Clock;
 
@@ -30,7 +30,7 @@ class RetrievalRecordPurgeJobConfigTest {
     private BatchJobLogService batchJobLogService;
 
     @Mock
-    private ManagementFacade managementFacade;
+    private RetrievalStatusService retrievalStatusService;
 
     @Mock
     private JobRepository jobRepository;
@@ -42,7 +42,7 @@ class RetrievalRecordPurgeJobConfigTest {
 
     @BeforeEach
     void setUp() {
-        config = new RetrievalRecordPurgeJobConfig(batchJobLogService, managementFacade, Clock.systemDefaultZone());
+        config = new RetrievalRecordPurgeJobConfig(batchJobLogService, retrievalStatusService, Clock.systemDefaultZone());
         setField(config, "daysToKeep", 30);
     }
 
@@ -59,24 +59,24 @@ class RetrievalRecordPurgeJobConfigTest {
 
     @Test
     void recordPurgeTasklet_withNullParam_usesPropertyDefault() throws Exception {
-        when(managementFacade.purgeOldRetrievalRecords(30)).thenReturn(5);
+        when(retrievalStatusService.purgeOldRecords(30)).thenReturn(5);
 
         Tasklet tasklet = config.recordPurgeTasklet(null);
         RepeatStatus status = tasklet.execute(null, null);
 
         assertThat(status).isEqualTo(RepeatStatus.FINISHED);
-        verify(managementFacade).purgeOldRetrievalRecords(eq(30));
+        verify(retrievalStatusService).purgeOldRecords(eq(30));
     }
 
     @Test
     void recordPurgeTasklet_withParam_usesOverride() throws Exception {
-        when(managementFacade.purgeOldRetrievalRecords(7)).thenReturn(10);
+        when(retrievalStatusService.purgeOldRecords(7)).thenReturn(10);
 
         Tasklet tasklet = config.recordPurgeTasklet("7");
         RepeatStatus status = tasklet.execute(null, null);
 
         assertThat(status).isEqualTo(RepeatStatus.FINISHED);
-        verify(managementFacade).purgeOldRetrievalRecords(eq(7));
+        verify(retrievalStatusService).purgeOldRecords(eq(7));
     }
 
     @Test

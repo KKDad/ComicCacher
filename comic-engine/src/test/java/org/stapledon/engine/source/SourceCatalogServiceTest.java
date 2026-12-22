@@ -55,7 +55,7 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
         assertThat(comic.isEnabled()).isFalse();
         assertThat(comic.getSourceStartDate()).isEqualTo(LocalDate.of(2001, 2, 3));
         assertThat(comic.getStartSource()).isEqualTo(StartSource.DETECTED);
-        verify(comics).fetchAvatar(comic.getId());
+        verify(comicAvatars).fetchAvatar(comic.getId());
         // Null, not empty, for a source that names no schedule
         assertThat(comic.getPublicationDays()).isNull();
     }
@@ -111,12 +111,12 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
         refreshes.refresh("daily");
         byte[] image = {1, 2, 3};
         when(thumbnails.load("daily", "one")).thenReturn(Optional.of(new CatalogThumbnailService.Thumbnail(image, "image/png")));
-        when(comics.saveAvatar(anyInt(), eq(image))).thenReturn(true);
+        when(comicAvatars.saveAvatar(anyInt(), eq(image))).thenReturn(true);
 
         ComicItem comic = catalog.addFromCatalog("daily", "one", true, true).comic();
 
-        verify(comics).saveAvatar(comic.getId(), image);
-        verify(comics, never()).fetchAvatar(anyInt());
+        verify(comicAvatars).saveAvatar(comic.getId(), image);
+        verify(comicAvatars, never()).fetchAvatar(anyInt());
     }
 
     @Test

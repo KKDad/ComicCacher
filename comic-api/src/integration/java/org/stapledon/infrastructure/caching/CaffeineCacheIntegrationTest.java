@@ -8,7 +8,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.stapledon.AbstractIntegrationTest;
 import org.stapledon.common.dto.ComicItem;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.infrastructure.config.CaffeineCacheConfiguration;
 
 import java.util.Optional;
@@ -21,7 +21,7 @@ class CaffeineCacheIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired private CacheManager cacheManager;
 
-    @Autowired private ManagementFacade comicManagementFacade;
+    @Autowired private ComicRecordService comicRecords;
 
     @Test
     void cacheManagerIsConfigured() {
@@ -40,10 +40,10 @@ class CaffeineCacheIntegrationTest extends AbstractIntegrationTest {
         metadataCache.clear();
 
         // First call - should cache the result
-        var allComics1 = comicManagementFacade.getAllComics();
+        var allComics1 = comicRecords.getAllComics();
 
         // Second call - should return cached result
-        var allComics2 = comicManagementFacade.getAllComics();
+        var allComics2 = comicRecords.getAllComics();
 
         // Verify same instance is returned (proving it's cached)
         assertThat(allComics2).as("Second call should return cached instance").isSameAs(allComics1);
@@ -56,7 +56,7 @@ class CaffeineCacheIntegrationTest extends AbstractIntegrationTest {
     @Test
     void comicByIdCaching() {
         // Get a comic to test with (if any exist)
-        var allComics = comicManagementFacade.getAllComics();
+        var allComics = comicRecords.getAllComics();
         if (allComics.isEmpty()) {
             // Skip test if no comics available
             return;
@@ -71,10 +71,10 @@ class CaffeineCacheIntegrationTest extends AbstractIntegrationTest {
         metadataCache.clear();
 
         // First call - should cache the result
-        Optional<ComicItem> comic1 = comicManagementFacade.getComic(comicId);
+        Optional<ComicItem> comic1 = comicRecords.getComic(comicId);
 
         // Second call - should return cached result
-        Optional<ComicItem> comic2 = comicManagementFacade.getComic(comicId);
+        Optional<ComicItem> comic2 = comicRecords.getComic(comicId);
 
         // Verify same instance is returned (proving cache is working)
         if (comic1.isPresent() && comic2.isPresent()) {

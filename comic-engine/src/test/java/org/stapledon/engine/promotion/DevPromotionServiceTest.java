@@ -27,7 +27,7 @@ import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.common.util.GsonUtils;
 import org.stapledon.engine.downloader.DownloaderFacade;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.promotion.DevPromotionService.PromotionException;
 import org.stapledon.engine.promotion.DevPromotionService.PromotionResult;
 
@@ -60,7 +60,7 @@ class DevPromotionServiceTest {
     private final Gson gson = GsonUtils.createGsonBuilder().create();
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-01T14:00:00Z"), ZoneId.of("America/Toronto"));
 
-    private ManagementFacade managementFacade;
+    private ComicRecordService comicRecords;
     private ComicStorageFacade storageFacade;
     private DownloaderFacade downloaderFacade;
     private RetrievalStatusService retrievalStatusService;
@@ -75,7 +75,7 @@ class DevPromotionServiceTest {
 
     @BeforeEach
     void setUp() throws IOException {
-        managementFacade = mock(ManagementFacade.class);
+        comicRecords = mock(ComicRecordService.class);
         storageFacade = mock(ComicStorageFacade.class);
         downloaderFacade = mock(DownloaderFacade.class);
         retrievalStatusService = mock(RetrievalStatusService.class);
@@ -122,7 +122,7 @@ class DevPromotionServiceTest {
     }
 
     private DevPromotionService service(String url, String token) {
-        return new DevPromotionService(managementFacade, storageFacade, downloaderFacade, retrievalStatusService, gson, clock, HttpClient.newHttpClient(), url, token, 7);
+        return new DevPromotionService(comicRecords, storageFacade, downloaderFacade, retrievalStatusService, gson, clock, HttpClient.newHttpClient(), url, token, 7);
     }
 
     private static ComicItem comic(int id, String name, String source, String identifier) {
@@ -134,7 +134,7 @@ class DevPromotionServiceTest {
         PromotionResult result = service("", TOKEN).promote(1, null, null);
 
         assertThat(result.configured()).isFalse();
-        verifyNoInteractions(storageFacade, managementFacade);
+        verifyNoInteractions(storageFacade, comicRecords);
     }
 
     @Test
@@ -150,7 +150,7 @@ class DevPromotionServiceTest {
     void promotesMissingStrips_matchingOnSourceAndIdentifier() {
         // Dev numbers the comic 3; here it's 42
         ComicItem garfield = comic(42, "Garfield", "gocomics", "garfield");
-        when(managementFacade.getAllComics()).thenReturn(List.of(garfield));
+        when(comicRecords.getAllComics()).thenReturn(List.of(garfield));
         manifest = new PromotionManifest(YESTERDAY, TODAY,
                 List.of(new PromotionManifest.Comic("gocomics", "garfield", "Garfield", List.of(YESTERDAY, TODAY))));
         when(storageFacade.comicStripExists(any(), eq(YESTERDAY))).thenReturn(true);
@@ -172,7 +172,7 @@ class DevPromotionServiceTest {
         assertThat(lastQuery.get("query")).isEqualTo("from=" + YESTERDAY + "&to=" + TODAY + "&source=gocomics&sourceIdentifier=garfield");
 
         ArgumentCaptor<UnaryOperator<ComicItem>> change = ArgumentCaptor.captor();
-        verify(managementFacade).updateComic(eq(42), change.capture());
+        verify(comicRecords).updateComic(eq(42), change.capture());
         // Applied to the comic as it is then, which may have been edited since the run began
         ComicItem updated = change.getValue().apply(garfield.toBuilder().author("Edited").build());
         assertThat(updated.getNewest()).isEqualTo(TODAY);
@@ -194,7 +194,7 @@ class DevPromotionServiceTest {
         ComicItem disabled = comic(1, "Disabled", "gocomics", "disabled").toBuilder().enabled(false).build();
         ComicItem freefall = comic(2, "Freefall", "freefall", "freefall");
         ComicItem kept = comic(3, "Kept", "gocomics", "kept");
-        when(managementFacade.getAllComics()).thenReturn(List.of(disabled, freefall, kept));
+        when(comicRecords.getAllComics()).thenReturn(List.of(disabled, freefall, kept));
         when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
         manifest = new PromotionManifest(TODAY, TODAY, List.of(
                 new PromotionManifest.Comic("gocomics", "disabled", "Disabled", List.of(TODAY)),
@@ -210,7 +210,7 @@ class DevPromotionServiceTest {
 
     @Test
     void sourceFilter_asksDevForThatSourceOnly() {
-        when(managementFacade.getAllComics()).thenReturn(List.of(
+        when(comicRecords.getAllComics()).thenReturn(List.of(
                 comic(1, "A", "gocomics", "a"), comic(2, "B", "gocomics", "b"), comic(3, "C", "comicskingdom", "c")));
 
         service(baseUrl, TOKEN).promote(1, "gocomics", null);
@@ -220,7 +220,7 @@ class DevPromotionServiceTest {
 
     @Test
     void noMatchingComicsHere_skipsDev() {
-        when(managementFacade.getAllComics()).thenReturn(List.of(comic(1, "A", "gocomics", "a")));
+        when(comicRecords.getAllComics()).thenReturn(List.of(comic(1, "A", "gocomics", "a")));
 
         PromotionResult result = service(baseUrl, TOKEN).promote(1, null, 99);
 
@@ -231,7 +231,7 @@ class DevPromotionServiceTest {
     @Test
     void failedStripAndDuplicate_areCountedAndTheRunGoesOn() {
         ComicItem a = comic(1, "A", "gocomics", "a");
-        when(managementFacade.getAllComics()).thenReturn(List.of(a));
+        when(comicRecords.getAllComics()).thenReturn(List.of(a));
         manifest = new PromotionManifest(YESTERDAY, TODAY,
                 List.of(new PromotionManifest.Comic("gocomics", "a", "A", List.of(YESTERDAY, TODAY))));
         stripStatus.put("gocomics/a/" + YESTERDAY, 404);
@@ -240,13 +240,13 @@ class DevPromotionServiceTest {
         PromotionResult result = service(baseUrl, TOKEN).promote(2, null, null);
 
         assertThat(result).isEqualTo(new PromotionResult(true, 1, 0, 0, 1, 1, 0));
-        verify(managementFacade, never()).updateComic(anyInt(), any());
+        verify(comicRecords, never()).updateComic(anyInt(), any());
         verifyNoInteractions(retrievalStatusService);
     }
 
     @Test
     void rejectedToken_failsTheRun() {
-        when(managementFacade.getAllComics()).thenReturn(List.of(comic(1, "A", "gocomics", "a")));
+        when(comicRecords.getAllComics()).thenReturn(List.of(comic(1, "A", "gocomics", "a")));
 
         assertThatThrownBy(() -> service(baseUrl, "wrong").promote(1, null, null))
                 .isInstanceOf(PromotionException.class)
@@ -255,7 +255,7 @@ class DevPromotionServiceTest {
 
     @Test
     void devErrorOrUnreachable_failsTheRun() {
-        when(managementFacade.getAllComics()).thenReturn(List.of(comic(1, "A", "gocomics", "a")));
+        when(comicRecords.getAllComics()).thenReturn(List.of(comic(1, "A", "gocomics", "a")));
         manifestStatus = 500;
 
         assertThatThrownBy(() -> service(baseUrl, TOKEN).promote(1, null, null))

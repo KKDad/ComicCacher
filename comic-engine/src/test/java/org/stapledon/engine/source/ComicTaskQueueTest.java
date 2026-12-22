@@ -10,13 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Executor;
 
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 
 class ComicTaskQueueTest {
 
     private final List<Runnable> waiting = new ArrayList<>();
     private final List<String> done = new ArrayList<>();
-    private final ManagementFacade comics = mock(ManagementFacade.class);
+    private final ComicRecordService comics = mock(ComicRecordService.class);
 
     @Test
     void workIsQueuedOncePerComicUntilItHasRun() {

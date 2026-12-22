@@ -16,7 +16,7 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.downloader.DownloadFailure;
 import org.stapledon.engine.downloader.DownloaderConstants;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.SourceCatalogState.Entry;
 import org.stapledon.engine.source.SourceCatalogState.SourceEntries;
 
@@ -30,13 +30,13 @@ public class StartDetectionService {
 
     private final SourceRegistry sources;
     private final SourceCatalogRepository repository;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
     private final ComicTaskQueue queue;
 
     /**
      * Queues requested detections on {@code executor}.
      */
-    public StartDetectionService(SourceRegistry sources, SourceCatalogRepository repository, ManagementFacade comics,
+    public StartDetectionService(SourceRegistry sources, SourceCatalogRepository repository, ComicRecordService comics,
             @Qualifier("catalogTaskExecutor") Executor executor) {
         this.sources = sources;
         this.repository = repository;

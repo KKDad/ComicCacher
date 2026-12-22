@@ -21,7 +21,8 @@ import org.stapledon.api.dto.payload.MutationPayloads.CreateComicPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.DeleteComicPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.UpdateComicPayload;
 import org.stapledon.api.dto.payload.UserError;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
+import org.stapledon.engine.management.StripQueryService;
 import org.stapledon.engine.source.ComicValidator;
 import org.stapledon.engine.source.ComicValidator.Problem;
 import org.stapledon.metrics.collector.AccessMetricsCollector;
@@ -46,7 +47,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 @Controller
 public class ComicResolver {
 
-    private final ManagementFacade comicManagementFacade;
+    private final ComicRecordService comicRecords;
+    private final StripQueryService stripQueries;
     private final AccessMetricsCollector accessMetricsCollector;
     private final ComicVisibility visibility;
     private final ComicValidator validator;
@@ -55,12 +57,13 @@ public class ComicResolver {
     /**
      * Constructs a ComicResolver with required dependencies.
      */
-    public ComicResolver(ManagementFacade comicManagementFacade,
+    public ComicResolver(ComicRecordService comicRecords, StripQueryService stripQueries,
                          AccessMetricsCollector accessMetricsCollector,
                          ComicVisibility visibility,
                          ComicValidator validator,
                          @Value("${app.external-base-url:}") String externalBaseUrl) {
-        this.comicManagementFacade = comicManagementFacade;
+        this.comicRecords = comicRecords;
+        this.stripQueries = stripQueries;
         this.accessMetricsCollector = accessMetricsCollector;
         this.visibility = visibility;
         this.validator = validator;
@@ -87,8 +90,8 @@ public class ComicResolver {
         int limit = first != null ? Math.min(first, 50) : 20;
 
         List<ComicItem> allComics = Boolean.TRUE.equals(includeHidden) && visibility.callerIsAdmin()
-                ? comicManagementFacade.getAllComics()
-                : comicManagementFacade.getAllComics().stream().filter(ComicItem::isEnabled).toList();
+                ? comicRecords.getAllComics()
+                : comicRecords.getAllComics().stream().filter(ComicItem::isEnabled).toList();
 
         // Apply filters
         List<ComicItem> filtered = allComics.stream()
@@ -138,7 +141,7 @@ public class ComicResolver {
     @QueryMapping
     @PreAuthorize("isAuthenticated()")
     public ComicItem comic(@Argument int id) {
-        return visibility.visible(comicManagementFacade.getComic(id))
+        return visibility.visible(comicRecords.getComic(id))
                 .orElse(null);
     }
 
@@ -155,7 +158,7 @@ public class ComicResolver {
             DataLoader<StripLoaderKey, ComicNavigationResult> stripLoader) {
 
         long start = System.currentTimeMillis();
-        return visibility.visible(comicManagementFacade.getComic(comicId))
+        return visibility.visible(comicRecords.getComic(comicId))
                 .map(comic -> {
                     StripLoaderKey key = new DateStripKey(comicId, comic.getName(), date);
                     return stripLoader.load(key)
@@ -199,27 +202,27 @@ public class ComicResolver {
     @PreAuthorize("isAuthenticated()")
     public ComicStrip randomStrip(@Argument Integer comicId) {
         if (comicId != null) {
-            if (visibility.visible(comicManagementFacade.getComic(comicId)).isEmpty()) {
+            if (visibility.visible(comicRecords.getComic(comicId)).isEmpty()) {
                 return null;
             }
-            return comicManagementFacade.getRandomDate(comicId)
+            return stripQueries.getRandomDate(comicId)
                     .map(date -> {
-                        ComicNavigationResult result = comicManagementFacade.getComicStripWithNavigation(comicId, date);
+                        ComicNavigationResult result = stripQueries.getComicStripWithNavigation(comicId, date);
                         return toComicStrip(comicId, result);
                     })
                     .orElse(null);
         }
 
         // No comicId — pick a random comic, then a random date
-        List<ComicItem> allComics = visibility.visible(comicManagementFacade.getAllComics());
+        List<ComicItem> allComics = visibility.visible(comicRecords.getAllComics());
         if (allComics.isEmpty()) {
             return null;
         }
         int randomIndex = ThreadLocalRandom.current().nextInt(allComics.size());
         ComicItem comic = allComics.get(randomIndex);
-        return comicManagementFacade.getRandomDate(comic.getId())
+        return stripQueries.getRandomDate(comic.getId())
                 .map(date -> {
-                    ComicNavigationResult result = comicManagementFacade.getComicStripWithNavigation(comic.getId(), date);
+                    ComicNavigationResult result = stripQueries.getComicStripWithNavigation(comic.getId(), date);
                     return toComicStrip(comic.getId(), result);
                 })
                 .orElse(null);
@@ -233,7 +236,7 @@ public class ComicResolver {
     public SearchResults search(@Argument String query, @Argument Integer limit) {
         int maxResults = limit != null ? Math.min(limit, 50) : 20;
 
-        List<ComicItem> matched = visibility.visible(comicManagementFacade.getAllComics()).stream()
+        List<ComicItem> matched = visibility.visible(comicRecords.getAllComics()).stream()
                 .filter(c -> matchesSearch(c, query))
                 .limit(maxResults)
                 .toList();
@@ -250,7 +253,7 @@ public class ComicResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "oldest")
     public LocalDate oldest(ComicItem comic) {
-        return comicManagementFacade.getOldestDateWithComic(comic.getId())
+        return stripQueries.getOldestDateWithComic(comic.getId())
                 .orElse(comic.getOldest());
     }
 
@@ -259,7 +262,7 @@ public class ComicResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "newest")
     public LocalDate newest(ComicItem comic) {
-        return comicManagementFacade.getNewestDateWithComic(comic.getId())
+        return stripQueries.getNewestDateWithComic(comic.getId())
                 .orElse(comic.getNewest());
     }
 
@@ -313,7 +316,7 @@ public class ComicResolver {
         int cappedBefore = Math.min(before, 20);
         int cappedAfter = Math.min(after, 20);
 
-        return comicManagementFacade.getStripWindow(comic.getId(), center, cappedBefore, cappedAfter)
+        return stripQueries.getStripWindow(comic.getId(), center, cappedBefore, cappedAfter)
                 .stream()
                 .map(result -> toComicStrip(comic.getId(), result))
                 .toList();
@@ -331,7 +334,7 @@ public class ComicResolver {
 
         return cappedDates.stream()
                 .map(date -> {
-                    ComicNavigationResult result = comicManagementFacade.getComicStripWithNavigation(comic.getId(), date);
+                    ComicNavigationResult result = stripQueries.getComicStripWithNavigation(comic.getId(), date);
                     return toComicStrip(comic.getId(), result);
                 })
                 .toList();
@@ -368,7 +371,7 @@ public class ComicResolver {
             return new CreateComicPayload(null, errors);
         }
 
-        ComicItem created = comicManagementFacade.createComic(newComic)
+        ComicItem created = comicRecords.createComic(newComic)
                 .orElseThrow(ComicOperationException::createFailed);
         log.info("AUDIT comic created: id={}, name={}, source={}/{}", created.getId(), created.getName(), created.getSource(), created.getSourceIdentifier());
         return new CreateComicPayload(created, List.of());
@@ -380,7 +383,7 @@ public class ComicResolver {
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public UpdateComicPayload updateComic(@Argument int id, @Argument UpdateComicInput input) {
-        ComicItem existing = comicManagementFacade.getComic(id)
+        ComicItem existing = comicRecords.getComic(id)
                 .orElseThrow(() -> new ComicNotFoundException(id));
 
         List<UserError> errors = toUserErrors(validator.validateUpdate(existing, withInput(existing, input)));
@@ -388,7 +391,7 @@ public class ComicResolver {
             return new UpdateComicPayload(null, errors);
         }
 
-        ComicItem result = comicManagementFacade.updateComic(id, current -> withInput(current, input))
+        ComicItem result = comicRecords.updateComic(id, current -> withInput(current, input))
                 .orElseThrow(() -> ComicOperationException.updateFailed(id));
         log.info("AUDIT comic updated: id={}, name={}, changed fields: {}", id, result.getName(), input.changedFields());
         return new UpdateComicPayload(result, List.of());
@@ -400,10 +403,10 @@ public class ComicResolver {
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public DeleteComicPayload deleteComic(@Argument int id) {
-        if (comicManagementFacade.getComic(id).isEmpty()) {
+        if (comicRecords.getComic(id).isEmpty()) {
             return new DeleteComicPayload(false, List.of(new UserError("Comic " + id + " not found", "id", ErrorCode.COMIC_NOT_FOUND)));
         }
-        boolean deleted = comicManagementFacade.deleteComic(id);
+        boolean deleted = comicRecords.deleteComic(id);
         log.info("AUDIT comic delete: id={}, deleted={}", id, deleted);
         List<UserError> errors = deleted ? List.of()
                 : List.of(new UserError("The comic could not be deleted from storage. It is still listed; try again.", "id", ErrorCode.INTERNAL_ERROR));

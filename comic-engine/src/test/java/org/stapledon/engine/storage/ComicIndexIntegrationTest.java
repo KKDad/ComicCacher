@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
+import org.stapledon.common.dto.ComicSaveData;
 import org.stapledon.common.dto.DuplicateValidationResult;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageValidationResult;
@@ -33,7 +34,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Integration test for comic index update functionality.
- * Tests the complete flow from saveComicStrip() to index persistence.
+ * Tests the complete flow from saveComicStripWithResult() to index persistence.
  *
  * This test reproduces the bug where files exist on disk but available-dates.json
  * isn't updated after a backend redeployment.
@@ -90,8 +91,7 @@ class ComicIndexIntegrationTest {
                 analysisService,
                 metadataRepository,
                 indexService,
-                new StripNumberIndexService(gson, cacheProperties),
-                Clock.systemDefaultZone());
+                new StripNumberIndexService(gson, cacheProperties));
     }
 
     @Test
@@ -101,7 +101,7 @@ class ComicIndexIntegrationTest {
         byte[] imageData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
 
         // Act - Save a comic strip
-        boolean saved = storageFacade.saveComicStrip(COMIC, date, imageData);
+        boolean saved = storageFacade.saveComicStripWithResult(COMIC, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert - File should exist
         assertThat(saved).isTrue();
@@ -126,9 +126,9 @@ class ComicIndexIntegrationTest {
         byte[] imageData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
 
         // Act - Save multiple strips
-        assertThat(storageFacade.saveComicStrip(COMIC, date1, imageData)).isTrue();
-        assertThat(storageFacade.saveComicStrip(COMIC, date2, imageData)).isTrue();
-        assertThat(storageFacade.saveComicStrip(COMIC, date3, imageData)).isTrue();
+        assertThat(storageFacade.saveComicStripWithResult(COMIC, date1, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveComicStripWithResult(COMIC, date2, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveComicStripWithResult(COMIC, date3, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
 
         // Assert - All files should exist
         assertThat(storageFacade.comicStripExists(COMIC, date1)).isTrue();
@@ -154,7 +154,7 @@ class ComicIndexIntegrationTest {
         byte[] imageData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
 
         // Act - Save first strip
-        assertThat(storageFacade.saveComicStrip(COMIC, date1, imageData)).isTrue();
+        assertThat(storageFacade.saveComicStripWithResult(COMIC, date1, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
 
         // Simulate service restart by creating new instances
         // (this mimics what happens when backend is redeployed)
@@ -181,11 +181,10 @@ class ComicIndexIntegrationTest {
                 analysisService,
                 metadataRepository,
                 newIndexService,
-                new StripNumberIndexService(gson, cacheProperties),
-                Clock.systemDefaultZone());
+                new StripNumberIndexService(gson, cacheProperties));
 
         // Act - Save second strip after "restart"
-        assertThat(newStorageFacade.saveComicStrip(COMIC, date2, imageData)).isTrue();
+        assertThat(newStorageFacade.saveComicStripWithResult(COMIC, date2, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
 
         // Assert - Both files should exist
         assertThat(newStorageFacade.comicStripExists(COMIC, date1)).isTrue();
@@ -208,8 +207,8 @@ class ComicIndexIntegrationTest {
         LocalDate first = LocalDate.of(2026, 9, 20);
         LocalDate second = LocalDate.of(2026, 9, 21);
 
-        assertThat(storageFacade.saveComicStrip(comic, first, new byte[] { 0x01 })).isTrue();
-        assertThat(storageFacade.saveComicStrip(comic, second, new byte[] { 0x02 })).isTrue();
+        assertThat(storageFacade.saveComicStripWithResult(comic, first, ComicSaveData.builder().imageData(new byte[] { 0x01 }).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveComicStripWithResult(comic, second, ComicSaveData.builder().imageData(new byte[] { 0x02 }).build()).isSuccess()).isTrue();
 
         assertThat(storageFacade.comicStripExists(comic, first)).isTrue();
         assertThat(storageFacade.comicStripExists(comic, second)).isTrue();

@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -50,7 +49,6 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     private static final String DELETED_COMIC_PREFIX = "deleted-comic-";
     private static final int MIN_COMIC_WIDTH = 100;
     private static final int MIN_COMIC_HEIGHT = 50;
-    private static final String EXCLUDED_SYNOLOGY_DIR = "@eaDir";
 
     private final CacheProperties cacheProperties;
     private final ValidationService imageValidationService;
@@ -60,7 +58,6 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     private final ImageMetadataRepository imageMetadataRepository;
     private final ComicIndexService comicIndexService;
     private final StripNumberIndexService stripNumberIndexService;
-    private final Clock clock;
 
     @Override
     public SaveResult saveComicStripWithResult(@lombok.NonNull ComicIdentifier comic,
@@ -387,93 +384,8 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
         return directory.delete();
     }
 
-    /**
-     * Purges comic strip images older than the specified number of days.
-     * Nothing calls this: strips are kept indefinitely.
-     */
-    @Override
-    public boolean purgeOldImages(@lombok.NonNull ComicIdentifier comic, int daysToKeep) {
-
-        LocalDate cutoffDate = LocalDate.now(clock).minusDays(daysToKeep);
-        File comicRoot = new File(String.format(COMBINE_PATH, getCacheRoot().toAbsolutePath(),
-                comic.getDirectoryName()));
-
-        if (!comicRoot.exists()) {
-            log.warn("Comic directory does not exist for {}", comic.getName());
-            return false;
-        }
-
-        // Get all year directories
-        File[] yearDirs = comicRoot.listFiles(File::isDirectory);
-        if (yearDirs == null) {
-            return true;
-        }
-
-        boolean success = true;
-
-        for (File yearDir : yearDirs) {
-            if (EXCLUDED_SYNOLOGY_DIR.equals(yearDir.getName())) {
-                continue;
-            }
-
-            File[] comicFiles = yearDir.listFiles(file -> file.isFile() && file.getName().endsWith(".png"));
-            if (comicFiles == null) {
-                continue;
-            }
-
-            for (File comicFile : comicFiles) {
-                try {
-                    String filename = ImageUtils.stripExtension(comicFile.getName());
-                    LocalDate comicDate = LocalDate.parse(filename, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-
-                    if (comicDate.isBefore(cutoffDate)) {
-                        if (comicFile.delete()) {
-                            // Update the index to remove the deleted date
-                            comicIndexService.removeDateFromIndex(comic.getId(), comic.getName(), comicDate);
-                        } else {
-                            log.error("Failed to delete old comic file: {}", comicFile.getAbsolutePath());
-                            success = false;
-                        }
-                    }
-                } catch (Exception e) {
-                    log.warn("Skipping {} while purging old images: {}", comicFile.getAbsolutePath(), e.toString());
-                }
-            }
-
-            // Delete year directory if it's empty
-            File[] remainingFiles = yearDir.listFiles();
-            if (remainingFiles != null && remainingFiles.length == 0) {
-                if (!yearDir.delete()) {
-                    log.error("Failed to delete empty year directory: {}", yearDir.getAbsolutePath());
-                    success = false;
-                }
-            }
-        }
-
-        return success;
-    }
-
     @Override
     public Path getCacheRoot() {
         return Path.of(cacheProperties.getLocation());
-    }
-
-    private long calculateDirectorySize(File directory) {
-        long size = 0;
-
-        File[] files = directory.listFiles();
-        if (files == null) {
-            return 0;
-        }
-
-        for (File file : files) {
-            if (file.isFile()) {
-                size += file.length();
-            } else if (file.isDirectory() && !EXCLUDED_SYNOLOGY_DIR.equals(file.getName())) {
-                size += calculateDirectorySize(file);
-            }
-        }
-
-        return size;
     }
 }

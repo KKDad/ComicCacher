@@ -38,13 +38,13 @@ import org.stapledon.engine.batch.ComicBackfillService.BackfillTask;
 import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
 import org.stapledon.engine.batch.ComicBackfillService.StripBackfillTask;
 import org.stapledon.engine.batch.config.ComicBackfillJobConfig;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripDownloadService;
 
 @ExtendWith(MockitoExtension.class)
 class ComicBackfillJobConfigTest {
 
     @Mock
-    private ManagementFacade managementFacade;
+    private StripDownloadService stripDownloads;
 
     @Mock
     private ComicBackfillService backfillService;
@@ -65,7 +65,7 @@ class ComicBackfillJobConfigTest {
 
     @BeforeEach
     void setUp() {
-        config = new ComicBackfillJobConfig(managementFacade, backfillService, backfillState);
+        config = new ComicBackfillJobConfig(stripDownloads, backfillService, backfillState);
         setField(config, "chunkSize", 10);
         setField(config, "delayBetweenComics", 0L); // No delay for tests
     }
@@ -129,7 +129,7 @@ class ComicBackfillJobConfigTest {
 
         ComicDownloadResult result = ComicDownloadResult.success(request, new byte[0]);
 
-        when(managementFacade.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(result));
 
         ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
@@ -138,7 +138,7 @@ class ComicBackfillJobConfigTest {
 
         assertThat(processedResult).isNotNull();
         assertThat(processedResult.isSuccessful()).isTrue();
-        verify(managementFacade).downloadComicForDate(comic, task.date(), true);
+        verify(stripDownloads).downloadComicForDate(comic, task.date(), true);
         verify(backfillState).recordSuccess(comic, task.date());
     }
 
@@ -148,7 +148,7 @@ class ComicBackfillJobConfigTest {
         BackfillTask task = new DateBackfillTask(comic, LocalDate.of(2025, 1, 1));
 
         // Return empty (comic already cached or couldn't be downloaded)
-        when(managementFacade.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.empty());
 
         ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
@@ -163,7 +163,7 @@ class ComicBackfillJobConfigTest {
         ComicItem comic = createComic(1, "Test Comic");
         BackfillTask task = new DateBackfillTask(comic, LocalDate.of(2025, 1, 1));
 
-        when(managementFacade.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
                 .thenThrow(new RuntimeException("Test exception"));
 
         ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
@@ -213,19 +213,19 @@ class ComicBackfillJobConfigTest {
         ComicItem freefall = createComic(1, "Freefall");
         freefall.setSource("freefall");
         ComicDownloadResult rateLimited = ComicDownloadResult.failure(request(freefall, LocalDate.of(2025, 1, 1)), "429", FailureKind.RATE_LIMITED);
-        when(managementFacade.downloadComicByStripNumber(freefall, 100)).thenReturn(Optional.of(rateLimited));
+        when(stripDownloads.downloadComicByStripNumber(freefall, 100)).thenReturn(Optional.of(rateLimited));
 
         ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
 
         assertThat(processor.process(new StripBackfillTask(freefall, 100)).isRateLimited()).isTrue();
         assertThat(processor.process(new StripBackfillTask(freefall, 99))).isNull();
-        verify(managementFacade, never()).downloadComicByStripNumber(freefall, 99);
+        verify(stripDownloads, never()).downloadComicByStripNumber(freefall, 99);
     }
 
     @Test
     void backfillTaskProcessor_stripExceptionIsCountedAsFailure() throws Exception {
         ComicItem comic = createComic(1, "Freefall");
-        when(managementFacade.downloadComicByStripNumber(comic, 42)).thenThrow(new IllegalStateException("boom"));
+        when(stripDownloads.downloadComicByStripNumber(comic, 42)).thenThrow(new IllegalStateException("boom"));
 
         ComicDownloadResult result = config.backfillTaskProcessor().process(new StripBackfillTask(comic, 42));
 
@@ -269,9 +269,9 @@ class ComicBackfillJobConfigTest {
         other.setSource("other-source");
         LocalDate date = LocalDate.of(2025, 1, 1);
 
-        when(managementFacade.downloadComicForDate(eq(first), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(eq(first), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(first, date), "429", FailureKind.RATE_LIMITED)));
-        when(managementFacade.downloadComicForDate(eq(other), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(eq(other), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.success(request(other, date), new byte[0])));
 
         ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
@@ -280,7 +280,7 @@ class ComicBackfillJobConfigTest {
         assertThat(processor.process(new DateBackfillTask(second, date))).isNull();
         assertThat(processor.process(new DateBackfillTask(other, date))).isNotNull();
 
-        verify(managementFacade, never()).downloadComicForDate(eq(second), any(LocalDate.class), anyBoolean());
+        verify(stripDownloads, never()).downloadComicForDate(eq(second), any(LocalDate.class), anyBoolean());
         verify(backfillState, never()).recordUnavailable(any(), any(), any());
     }
 
@@ -292,10 +292,10 @@ class ComicBackfillJobConfigTest {
         ComicItem other = createComic(5, "Other");
         other.setSource("other-source");
         for (ComicItem comic : blocked) {
-            when(managementFacade.downloadComicForDate(eq(comic), any(LocalDate.class), anyBoolean()))
+            when(stripDownloads.downloadComicForDate(eq(comic), any(LocalDate.class), anyBoolean()))
                     .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, date), "403", FailureKind.BLOCKED, 403)));
         }
-        when(managementFacade.downloadComicForDate(eq(other), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(eq(other), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.success(request(other, date), new byte[0])));
 
         ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
@@ -306,7 +306,7 @@ class ComicBackfillJobConfigTest {
         assertThat(processor.process(new DateBackfillTask(fourth, date))).isNull();
         assertThat(processor.process(new DateBackfillTask(other, date))).isNotNull();
 
-        verify(managementFacade, never()).downloadComicForDate(eq(fourth), any(LocalDate.class), anyBoolean());
+        verify(stripDownloads, never()).downloadComicForDate(eq(fourth), any(LocalDate.class), anyBoolean());
         verify(backfillState, never()).recordUnavailable(any(), any(), any());
     }
 
@@ -315,9 +315,9 @@ class ComicBackfillJobConfigTest {
         LocalDate date = LocalDate.of(2025, 1, 1);
         ComicItem blocked = createComic(1, "Blocked");
         ComicItem fine = createComic(2, "Fine");
-        when(managementFacade.downloadComicForDate(eq(blocked), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(eq(blocked), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(blocked, date), "403", FailureKind.BLOCKED, 403)));
-        when(managementFacade.downloadComicForDate(eq(fine), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(eq(fine), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.success(request(fine, date), new byte[0])));
 
         ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
@@ -327,27 +327,27 @@ class ComicBackfillJobConfigTest {
         processor.process(new DateBackfillTask(blocked, date.plusDays(2)));
         processor.process(new DateBackfillTask(blocked, date.plusDays(3)));
 
-        verify(managementFacade, times(4)).downloadComicForDate(eq(blocked), any(LocalDate.class), anyBoolean());
+        verify(stripDownloads, times(4)).downloadComicForDate(eq(blocked), any(LocalDate.class), anyBoolean());
     }
 
     @Test
     void backfillTaskProcessor_newRunStartsWithNoStoppedSources() throws Exception {
         ComicItem comic = createComic(1, "Comic");
         LocalDate date = LocalDate.of(2025, 1, 1);
-        when(managementFacade.downloadComicForDate(eq(comic), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(eq(comic), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, date), "429", FailureKind.RATE_LIMITED)));
 
         config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
         config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
 
-        verify(managementFacade, times(2)).downloadComicForDate(eq(comic), any(LocalDate.class), anyBoolean());
+        verify(stripDownloads, times(2)).downloadComicForDate(eq(comic), any(LocalDate.class), anyBoolean());
     }
 
     @Test
     void backfillTaskProcessor_recordsUnavailableResults() throws Exception {
         ComicItem comic = createComic(1, "Comic");
         LocalDate date = LocalDate.of(2025, 1, 1);
-        when(managementFacade.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, date), "empty", FailureKind.UNAVAILABLE)));
 
         config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
@@ -362,7 +362,7 @@ class ComicBackfillJobConfigTest {
         LocalDate date = LocalDate.of(2025, 1, 1);
         ComicDownloadResult duplicate = ComicDownloadResult.success(request(comic, date), new byte[0]).toBuilder()
                 .saveOutcome(SaveResult.Outcome.DUPLICATE_SKIPPED).build();
-        when(managementFacade.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean())).thenReturn(Optional.of(duplicate));
+        when(stripDownloads.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean())).thenReturn(Optional.of(duplicate));
 
         config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
 
@@ -374,7 +374,7 @@ class ComicBackfillJobConfigTest {
     void backfillTaskProcessor_ignoresTransientErrors() throws Exception {
         ComicItem comic = createComic(1, "Comic");
         LocalDate date = LocalDate.of(2025, 1, 1);
-        when(managementFacade.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
+        when(stripDownloads.downloadComicForDate(any(ComicItem.class), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, date), "timeout", FailureKind.ERROR)));
 
         config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));

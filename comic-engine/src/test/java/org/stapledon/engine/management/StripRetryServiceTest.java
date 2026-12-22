@@ -42,7 +42,9 @@ class StripRetryServiceTest {
     private static final ComicItem COMIC = ComicItem.builder().id(-7).name("Daily").source("gocomics").build();
 
     @Mock
-    private ManagementFacade comics;
+    private ComicRecordService comics;
+    @Mock
+    private StripDownloadService stripDownloads;
     @Mock
     private ComicStorageFacade storageFacade;
     @Mock
@@ -57,7 +59,7 @@ class StripRetryServiceTest {
     }
 
     private StripRetryService service(Executor executor) {
-        return new StripRetryService(comics, storageFacade, downloaderFacade, executor, CLOCK);
+        return new StripRetryService(comics, stripDownloads, storageFacade, downloaderFacade, executor, CLOCK);
     }
 
     @Test
@@ -122,19 +124,19 @@ class StripRetryServiceTest {
     @MethodSource("downloadResults")
     void downloadsFailingFastAndClearsPending(Optional<ComicDownloadResult> result) {
         when(comics.getComic(-7)).thenReturn(Optional.of(COMIC));
-        when(comics.downloadComicForDate(COMIC, DATE, true)).thenReturn(result);
+        when(stripDownloads.downloadComicForDate(COMIC, DATE, true)).thenReturn(result);
         service.request(-7, DATE);
 
         queued.getFirst().run();
 
-        verify(comics).downloadComicForDate(COMIC, DATE, true);
+        verify(stripDownloads).downloadComicForDate(COMIC, DATE, true);
         assertThat(service.isPending(-7, DATE)).isFalse();
     }
 
     @Test
     void clearsPendingAfterAnException() {
         when(comics.getComic(-7)).thenReturn(Optional.of(COMIC));
-        when(comics.downloadComicForDate(COMIC, DATE, true)).thenThrow(new IllegalStateException("boom"));
+        when(stripDownloads.downloadComicForDate(COMIC, DATE, true)).thenThrow(new IllegalStateException("boom"));
         service.request(-7, DATE);
 
         queued.getFirst().run();
@@ -159,6 +161,6 @@ class StripRetryServiceTest {
         assertThat(rejected).hasSize(attempts);
         assertThat(full.isPending(-7, DATE)).isFalse();
         verify(comics, times(attempts)).getComic(-7);
-        verify(comics, never()).downloadComicForDate(COMIC, DATE, true);
+        verify(stripDownloads, never()).downloadComicForDate(COMIC, DATE, true);
     }
 }

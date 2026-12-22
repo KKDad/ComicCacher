@@ -4,7 +4,6 @@ import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicSaveData;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.SaveResult;
-import org.stapledon.common.dto.StripText;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -22,41 +21,11 @@ public interface ComicStorageFacade {
     /**
      * Saves a comic strip image with detailed result information.
      * <p>
-     * This is the primary save method. The other overloads delegate to it.
      * Implementations provide validation, duplicate detection, metadata capture,
      * and index updates.
      * </p>
      */
     SaveResult saveComicStripWithResult(ComicIdentifier comic, LocalDate date, ComicSaveData data);
-
-    /**
-     * Saves a comic strip image with detailed result information.
-     * <p>
-     * Convenience overload that wraps raw image data into a {@link ComicSaveData}.
-     * </p>
-     */
-    default SaveResult saveComicStripWithResult(ComicIdentifier comic, LocalDate date, byte[] imageData) {
-        return saveComicStripWithResult(comic, date, ComicSaveData.builder().imageData(imageData).build());
-    }
-
-    /**
-     * Saves a comic strip image with its transcript and alt text.
-     * <p>
-     * Convenience overload that wraps image data and text into a {@link ComicSaveData}.
-     * </p>
-     */
-    default SaveResult saveComicStripWithResult(ComicIdentifier comic, LocalDate date, byte[] imageData,
-                                                 StripText text) {
-        return saveComicStripWithResult(comic, date,
-                ComicSaveData.builder().imageData(imageData).text(text).build());
-    }
-
-    /**
-     * Like {@link #saveComicStripWithResult(ComicIdentifier, LocalDate, byte[])}, reduced to whether the strip is now stored (saved, or a duplicate skipped).
-     */
-    default boolean saveComicStrip(ComicIdentifier comic, LocalDate date, byte[] imageData) {
-        return saveComicStripWithResult(comic, date, imageData).isSuccess();
-    }
 
     boolean saveAvatar(ComicIdentifier comic, byte[] imageData);
 
@@ -99,8 +68,6 @@ public interface ComicStorageFacade {
      * when the comic could not be removed, in which case all of it is still there.
      */
     boolean deleteComic(ComicIdentifier comic);
-
-    boolean purgeOldImages(ComicIdentifier comic, int daysToKeep);
 
     Path getCacheRoot();
 

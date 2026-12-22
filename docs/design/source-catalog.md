@@ -99,7 +99,7 @@ A comic's start is where its archive begins at the source:
   - for a few comics per source in each `SourceCatalogJob` run.
 
   It is recorded on the catalog entry, and saved on the comic unless an admin set the start. The Start date dialog then shows **The source says …**, with a button to use it.
-- **Correction:** every comic write goes through `ComicManagementFacade.persist`. A stored strip older than `sourceStartDate`, or with a lower number than `firstStripNumber`, proves the value wrong, so it is moved back. This applies even to a value an admin set. The correction logs `Start date for … corrected` at WARN, plus an `AUDIT` line.
+- **Correction:** a stored strip older than `sourceStartDate`, or with a lower number than `firstStripNumber`, proves the value wrong, so it is moved back. The date is checked on every comic write (`ComicRecordService.persist`), the number when a strip is saved (`StripDownloadService`). This applies even to a value an admin set. The correction logs `Start date for … corrected` at WARN, plus an `AUDIT` line.
 
 ## Visibility
 

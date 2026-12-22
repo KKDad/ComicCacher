@@ -13,7 +13,7 @@ import org.stapledon.api.dto.payload.MutationPayloads.UpdateDisplaySettingsPaylo
 import org.stapledon.api.dto.payload.MutationPayloads.UpdateLastReadPayload;
 import org.stapledon.api.dto.preference.UserPreference;
 import org.stapledon.core.preference.service.PreferenceService;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -33,7 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 public class PreferenceResolver {
 
     private final PreferenceService preferenceService;
-    private final ManagementFacade comicManagementFacade;
+    private final ComicRecordService comicRecords;
     private final ComicVisibility visibility;
 
     // =========================================================================
@@ -85,7 +85,7 @@ public class PreferenceResolver {
 
     /** A comic id the caller may see; ids of comics that no longer exist pass, as before. */
     private boolean isVisible(int comicId) {
-        return comicManagementFacade.getComic(comicId).map(visibility::canSee).orElse(true);
+        return comicRecords.getComic(comicId).map(visibility::canSee).orElse(true);
     }
 
     // =========================================================================

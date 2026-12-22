@@ -21,7 +21,7 @@ import org.stapledon.common.util.LogContext;
 import org.stapledon.engine.downloader.DownloadFailure;
 import org.stapledon.engine.downloader.DownloaderConstants;
 import org.stapledon.engine.downloader.RateLimitedException;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.SourceCatalogState.SourceEntries;
 
 /**
@@ -38,7 +38,7 @@ public class CatalogDetailsService {
 
     private final SourceRegistry sources;
     private final SourceCatalogRepository repository;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
     private final Clock clock;
 
     /**

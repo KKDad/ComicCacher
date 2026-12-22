@@ -44,6 +44,7 @@ import java.util.stream.Stream;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.service.AnalysisService;
 import org.stapledon.common.service.ComicConfigurationService;
+import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.common.service.ValidationService;
 import org.stapledon.engine.batch.BackfillStateService;
 import org.stapledon.engine.batch.BatchExecutionHistory;
@@ -54,7 +55,8 @@ import org.stapledon.engine.batch.StripTextMigrationService;
 import org.stapledon.engine.batch.config.AvatarBackfillJobConfig;
 import org.stapledon.engine.batch.logging.BatchJobLogService;
 import org.stapledon.engine.health.SchedulerHealthCheck;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicAvatarService;
+import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.promotion.DevPromotionService;
 import org.stapledon.engine.source.CatalogDetailsService;
 import org.stapledon.engine.source.CatalogRefreshService;
@@ -189,11 +191,13 @@ class SchedulerTriggersTest {
 
     private static ApplicationContextRunner jobContext() {
         List<String> keys = jobKeys().toList();
-        return withMocks(new ApplicationContextRunner(), AnalysisService.class, BackfillStateService.class, BatchExecutionHistory.class, BatchJobLogService.class, CacheProperties.class,
-                CatalogDetailsService.class, CatalogRefreshService.class, CatalogThumbnailService.class, ComicBackfillService.class, ComicConfigurationService.class,
-                DevPromotionService.class, ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class, ManagementFacade.class,
-                MetricsArchiveService.class, PlatformTransactionManager.class, SchedulerStateService.class, SourceRegistry.class,
-                StartDetectionService.class, StripTextMigrationService.class, ValidationService.class)
+        return withMocks(new ApplicationContextRunner(), AnalysisService.class, BackfillStateService.class, BatchExecutionHistory.class,
+                BatchJobLogService.class, CacheProperties.class, CatalogDetailsService.class, CatalogRefreshService.class,
+                CatalogThumbnailService.class, ComicAvatarService.class, ComicBackfillService.class, ComicConfigurationService.class,
+                DevPromotionService.class, ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class,
+                MetricsArchiveService.class, PlatformTransactionManager.class, RetrievalStatusService.class, SchedulerStateService.class,
+                SourceRegistry.class, StartDetectionService.class, StripDownloadService.class, StripTextMigrationService.class,
+                ValidationService.class)
                 .withBean(Clock.class, Clock::systemUTC)
                 .withConfiguration(AutoConfigurations.of(TaskSchedulingAutoConfiguration.class))
                 .withUserConfiguration(JobConfigurations.class)

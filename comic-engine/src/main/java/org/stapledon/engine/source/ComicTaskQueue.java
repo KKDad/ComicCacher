@@ -11,7 +11,7 @@ import java.util.concurrent.Executor;
 
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.util.LogContext;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 
 /**
  * One kind of background work on configured comics: queues it on a shared executor, at most once per comic at a time. Each service that queues work has
@@ -22,7 +22,7 @@ import org.stapledon.engine.management.ManagementFacade;
 class ComicTaskQueue {
 
     private final Executor executor;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
 
     private final Set<Integer> pending = ConcurrentHashMap.newKeySet();
 

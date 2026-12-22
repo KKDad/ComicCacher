@@ -11,7 +11,7 @@ import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.engine.batch.BatchJobMonitoringService;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
 import org.stapledon.engine.downloader.DownloaderFacade;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripRetryService;
 
 import java.time.Clock;
@@ -43,7 +43,7 @@ public class RetrievalHealthService {
     /** The scheduled daily download job; its latest run decides whether today is still pending. */
     public static final String DAILY_JOB = "ComicDownloadJob";
 
-    private final ManagementFacade managementFacade;
+    private final ComicRecordService comicRecords;
     private final ComicStorageFacade storageFacade;
     private final RetrievalStatusService retrievalStatusService;
     private final BatchJobMonitoringService monitoringService;
@@ -52,10 +52,10 @@ public class RetrievalHealthService {
     private final Clock clock;
     private final int retentionDays;
 
-    public RetrievalHealthService(ManagementFacade managementFacade, ComicStorageFacade storageFacade,
+    public RetrievalHealthService(ComicRecordService comicRecords, ComicStorageFacade storageFacade,
             RetrievalStatusService retrievalStatusService, BatchJobMonitoringService monitoringService,
             DownloaderFacade downloaderFacade, StripRetryService stripRetryService, Clock clock, @Value("${batch.record-purge.days-to-keep:30}") int retentionDays) {
-        this.managementFacade = managementFacade;
+        this.comicRecords = comicRecords;
         this.storageFacade = storageFacade;
         this.retrievalStatusService = retrievalStatusService;
         this.monitoringService = monitoringService;
@@ -120,7 +120,7 @@ public class RetrievalHealthService {
         List<ComicRetrievalRecord> records = retrievalStatusService.getRetrievalRecords(null, null, null, null, Integer.MAX_VALUE);
         RecordIndex index = new RecordIndex(records);
 
-        List<ComicItem> comics = managementFacade.getAllComics();
+        List<ComicItem> comics = comicRecords.getAllComics();
         Map<Integer, List<LocalDate>> datesByComic = new HashMap<>();
         Map<String, ComicItem> comicsByName = new HashMap<>();
         List<ComicRetrievalHealth> comicHealth = new ArrayList<>(comics.size());
