@@ -51,7 +51,7 @@ The `Comic` type also has fields for the page:
 | Mutation | Role | Description |
 |----------|------|-------------|
 | `refreshSourceCatalog(source)` | ADMIN | Runs `SourceCatalogJob` for the source with `force=true`. Returns `TriggerBatchJobPayload`; an error when the source has no catalog or is already refreshing |
-| `addComicFromCatalog(input: { source, identifier, active = true, enabled = true })` | ADMIN | Configures a catalog comic with defaults: its catalog name and author, `sourceIdentifier` = the identifier, daily, and the catalog's start. Queues its avatar and, when no start is known, start detection. Errors use `VALIDATION_ERROR` (unknown entry, already configured, name taken) |
+| `addComicFromCatalog(input: { source, identifier, active = true, enabled = true })` | ADMIN | Configures a catalog comic with defaults: its catalog name and author, `sourceIdentifier` = the identifier, the source's publication days (daily when it names none), and the catalog's start. Queues its avatar and, when no start is known, start detection. Errors use `VALIDATION_ERROR` (unknown entry, already configured, name taken) |
 | `fetchComicAvatar(id)` | ADMIN | Queues an avatar download. `QueueComicTaskPayload { queued, comic, errors }` |
 | `detectComicStart(id)` | ADMIN | Queues reading the comic's start from its source |
 | `requestCatalogThumbnails(source, identifiers)` | OPERATOR | Queues thumbnail downloads, at most 100 per call. Returns `{ queued }`, the number newly queued |

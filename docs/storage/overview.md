@@ -38,7 +38,7 @@ Examples:
 | `Adam At Home` | `AdamAtHome` |
 | `Calvin and Hobbes` | `CalvinandHobbes` |
 | `null` or `""` | `comic_42` (where 42 is the comic ID) |
-| `../../etc/passwd` | `comic_42` (fails pattern validation) |
+| `../../etc/passwd` | `comic_42` (contains a path separator) |
 
 ## Avatar Path
 
@@ -58,9 +58,7 @@ NfsFileOperations.atomicWrite(target, content)
   -> Files.move(tmp, target, ATOMIC_MOVE, REPLACE_EXISTING)
 ```
 
-This pattern is used by: `ComicIndexService`, `JsonBatchExecutionTracker`, `JsonRetrievalStatusRepository`, `DuplicateImageHashRepository`, `ImageMetadataRepository`, and `AccessMetricsRepository`.
-
-`ApplicationConfigurationFacade` (`comics.json`, `users.json`, `preferences.json`), `SchedulerStateService`, `BackfillStateService`, `SourceCatalogRepository`, `CatalogThumbnailService` and `MetricsArchiver` write the same way. Nothing writes JSON to the cache without it.
+Nothing writes JSON to the cache without it. Strip images and catalog thumbnails are written the same way.
 
 ## Non-Comic Directories
 

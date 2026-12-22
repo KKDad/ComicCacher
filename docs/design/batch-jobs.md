@@ -58,7 +58,7 @@ public PeriodicJobScheduler(
     JobOperator jobOperator)
 ```
 
-Available infrastructure for fixed-delay jobs. Currently unused -- all 6 jobs use `DailyJobScheduler`.
+Available infrastructure for fixed-delay jobs. Currently unused -- every job uses `DailyJobScheduler`.
 
 ### JsonBatchExecutionTracker
 
@@ -86,14 +86,16 @@ Listens for `ApplicationReadyEvent` (ordered at 100) to check for missed job exe
 
 ### SchedulerTriggers
 
-Centralized `@Component` that holds `@Scheduled` methods for all 6 jobs. Each method delegates to the corresponding `DailyJobScheduler.executeScheduled()`. Individual triggers are gated by `@ConditionalOnProperty`.
+Centralized `@Component` that holds a `@Scheduled` method per job, each delegating to the job's `DailyJobScheduler.executeScheduled()`.
+
+**Known limitation:** its constructor needs every job's scheduler bean, so setting `batch.<job-key>.enabled=false` for any one job stops the application from starting. The exception is `batch.comic-download.enabled=false`, which removes `SchedulerTriggers` itself, so no job runs on schedule. The `@ConditionalOnProperty` on each trigger method has no effect (Spring only evaluates it on beans). To stop one job, pause its scheduler (`toggleJobScheduler`).
 
 ### BatchJobBaseConfig
 
 Constants class containing:
 
 - `KNOWN_JOBS` set (used by health checks to detect missing/unexpected schedulers)
-- `PropertyKeys` inner class with property key constants
+- `PropertyKeys` inner class with property key constants (only its own test reads them)
 
 ## Job Configurations
 
@@ -107,11 +109,11 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 
 **Pattern:** Chunk-oriented (Reader/Processor/Writer) with chunk size 1.
 
-- **Reader:** `ListItemReader<LocalDate>` providing `LocalDate.now()`
-- **Processor:** Calls `managementFacade.updateComicsForDate(date)` which iterates all active comics, filters by publication day, and downloads each strip
+- **Reader:** `ListItemReader<LocalDate>` providing `LocalDate.now(clock)`, today in `batch.timezone`
+- **Processor:** Calls `managementFacade.updateComicsForDate(date, source)` (the optional `source` job parameter limits it to one source), which iterates all active comics, filters by publication day, and downloads each strip
 - **Writer:** Logs success/failure per comic
 
-**Data source:** `ManagementFacade` -> `DownloaderFacade` -> GoComics/ComicsKingdom web scraping
+**Data source:** `ManagementFacade` -> `DownloaderFacade` -> each source's strategy
 
 ### ComicBackfillJob
 
@@ -130,7 +132,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 - **Reader:** `ListItemReader<BackfillTask>` from `ComicBackfillService.findMissingStrips()` (step-scoped, evaluated at job run time). Per source, up to `max-per-run` tasks (capped by what's left of the optional `max-per-day`):
   1. **Recent pass:** the last `recent-days` (default 7) days, newest first, across every comic.
   2. **History pass:** older gaps, round-robin one per comic per round, so comics early in the alphabet can't take the whole budget.
-- **Processor:** Calls `managementFacade.downloadComicForDate(comic, date, true)` per task, with a delay between downloads (`batch.comic-backfill.delay-between-comics-ms`, 10000 ms in `application.properties`). The `true` makes an HTTP 429 fail at once. The source still backs off through `SourceThrottleService`, and the processor skips that source's remaining tasks for the rest of the run. Strip-number tasks (Freefall) stop the same way on a 429.
+- **Processor:** Calls `managementFacade.downloadComicForDate(comic, date, true)` per task, with a delay between downloads (`batch.comic-backfill.delay-between-comics-ms`, 10000 ms in `application.properties`). The `true` makes an HTTP 429 fail at once. The source still backs off through `SourceThrottleService`, and the processor skips that source's remaining tasks for the rest of the run. Strip-number tasks (indexed sources) stop the same way on a 429.
 - **Writer:** Logs per-chunk success, duplicate and failure counts, then flushes `BackfillStateService` (also flushed when the step ends)
 - **Job parameters:** `source` (filter; options come from `SourceRegistry`), `comic` (a comic id, to backfill just that comic; the Sources page uses it), `resetState=true` (forget learned state before the run)
 - **Scan floor:** a comic's dates are scanned back to the latest of the source's `max-days-back`, the comic's start, and any learned horizon. The start is the comic's `sourceStartDate` when known, otherwise the oldest stored strip, so a known start lets backfill reach further back than what is stored (see [start dates](source-catalog.md#start-dates)).
@@ -154,7 +156,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 **Pattern:** Tasklet (single step).
 
 - Delegates to `managementFacade.downloadMissingAvatars()`
-- Configurable delay between downloads (`batch.avatar-backfill.delay-between-downloads-ms`, default 2000ms)
+- Requests are paced by the source's throttle. `batch.avatar-backfill.delay-between-downloads-ms` (2000) is only logged, not applied
 
 **Data source:** `ManagementFacade` -> `DownloaderFacade` avatar download
 
@@ -181,11 +183,11 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 
 **Pattern:** Tasklet (single step), delegating to `DevPromotionService`.
 
-- Runs at 07:00, after dev's 06:00 download and before prod's own (07:30), so on most days prod's download finds every strip already cached
+- Runs at 07:00, after dev's 06:00 download and before prod's own (07:30, set in `utils/prod/docker-compose.yml`), so on most days prod's download finds every strip already cached
 - Parameters: `days` (default `batch.promote-from-dev.days`, 1 = today only; at most `comics.promotion.max-days`, 7), `source` (one source, or `ALL`) and `comic` (prod's comic id). A larger `days` fails the run at once
 - Reads dev's manifest for the window, then for each comic enabled on prod that matches on source and source identifier (the two instances number comics separately), fetches each strip prod has no file for and saves it with `ComicStorageFacade.saveComicStripWithResult`. That validates it, skips duplicates and writes the date index, image hashes and metadata sidecar (with dev's transcript and alt text), as a download would. A strip already on disk is never fetched or overwritten
 - Raises the comic's `oldest` / `newest` in `comics.json` to cover what it saved
-- Indexed sources (Freefall) are left out: their strip numbers aren't in the manifest, and prod's own download tracks them
+- Indexed sources are left out: their strip numbers aren't in the manifest, and prod's own download tracks them
 - Only prod sets `comics.promotion.source-url`; elsewhere scheduled and startup makeup runs are skipped by its precondition and a manual run does nothing. The job stays registered on dev rather than being switched off, since `SchedulerHealthCheck` reports a known job with no scheduler as down
 - Dev unreachable or rejecting the token fails the run. A strip that can't be fetched or saved is logged at WARN and counted; the rest go on, and the step fails at the end so the batch history shows it. One INFO line sums up each run: `Promoted 46 strips from http://comics-api-dev:8888 for 2026-10-01 to 2026-10-01 (comics=46 already-here=0 duplicate=0 failed=0 not-here=3) in 9120ms`
 
@@ -193,7 +195,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 
 ### ImageMetadataBackfillJob
 
-**Purpose:** Recalculates image dimensions and format metadata for existing images that lack metadata files, then moves xkcd's alt text out of the transcript in sidecars written before strips had alt text.
+**Purpose:** Adds the metadata file (dimensions, format, color mode) to stored images that lack one, then moves xkcd's alt text out of the transcript in sidecars written before strips had alt text.
 
 **Config class:** `ImageMetadataBackfillJobConfig`
 
@@ -240,16 +242,16 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 
 | Job | Pattern | Default Cron | Enabled Default | Data Source | Key Dependencies |
 |-----|---------|-------------|----------------|-------------|-----------------|
-| ComicDownloadJob | Chunk (R/P/W) | `0 0 6 * * ?` | `true` | Web scraping (GoComics, ComicsKingdom) | `ManagementFacade` |
+| ComicDownloadJob | Chunk (R/P/W) | `0 0 6 * * ?` | `true` | Every source, by its own strategy | `ManagementFacade` |
 | ComicBackfillJob | Chunk (R/P/W) | `0 30 7-19/2 * * ?` (several runs a day) | `true` | `ComicBackfillService` gap detection | `ManagementFacade`, `ComicBackfillService` |
 | AvatarBackfillJob | Tasklet | `0 15 7 * * ?` | `true` | Web scraping (avatar pages) | `ManagementFacade` |
-| ImageMetadataBackfillJob | Tasklet | `0 30 6 * * ?` | `true` | Filesystem walk | `ValidationService`, `AnalysisService`, `ImageMetadataRepository` |
+| ImageMetadataBackfillJob | Tasklet (2 steps) | `0 30 6 * * ?` | `true` | Filesystem walk | `ValidationService`, `AnalysisService`, `ImageMetadataRepository` |
 | MetricsArchiveJob | Tasklet | `0 30 6 * * ?` | `true` | Combined metrics built on demand | `MetricsArchiveService` |
 | PromoteFromDevJob | Tasklet | `0 0 7 * * ?` (skipped where `comics.promotion.source-url` isn't set) | `true` | Dev instance's promotion endpoints | `DevPromotionService`, `ComicStorageFacade` |
 | RetrievalRecordPurgeJob | Tasklet (2 steps) | `0 45 6 * * ?` | `true` | JSON retrieval records, batch log files | `ManagementFacade`, `BatchJobLogService` |
 | SourceCatalogJob | Tasklet | `0 0 5 * * ?` (runs only when a catalog, details or thumbnails are due) | `true` | Source catalogs (A–Z page, WordPress API) | `SourceCatalogService`, `CatalogThumbnailService` |
 
-All jobs run in `batch.timezone` (`America/Toronto`), whatever the JVM's zone (UTC in the containers). Cron expressions are configurable via `batch.<job-key>.cron` properties. Code that needs today's date injects the application `Clock` (see Time Handling Rules in `CLAUDE.md`).
+All jobs run in `batch.timezone` (`America/Toronto`), whatever the JVM's zone (UTC in the containers). Cron expressions are configurable via `batch.<job-key>.cron` properties; the table shows the defaults in `application.properties`, and prod's compose file overrides some. Code that needs today's date injects the application `Clock` (see Time Handling Rules in `CLAUDE.md`).
 
 ## Execution Flow
 

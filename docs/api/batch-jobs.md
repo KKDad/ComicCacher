@@ -216,7 +216,7 @@ query {
 
 ```graphql
 query {
-  batchJobLog(executionId: 1234, jobName: "comicRetrievalJob")
+  batchJobLog(executionId: 1234, jobName: "ComicDownloadJob")
 }
 ```
 
@@ -228,7 +228,7 @@ The trigger mutations start the job in the background and return at once: `batch
 
 ### triggerBatchJob
 
-Trigger a batch job for comic retrieval.
+Trigger `ComicDownloadJob`. The same as `triggerJob(jobName: "ComicDownloadJob")`.
 
 ```graphql
 mutation {
@@ -261,7 +261,7 @@ mutation {
 
 ### triggerBackfillJob
 
-Trigger a backfill job to retrieve missing comics.
+Trigger `ComicBackfillJob`. The same as `triggerJob(jobName: "ComicBackfillJob")`.
 
 ```graphql
 mutation {
@@ -293,11 +293,11 @@ mutation {
 
 ### triggerJob
 
-Trigger any batch job by name.
+Trigger any batch job by name, with optional job parameters.
 
 ```graphql
 mutation {
-  triggerJob(jobName: String!): TriggerBatchJobPayload!
+  triggerJob(jobName: String!, parameters: JSON): TriggerBatchJobPayload!
 }
 ```
 
@@ -306,12 +306,13 @@ mutation {
 | Parameter | Type | Description |
 |---|---|---|
 | `jobName` | `String!` | Name of the batch job to trigger |
+| `parameters` | `JSON` | Job parameters as key-value pairs. Each job lists the ones it takes in `batchSchedulers { availableParameters }` |
 
 **Returns:** `TriggerBatchJobPayload!` -- `{ batchJob: BatchJob, errors: [UserError!]! }`
 
 ```graphql
 mutation {
-  triggerJob(jobName: "comicRetrievalJob") {
+  triggerJob(jobName: "ComicBackfillJob", parameters: { source: "gocomics" }) {
     batchJob {
       executionId
       status
@@ -369,7 +370,7 @@ mutation {
 | Field | Type | Description |
 |---|---|---|
 | `executionId` | `Int!` | Unique execution ID |
-| `jobName` | `String!` | Job name (e.g., "comicRetrievalJob") |
+| `jobName` | `String!` | Job name (e.g., "ComicDownloadJob") |
 | `status` | `BatchStatusEnum!` | Execution status |
 | `startTime` | `DateTime!` | When the job started |
 | `endTime` | `DateTime` | When the job ended (null if running) |

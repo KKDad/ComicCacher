@@ -68,7 +68,7 @@ Prevents saving the same comic strip multiple times within the same year by comp
 
 ### Deduplication Logic
 
-1. Check if duplicate detection is enabled (`comics.cache.duplicateDetectionEnabled` property). If disabled, return `unique`.
+1. Check if duplicate detection is enabled (`comics.cache.duplicate-detection-enabled`). If disabled, return `unique`.
 2. Calculate hash of incoming image using the configured algorithm via `ImageHasherFactory.getImageHasher()`.
 3. Search the year-scoped hash cache via `DuplicateHashCacheService.findByHash(comicId, comicName, year, hash)`.
 4. If a matching hash exists:
@@ -78,7 +78,7 @@ Prevents saving the same comic strip multiple times within the same year by comp
 
 ### Hash Algorithms
 
-Configurable via `comics.cache.hashAlgorithm` property (in `CacheProperties`). The `ImageHasherFactory` selects the implementation at runtime.
+Configurable via `comics.cache.hash-algorithm` (in `CacheProperties`), default `DIFFERENCE_HASH`. The `ImageHasherFactory` selects the implementation at runtime.
 
 | Algorithm | Class | Type | Output | Behavior |
 |-----------|-------|------|--------|----------|
@@ -123,13 +123,14 @@ Uses random pixel sampling to classify images:
 
 ### Output
 
-Returns an `ImageMetadata` record containing:
+Returns an `ImageMetadata` containing:
 - `comicId`, `comicName`, `filePath`
 - `format`, `width`, `height`, `sizeInBytes` (from Layer 1 validation)
 - `colorMode` (`COLOR`, `GRAYSCALE`, `UNKNOWN`)
 - `samplePercentage` used
 - `captureTimestamp` (OffsetDateTime)
-- `sourceUrl` (if available)
+- `sourceUrl` (not set for downloaded strips today)
+- `transcript` and `altText`, when the source gave them
 
 Metadata is persisted by `ImageMetadataRepository`.
 
@@ -143,7 +144,8 @@ All three layers are orchestrated by `FileSystemComicStorageFacade.saveComicStri
 3. File write to disk
 4. Hash cache update                                          -- non-critical
 5. Index update                                               -- CRITICAL (rollback on failure)
-6. Layer 3: analyzeImage() + saveMetadata()                   -- non-critical
+6. Strip-number index, for indexed comics                     -- non-critical
+7. Layer 3: analyzeImage() + saveMetadata()                   -- non-critical
 ```
 
-Layer 1 is also invoked independently during download in `AbstractComicDownloaderStrategy.downloadComic()` to reject invalid images before they reach the storage layer.
+Layer 1 is also invoked independently during download, through `AbstractComicDownloaderStrategy.validateImage()`, to reject invalid images before they reach the storage layer.

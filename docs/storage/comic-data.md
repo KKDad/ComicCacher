@@ -18,7 +18,7 @@ Each comic has its own directory under the cache root. Within that directory, st
 
 ## Strip Images
 
-Strip images are stored as PNG files named by date in ISO-8601 format.
+Strip images are named by date in ISO-8601 format. The name always ends in `.png`, but the bytes are stored as the source sent them, so a file can hold a JPEG, GIF or WebP; the sidecar's `format` says which.
 
 - **Path pattern:** `{CacheRoot}/{ComicDirName}/{yyyy}/{yyyy-MM-dd}.png`
 - **Naming:** `DateTimeFormatter.ofPattern("yyyy-MM-dd")` for the filename, `DateTimeFormatter.ofPattern("yyyy")` for the year directory
@@ -31,9 +31,10 @@ Strip images are stored as PNG files named by date in ISO-8601 format.
 2. Check for duplicates via `DuplicateValidationService`
 3. Create `{ComicDirName}/{year}/` directory if needed
 4. Write image bytes to `{yyyy-MM-dd}.png`
-5. **CRITICAL:** Update `available-dates.json` via `ComicIndexService.addDateToIndex()` -- if this fails, the image file is deleted to maintain consistency
-6. Add hash to `image-hashes.json` via `DuplicateHashCacheService` (non-critical)
-7. Analyze and save metadata sidecar `{yyyy-MM-dd}.json` via `ImageMetadataRepository` (non-critical)
+5. Add hash to `image-hashes.json` via `DuplicateHashCacheService` (non-critical)
+6. **CRITICAL:** Update `available-dates.json` via `ComicIndexService.addDateToIndex()` -- if this fails, the image file is deleted to maintain consistency
+7. For indexed comics, record the strip number via `ComicIndexService.addStripNumberToIndex()` (non-critical)
+8. Analyze and save metadata sidecar `{yyyy-MM-dd}.json` via `ImageMetadataRepository` (non-critical)
 
 ---
 
@@ -99,7 +100,7 @@ Load sequence in `getOrLoadIndex()`:
 
 When the index is missing or empty, `ComicIndexService` scans the filesystem to regenerate it:
 
-1. Resolve comic directory: `{CacheRoot}/{sanitizedComicName}/`
+1. Resolve comic directory: `{CacheRoot}/{ComicDirName}/`
 2. Iterate year directories (skip `@`-prefixed Synology metadata dirs)
 3. For each `*.png` file, parse the date from the filename (`yyyy-MM-dd`)
 4. Collect into a sorted list
@@ -121,14 +122,14 @@ Stores perceptual or cryptographic hashes per image for duplicate detection with
 
 ```json
 {
-  "a1b2c3d4e5f6": {
-    "hash": "a1b2c3d4e5f6",
+  "a1b2c3d4e5f60718": {
+    "hash": "a1b2c3d4e5f60718",
     "date": "2025-03-18",
     "filePath": "/cache/CalvinandHobbes/2025/2025-03-18.png",
     "algorithm": "DIFFERENCE_HASH"
   },
-  "f6e5d4c3b2a1": {
-    "hash": "f6e5d4c3b2a1",
+  "f6e5d4c3b2a19087": {
+    "hash": "f6e5d4c3b2a19087",
     "date": "2025-03-17",
     "filePath": "/cache/CalvinandHobbes/2025/2025-03-17.png",
     "algorithm": "DIFFERENCE_HASH"
@@ -147,7 +148,7 @@ Stores perceptual or cryptographic hashes per image for duplicate detection with
 
 ### Hash Algorithm Configuration
 
-Configured via `comics.cache.hashAlgorithm` in `CacheProperties`:
+Configured via `comics.cache.hash-algorithm` in `CacheProperties`:
 
 | Algorithm | Type | Description |
 |:---|:---|:---|
@@ -156,14 +157,14 @@ Configured via `comics.cache.hashAlgorithm` in `CacheProperties`:
 | `MD5` | Cryptographic | Byte-exact matching, fast |
 | `SHA256` | Cryptographic | Byte-exact matching, secure |
 
-Duplicate detection can be disabled entirely via `comics.cache.duplicateDetectionEnabled` (default: `true`).
+Duplicate detection can be disabled entirely via `comics.cache.duplicate-detection-enabled` (default: `true`).
 
 ### Backfill and Algorithm Migration (DuplicateHashCacheService)
 
 `loadHashesWithBackfill()` handles two automatic scenarios:
 
 1. **Empty cache with existing images:** If `image-hashes.json` is empty or missing but the year directory contains `*.png` files, all images are hashed and the cache is populated.
-2. **Algorithm change:** If the `algorithm` field in existing records differs from the configured `comics.cache.hashAlgorithm`, the entire year's cache is rebuilt with the new algorithm.
+2. **Algorithm change:** If the `algorithm` field in existing records differs from the configured `comics.cache.hash-algorithm`, the entire year's cache is rebuilt with the new algorithm.
 
 In both cases, `replaceHashes()` overwrites the file atomically.
 
@@ -193,9 +194,8 @@ Each strip image has a companion JSON sidecar containing image analysis metadata
   "height": 293,
   "sizeInBytes": 145230,
   "colorMode": "COLOR",
-  "samplePercentage": 10.0,
+  "samplePercentage": 5.0,
   "captureTimestamp": "2025-03-18T06:30:45-04:00",
-  "sourceUrl": "https://assets.amuniversal.com/abc123",
   "transcript": "Calvin: ...",
   "altText": "The hover caption"
 }
@@ -215,7 +215,7 @@ Each strip image has a companion JSON sidecar containing image analysis metadata
 | `colorMode` | `ColorMode` | `GRAYSCALE`, `COLOR`, `UNKNOWN` |
 | `samplePercentage` | `double` | Percentage of pixels sampled for color detection (0.0-100.0) |
 | `captureTimestamp` | `OffsetDateTime` | When metadata was captured |
-| `sourceUrl` | `String` (nullable) | Original download URL |
+| `sourceUrl` | `String` (nullable) | Original download URL. Not set for downloaded strips today |
 | `transcript` | `String` (nullable) | Transcript the source gave with the strip |
 | `altText` | `String` (nullable) | Alt (hover) text the source gave with the strip. Missing in sidecars written before it was captured |
 

@@ -59,12 +59,12 @@ type BuildInfo {
     buildTime: String
     
     """
-    Git commit hash.
+    Git commit hash. Always null: the API doesn't fill it in.
     """
     gitCommit: String
     
     """
-    Git branch.
+    Git branch. Always null: the API doesn't fill it in.
     """
     gitBranch: String
 }
@@ -79,22 +79,22 @@ type SystemResources {
     availableProcessors: Int
     
     """
-    Total memory in bytes.
+    Committed heap memory, in MB.
     """
     totalMemory: Float
     
     """
-    Free memory in bytes.
+    Free heap memory, in MB.
     """
     freeMemory: Float
     
     """
-    Maximum memory the JVM can use in bytes.
+    Maximum heap the JVM can use, in MB.
     """
     maxMemory: Float
     
     """
-    Memory usage percentage (0-100).
+    Share of the committed heap in use (0-100).
     """
     memoryUsagePercent: Float
 }
@@ -119,12 +119,12 @@ type CacheStatus {
     totalStorageBytes: Float
     
     """
-    Oldest image in the cache.
+    Path of the oldest image in the cache.
     """
     oldestImage: String
     
     """
-    Newest image in the cache.
+    Path of the newest image in the cache.
     """
     newestImage: String
     

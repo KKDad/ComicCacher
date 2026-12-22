@@ -2,7 +2,7 @@
 
 ## API Reference
 
-GraphQL-first API with JWT authentication, three roles (USER, OPERATOR, ADMIN; OPERATOR is only assigned by hand, see [Roles](api/overview.md#roles)), and two supplementary REST endpoints.
+GraphQL-first API with JWT authentication, three roles (USER, OPERATOR, ADMIN; OPERATOR is only assigned by hand, see [Roles](api/overview.md#roles)), and a few REST endpoints for images, health checks and dev-to-prod promotion.
 
 | Document | Description |
 |----------|-------------|
@@ -39,5 +39,5 @@ File-based persistence layer on NFS.
 |----------|-------------|
 | [@~/docs/storage/overview.md](storage/overview.md) | Directory layout, naming conventions, atomic writes |
 | [@~/docs/storage/configuration-files.md](storage/configuration-files.md) | comics.json, users.json, preferences.json |
-| [@~/docs/storage/operational-state.md](storage/operational-state.md) | Batch executions, retrieval status, scheduler state, metrics |
+| [@~/docs/storage/operational-state.md](storage/operational-state.md) | Batch executions, retrieval status, scheduler and backfill state, source catalogs, metrics |
 | [@~/docs/storage/comic-data.md](storage/comic-data.md) | Strip images, date indexes, hash caches, metadata sidecars |

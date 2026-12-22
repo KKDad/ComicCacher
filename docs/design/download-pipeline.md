@@ -1,16 +1,16 @@
 # Download Pipeline
 
-End-to-end flow from API request through web scraping, validation, deduplication, and storage.
+End-to-end flow of the daily download: web scraping, validation, deduplication, and storage. It shows a daily (date-based) comic; an indexed one goes through `downloadLatestStrip(comic)` instead. Sources run in parallel, and each source's comics one after another.
 
 ## Sequence Diagram
 
 ```mermaid
 sequenceDiagram
-    participant API as comic-api Controller
+    participant Job as ComicDownloadJob
     participant MF as ComicManagementFacade
     participant DF as ComicDownloaderFacade
-    participant Strategy as AbstractComicDownloaderStrategy
-    participant Source as GoComics / ComicsKingdom
+    participant Strategy as AbstractDailyDownloaderStrategy
+    participant Source as Comic source
     participant IV as ImageValidationService
     participant SF as FileSystemComicStorageFacade
     participant DV as DuplicateImageValidationService
@@ -18,21 +18,20 @@ sequenceDiagram
     participant IA as ImageAnalysisService
     participant IDX as ComicIndexService
 
-    API->>MF: updateComicsForDate(date)
+    Job->>MF: updateComicsForDate(date)
     MF->>MF: Load ComicConfig, filter by active + publication day
     loop For each eligible ComicItem
         MF->>DF: downloadComic(ComicDownloadRequest)
         DF->>DF: Resolve strategy from request.source
         DF->>Strategy: downloadComic(request)
 
-        Note over Strategy: AbstractDailyDownloaderStrategy.downloadComic()
         Strategy->>Strategy: SourceThrottleService.await(source)
-        Strategy->>Strategy: downloadComicImage(request) [abstract]
+        Strategy->>Strategy: downloadStrip(request) [abstract]
         Strategy->>Source: HTTP GET (Jsoup)
-        Source-->>Strategy: HTML page (GoComics: RSC page data)
-        Strategy->>Strategy: Extract image URL (og:image meta tag; GoComics: the date's strip object)
+        Source-->>Strategy: Page (GoComics: RSC page data)
+        Strategy->>Strategy: Extract image URL (per source)
         Strategy->>Source: HTTP GET image URL
-        Source-->>Strategy: byte[] imageData
+        Source-->>Strategy: image bytes
 
         Strategy->>IV: validate(imageData)
         IV->>IV: Null/empty check
@@ -76,6 +75,7 @@ sequenceDiagram
                     SF->>SF: Write image file (yyyy/yyyy-MM-dd.png)
                     SF->>HC: addImageToCache(comicId, name, date, imageData, path)
                     SF->>IDX: addDateToIndex(comicId, name, date)
+                    SF->>IDX: addStripNumberToIndex() for indexed comics
                     SF->>IA: analyzeImage(comicId, name, imageData, path, validation)
                     IA->>IA: detectColorModeFromImage() via pixel sampling
                     IA-->>SF: ImageMetadata
@@ -85,7 +85,7 @@ sequenceDiagram
             end
         end
     end
-    MF-->>API: List<ComicDownloadResult>
+    MF-->>Job: List<ComicDownloadResult>
 ```
 
 ## Strategy Dispatch
@@ -101,9 +101,10 @@ sequenceDiagram
 3. **File write** -- Creates `{cache-root}/{ComicName}/{yyyy}/{yyyy-MM-dd}.png`.
 4. **Hash cache update** -- `DuplicateHashCacheService.addImageToCache()` stores the hash for future dedup.
 5. **Index update (CRITICAL)** -- `ComicIndexService.addDateToIndex()` adds the date to the persistent index. If this fails, the file is deleted to maintain consistency.
-6. **Metadata analysis (non-critical)** -- `ImageAnalysisService.analyzeImage()` detects color mode and saves `ImageMetadata` via `ImageMetadataRepository`.
+6. **Strip number (non-critical)** -- for indexed comics, `ComicIndexService.addStripNumberToIndex()` records the number as downloaded.
+7. **Metadata analysis (non-critical)** -- `ImageAnalysisService.analyzeImage()` detects color mode and saves `ImageMetadata` via `ImageMetadataRepository`.
 
-Steps 4 and 6 are non-critical: failures are logged but do not fail the save. Step 5 is critical: failure triggers a rollback of the file write.
+Steps 4, 6 and 7 are non-critical: failures are logged but do not fail the save. Step 5 is critical: failure triggers a rollback of the file write.
 
 ## Error Recording
 
@@ -115,6 +116,7 @@ A failed result from a strategy is filed by its `FailureKind`:
 |---------------|--------|
 | `RATE_LIMITED` (HTTP 429 after the retries ran out) | `RATE_LIMITED` |
 | `UNAVAILABLE` (no image for the date, empty or invalid image data, HTTP 404 or 410) | `COMIC_UNAVAILABLE` |
+| `BLOCKED` (HTTP 403) | `NETWORK_ERROR`, with HTTP status 403 |
 | `ERROR` with an HTTP status (e.g. 503) | `NETWORK_ERROR` |
 | `ERROR` without one | `UNKNOWN_ERROR` |
 

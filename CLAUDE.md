@@ -99,7 +99,7 @@ Each module has its own coding standards. **Module-level standards override this
 
 ```mermaid
 graph LR
-    DL["Downloader<br/>(GoComics / ComicsKingdom)"] --> VAL["ImageValidationService<br/>size, decode, dimensions"]
+    DL["Downloader<br/>(one strategy per source)"] --> VAL["ImageValidationService<br/>size, decode, dimensions"]
     VAL --> DEDUP["DuplicateImageValidationService<br/>perceptual + crypto hashes"]
     DEDUP --> ANALYZE["ImageAnalysisService<br/>color/grayscale detection"]
     ANALYZE --> STORE["NFS Storage<br/>{ComicDir}/{yyyy}/{yyyy-MM-dd}.png"]

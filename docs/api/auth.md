@@ -234,11 +234,11 @@ mutation {
 
 1. **Obtain tokens** via `login` or `register`. Both return an `AuthPayload` containing `token` (access) and `refreshToken`.
 2. **Use the access token** in the `Authorization` header for authenticated requests: `Bearer <token>`.
-3. **When the access token expires**, the API returns an `UNAUTHENTICATED` error with code `TOKEN_EXPIRED`.
+3. **When the access token expires**, the request is treated as anonymous: public fields still work, and a field that needs a login returns an error with code `FORBIDDEN`.
 4. **Refresh the token** by calling `refreshToken` with the refresh token. A new `AuthPayload` with fresh tokens is returned.
+5. **Reset a forgotten password** by calling `forgotPassword` with the user's email, then `resetPassword` with the emailed token and the new password. A new `AuthPayload` is returned on success.
 
 Access tokens last 15 minutes (`jwt.expiration`) and refresh tokens 24 hours (`jwt.refresh-expiration`).
-5. **Password reset flow**: Call `forgotPassword` with the user's email, then `resetPassword` with the emailed token and the new password. A new `AuthPayload` is returned on success.
 
 ## Password Reset Email
 

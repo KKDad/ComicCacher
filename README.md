@@ -6,7 +6,7 @@
   <a href="https://github.com/KKDad/ComicCacher/actions/workflows/gradle.yml"><img src="https://github.com/KKDad/ComicCacher/actions/workflows/gradle.yml/badge.svg" alt="Backend CI"></a>
   <a href="https://github.com/KKDad/ComicCacher/actions/workflows/comic-hub.yml"><img src="https://github.com/KKDad/ComicCacher/actions/workflows/comic-hub.yml/badge.svg" alt="Frontend CI"></a>
   <img src="https://img.shields.io/badge/Java-25-orange" alt="Java 25">
-  <img src="https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F" alt="Spring Boot 4.1">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F" alt="Spring Boot 4.2">
   <img src="https://img.shields.io/badge/Next.js-16-black" alt="Next.js 16">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
@@ -48,7 +48,7 @@ Reading a four-panel strip online usually means autoplay video, cookie banners, 
 - **Hands-off downloads.** A scheduled job collects new strips each morning. If the server was off, it catches up on start-up.
 - **Self-healing.** Backfill jobs fill gaps, refresh avatars and repair metadata. Admins can watch every run from the operations pages.
 - **No duplicates.** Images are checked for integrity and compared by perceptual and cryptographic hashes, so a re-posted strip is skipped.
-- **Fast.** Strips are cached and prefetched, so the next one is usually on screen before you ask for it.
+- **Fast.** Strips are stored on your server and prefetched, so the next one is usually on screen before you ask for it.
 - **Simple to host.** No database: two containers and a folder of files.
 - **Accounts and roles.** Readers and admins, each seeing only what they need, plus a read-only operator role for sharing the operations pages.
 
@@ -73,7 +73,7 @@ graph LR
     S["⏰ Schedule<br/>daily batch job"] --> D["⬇️ Download<br/>per-source throttling"]
     D --> V["✅ Validate<br/>integrity, size, duplicates"]
     V --> F["🗂️ Store<br/>files on disk, atomic writes"]
-    F --> A["🔌 Serve<br/>GraphQL API + image cache"]
+    F --> A["🔌 Serve<br/>GraphQL API + images"]
     A --> R["📖 Read<br/>Comics Hub"]
 ```
 

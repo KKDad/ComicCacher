@@ -218,7 +218,7 @@ mutation {
 | `sourceIdentifier` | `String` | -- | Source's identifier for this comic |
 | `publicationDays` | `[DayOfWeek!]` | -- | Days it publishes (null = daily) |
 | `active` | `Boolean` | `true` | Whether new strips are downloaded |
-| `firstStripNumber` | `Int` | -- | First strip number; required for numbered sources (Freefall) |
+| `firstStripNumber` | `Int` | -- | First strip number; required for numbered sources (such as Freefall) |
 | `lastStripNumber` | `Int` | -- | Highest strip number downloaded |
 | `sourceStartDate` | `Date` | -- | First strip date the source has |
 

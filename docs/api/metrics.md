@@ -174,7 +174,7 @@ mutation {
 | `totalBytes` | `Float` | Total storage used in bytes |
 | `comicCount` | `Int` | Total number of comics being tracked |
 | `comics` | `[ComicStorageMetric!]` | Per-comic storage breakdown |
-| `lastUpdated` | `DateTime` | Last time metrics were calculated |
+| `lastUpdated` | `DateTime` | Last time metrics were calculated; always null from `storageMetrics` |
 
 ### ComicStorageMetric
 
@@ -193,7 +193,7 @@ mutation {
 |---|---|---|
 | `year` | `Int!` | Year |
 | `bytes` | `Float!` | Storage used in bytes for this year |
-| `imageCount` | `Int!` | Number of images for this year |
+| `imageCount` | `Int!` | Always 0: the per-year count isn't collected here |
 
 ### AccessMetrics
 

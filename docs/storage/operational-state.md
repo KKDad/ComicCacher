@@ -18,7 +18,7 @@ Six JSON files and the daily metrics snapshots track runtime state, job history 
 
 ## 1. batch-executions.json
 
-Tracks Spring Batch job execution history. Written after each job completion via `JobExecutionListener`. Supports migration from a legacy single-entry-per-job format to the current list format.
+Tracks Spring Batch job execution history. Written after each job completion via `JobExecutionListener`. The legacy single-entry-per-job format is still read and converted to the list format.
 
 **Retention:** each job keeps the executions that started in the last `batch.tracking.history-days` days (default: **30**), and always its newest one, so a job that runs rarely still shows its last run. New executions are prepended. History for a job that no longer exists (e.g. the removed `MetricsUpdateJob`) is dropped on the next write, and no job keeps more than 500 executions.
 
@@ -26,10 +26,10 @@ Tracks Spring Batch job execution history. Written after each job completion via
 
 ```json
 {
-  "dailyDownloadJob": [
+  "ComicDownloadJob": [
     {
       "executionId": 147,
-      "jobName": "dailyDownloadJob",
+      "jobName": "ComicDownloadJob",
       "status": "COMPLETED",
       "exitCode": "COMPLETED",
       "exitMessage": "",
@@ -37,17 +37,18 @@ Tracks Spring Batch job execution history. Written after each job completion via
       "endTime": "2025-03-18T06:30:45-04:00",
       "errorMessage": null,
       "parameters": {
-        "date": "2025-03-18"
+        "trigger": "SCHEDULED",
+        "runId": "2025-03-18T10:30:00.012Z"
       },
       "steps": [
         {
-          "stepName": "downloadStep",
+          "stepName": "comicRetrievalStep",
           "status": "COMPLETED",
-          "readCount": 120,
-          "writeCount": 118,
-          "filterCount": 2,
+          "readCount": 1,
+          "writeCount": 1,
+          "filterCount": 0,
           "skipCount": 0,
-          "commitCount": 12,
+          "commitCount": 1,
           "rollbackCount": 0,
           "startTime": "2025-03-18T06:30:01-04:00",
           "endTime": "2025-03-18T06:30:44-04:00"
@@ -174,12 +175,12 @@ Written with `NfsFileOperations.atomicWrite()`, like the other state files.
 
 ```json
 {
-  "dailyDownloadJob": {
+  "ComicDownloadJob": {
     "paused": true,
     "lastToggled": "2025-03-18T14:30:00Z",
     "toggledBy": "admin"
   },
-  "metricsCollectionJob": {
+  "MetricsArchiveJob": {
     "paused": false,
     "lastToggled": "2025-03-17T09:00:00Z",
     "toggledBy": "admin"
@@ -197,9 +198,48 @@ Written with `NfsFileOperations.atomicWrite()`, like the other state files.
 
 ---
 
-## 4. last_errors.json (obsolete)
+## 4. backfill-state.json
 
-Removed: it repeated the failures in `retrieval-status.json`, and nothing read it. Find a comic's recent failures with the `retrievalRecords` query (filter by `comicName` and `status`), which carry `attemptedAt`. An old copy left in the cache root is safe to delete; `utils/verify-json-files.sh` flags it.
+What `ComicBackfillJob` has learned about what isn't worth asking for again. Kept in memory and written once per chunk; expired entries are dropped when it is written. See [ComicBackfillJob](../design/batch-jobs.md#comicbackfilljob) for the rules, and pass `resetState=true` to the job to forget it all.
+
+**DTO:** `BackfillState` (`comic-engine`)
+
+```json
+{
+  "sources": {
+    "comicskingdom": {
+      "horizonDays": 7,
+      "horizonDetectedAt": "2026-10-05T11:32:10Z",
+      "attemptDate": "2026-10-06",
+      "attemptsOnDate": 12
+    }
+  },
+  "comics": {
+    "42": {
+      "name": "Calvin and Hobbes",
+      "source": "gocomics",
+      "horizonDate": null,
+      "horizonDetectedAt": null,
+      "consecutiveOldFailures": 1,
+      "consecutiveOldFailuresNewest": "2026-09-14",
+      "failures": {
+        "2026-09-14": { "count": 2, "lastOutcome": "UNAVAILABLE", "lastAttempt": "2026-10-06T13:31:05Z" }
+      }
+    }
+  }
+}
+```
+
+| Field | Type | Description |
+|:---|:---|:---|
+| `sources` | `Map<String, SourceState>` | By source id |
+| `horizonDays` | `Integer` (nullable) | How many days back the source still serves strips; null when not learned |
+| `attemptDate` / `attemptsOnDate` | `LocalDate` / `int` | The day being counted, and the backfill downloads attempted that day (for `max-per-day`) |
+| `comics` | `Map<String, ComicState>` | By comic id |
+| `horizonDate` | `LocalDate` (nullable) | Dates on or before it aren't scanned; null when not learned |
+| `horizonDetectedAt` | `OffsetDateTime` (nullable) | When the source's or comic's horizon was learned (UTC) |
+| `consecutiveOldFailures` / `consecutiveOldFailuresNewest` | `int` / `LocalDate` | Different old dates in a row that came back unavailable, and the newest of them |
+| `failures` | `Map<String, DateFailure>` | By date: how often it failed (`count`), the `lastOutcome` (`UNAVAILABLE` or `DUPLICATE`) and the `lastAttempt` |
 
 ---
 
@@ -216,7 +256,7 @@ Tracks per-comic access statistics (hit counts, cache performance). Loaded on st
     "Calvin and Hobbes": {
       "comicName": "Calvin and Hobbes",
       "accessCount": 342,
-      "lastAccess": "2025-03-18T10:28:00",
+      "lastAccess": "2025-03-18T10:28:00Z",
       "totalAccessTimeMs": 15400,
       "cacheHits": 310,
       "cacheMisses": 32
@@ -231,7 +271,7 @@ Tracks per-comic access statistics (hit counts, cache performance). Loaded on st
 |:---|:---|:---|:---|
 | `comicName` | `String` | -- | Comic name (map key) |
 | `accessCount` | `int` | `0` | Total access count |
-| `lastAccess` | `String` | `""` | Last access timestamp |
+| `lastAccess` | `String` | `""` | Last access timestamp (ISO-8601, UTC) |
 | `totalAccessTimeMs` | `long` | `0` | Cumulative access time |
 | `cacheHits` | `int` | `0` | Cache hit count |
 | `cacheMisses` | `int` | `0` | Cache miss count |
@@ -242,7 +282,7 @@ Derived fields (computed, not persisted): `averageAccessTime` = `totalAccessTime
 
 ## 6. metrics-history/{yyyy-MM-dd}.json
 
-Daily snapshots of combined metrics. `MetricsArchiveJob` builds combined metrics on demand (`MetricsUpdateService.buildCombinedMetrics()`, from a storage scan plus `access-metrics.json`) and `MetricsArchiver` writes them under the previous day's date. Archives older than `comics.metrics.history-retention-days` (default 90) are deleted after each successful run. Combined metrics are never persisted anywhere else; a leftover `combined-metrics.json` in the cache root is obsolete and unused.
+Daily snapshots of combined metrics. `MetricsArchiveJob` builds combined metrics on demand (`MetricsUpdateService.buildCombinedMetrics()`, from a storage scan plus `access-metrics.json`) and `MetricsArchiver` writes them under the previous day's date. Archives older than `comics.metrics.history-retention-days` (default 90) are deleted after each successful run. Combined metrics are never persisted anywhere else. `combined-metrics.json`, `last_errors.json` and `stats.json` left in the cache by older versions are unused and safe to delete; `utils/verify-json-files.sh` flags them.
 
 **DTO:** `CombinedMetricsData` (`comic-metrics`)
 
@@ -277,7 +317,7 @@ Daily snapshots of combined metrics. `MetricsArchiveJob` builds combined metrics
         }
       },
       "accessCount": 342,
-      "lastAccess": "2025-03-18T10:28:00",
+      "lastAccess": "2025-03-18T10:28:00Z",
       "averageAccessTime": 45.0,
       "hitRatio": 0.906,
       "cacheHits": 310,
@@ -309,7 +349,7 @@ Daily snapshots of combined metrics. `MetricsArchiveJob` builds combined metrics
 | `averageImageSize` | `double` | `0.0` | Average image size in bytes |
 | `yearlyStorage` | `Map<String, YearlyStorageMetrics>` | `{}` | Per-year breakdown |
 | `accessCount` | `int` | `0` | Total access count |
-| `lastAccess` | `String` | `""` | Last access timestamp |
+| `lastAccess` | `String` | `""` | Last access timestamp (ISO-8601, UTC) |
 | `averageAccessTime` | `double` | `0.0` | Average access time in ms |
 | `hitRatio` | `double` | `0.0` | Cache hit ratio (0.0-1.0) |
 | `cacheHits` | `int` | `0` | Cache hit count |

@@ -1,6 +1,6 @@
 # API Overview
 
-ComicCacher exposes a **GraphQL-first** API for all metadata operations, with REST endpoints reserved for binary image streaming.
+ComicCacher exposes a **GraphQL-first** API for all metadata operations, with REST endpoints for binary images, health checks and dev-to-prod promotion.
 
 ## Endpoints
 
@@ -10,6 +10,9 @@ ComicCacher exposes a **GraphQL-first** API for all metadata operations, with RE
 | `/graphiql` | GET | Interactive GraphQL IDE (browser) |
 | `/api/v1/comics/{id}/avatar` | GET | Binary avatar image |
 | `/api/v1/comics/{id}/strip/{date}` | GET | Binary strip image |
+| `/api/v1/sources/{source}/thumbnails/{identifier}` | GET | Cached catalog thumbnail (see [Sources API](sources.md)) |
+| `/api/v1/promotion/**` | GET | Strips for prod to copy, on dev only (see [Promotion](promotion.md)) |
+| `/actuator/health` | GET | Health check for the container and monitoring |
 
 All GraphQL requests are `POST /graphql` with a JSON body:
 
@@ -109,7 +112,7 @@ query {
 
 ## Mutation Payload Pattern
 
-All mutations return a payload type containing the result object and an `errors` array:
+Mutations return a payload type containing the result object and an `errors` array:
 
 ```graphql
 type CreateComicPayload {
@@ -126,18 +129,20 @@ type UserError {
 
 Clients should always check `errors` before reading the result field.
 
+The [authentication mutations](auth.md) are the exception: they return `AuthPayload` or `Boolean`, and report a failure as a GraphQL error.
+
 ## Error Handling
 
 ### GraphQL Errors
 
 Errors appear in two places:
 
-1. **`errors` array in the GraphQL response** -- For transport/auth-level errors (UNAUTHENTICATED, FORBIDDEN).
+1. **`errors` array in the GraphQL response** -- For authentication, authorization and unexpected errors. The code is in `extensions.errorCode`, which comic-hub reads to decide when to refresh a token.
 2. **`errors` field inside mutation payloads** -- For domain-level validation errors (UserError objects).
 
 ### ErrorCode Enum
 
-The `ErrorCode` enum provides machine-readable error codes:
+The `ErrorCode` enum provides machine-readable error codes. The API sends `UNAUTHENTICATED`, `FORBIDDEN`, `COMIC_NOT_FOUND`, `VALIDATION_ERROR` and `INTERNAL_ERROR`; nothing sends the others today:
 
 | Code | Description |
 |---|---|

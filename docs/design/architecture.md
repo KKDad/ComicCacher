@@ -49,15 +49,20 @@ Download engine, filesystem storage, image validation, and Spring Batch job infr
 
 | Area | Key Classes |
 |------|-------------|
-| Download strategies | `ComicDownloaderStrategy` (interface), `DailyComicDownloaderStrategy`, `IndexedComicDownloaderStrategy`, `AbstractComicDownloaderStrategy`, `AbstractDailyDownloaderStrategy`, `AbstractIndexedDownloaderStrategy`, `GoComicsDownloaderStrategy`, `ComicsKingdomDownloaderStrategy`, `FreefallDownloaderStrategy`, `XkcdDownloaderStrategy` |
+| Download strategies | `ComicDownloaderStrategy` (interface), `DailyComicDownloaderStrategy`, `IndexedComicDownloaderStrategy`, `AbstractComicDownloaderStrategy`, `AbstractDailyDownloaderStrategy`, `AbstractIndexedDownloaderStrategy`, and one concrete strategy per source (see [Registered Strategies](downloader-strategies.md#registered-strategies)) |
+| Download support | `SourceThrottleService` (per-source pacing and backoff), `BrowserFetcher` (Chrome-like requests) |
+| Sources and catalogs | `ComicSource` (one bean per source), `SourceRegistry`, `SourceCatalogService`, `SourceCatalogRepository`, `CatalogThumbnailService`, `ComicValidator` |
+| Promotion | `PromotionSourceService` (dev's side), `DevPromotionService` (prod's side) |
 | Facades | `DownloaderFacade` / `ComicDownloaderFacade`, `ManagementFacade` / `ComicManagementFacade`, `ComicStorageFacade` / `FileSystemComicStorageFacade` |
+| Retries | `StripRetryService` (the Retrieval Status page's Retry button) |
 | Storage | `FileSystemComicStorageFacade`, `ComicIndexService`, `DuplicateImageHashRepository`, `ImageMetadataRepository`, `JsonRetrievalStatusRepository` |
 | Validation | `ImageValidationService`, `DuplicateImageValidationService`, `DuplicateHashCacheService`, `ImageHasherFactory` |
 | Hash algorithms | `MD5ImageHasher`, `SHA256ImageHasher`, `AverageImageHasher`, `DifferenceImageHasher` |
 | Analysis | `ImageAnalysisService` (color/grayscale detection via pixel sampling) |
-| Batch infrastructure | `AbstractJobScheduler`, `DailyJobScheduler`, `PeriodicJobScheduler`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `SchedulerStateWiring`, `JsonBatchExecutionTracker`, `BatchJobBaseConfig` |
-| Batch jobs | `ComicRetrievalJobConfig`, `ComicBackfillJobConfig`, `AvatarBackfillJobConfig`, `ImageMetadataBackfillJobConfig`, `MetricsArchiveJobConfig`, `RetrievalRecordPurgeJobConfig` |
-| Batch support | `ComicBackfillService`, `BackfillConfigurationService`, `BatchJobMonitoringService`, `LoggingJobExecutionListener` |
+| Batch infrastructure | `AbstractJobScheduler`, `DailyJobScheduler`, `PeriodicJobScheduler` (unused), `ManualJobLauncher`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `SchedulerStateWiring`, `JsonBatchExecutionTracker`, `BatchJobBaseConfig` |
+| Batch jobs | `ComicRetrievalJobConfig`, `ComicBackfillJobConfig`, `AvatarBackfillJobConfig`, `ImageMetadataBackfillJobConfig`, `MetricsArchiveJobConfig`, `PromoteFromDevJobConfig`, `RetrievalRecordPurgeJobConfig`, `SourceCatalogJobConfig` |
+| Batch support | `ComicBackfillService`, `BackfillConfigurationService`, `BackfillStateService`, `StripTextMigrationService`, `BatchJobMonitoringService`, `LoggingJobExecutionListener` |
+| Health | `SchedulerHealthCheck` |
 
 ### comic-api
 
@@ -65,11 +70,11 @@ REST + GraphQL API layer. Depends on all three backend modules.
 
 | Area | Key Classes |
 |------|-------------|
-| GraphQL Resolvers | `AuthResolver`, `BatchJobResolver`, `ComicResolver`, `HealthResolver`, `MetricsResolver`, `PreferenceResolver`, `RetrievalResolver`, `UserResolver` (plus dataloaders and type resolvers in `api/resolver/`) |
-| REST Controllers | `ComicController` (binary image streaming only) |
-| Services | `JsonRetrievalStatusService`, `AuthService` / `JwtAuthService`, `UserService` / `JsonUserService`, `PreferenceService` / `JsonPreferenceService`, `HealthService`, `SystemHealthService` |
+| GraphQL Resolvers | `AuthResolver`, `BatchJobResolver`, `ComicResolver`, `DevTokenResolver` (dev only), `HealthResolver`, `MetricsResolver`, `PreferenceResolver`, `RetrievalResolver`, `SourceResolver`, `UserResolver` (plus dataloaders and type resolvers in `api/resolver/`) |
+| REST Controllers | `ComicController` (strip and avatar images), `SourceCatalogController` (catalog thumbnails), `PromotionController` (dev to prod strip copy) |
+| Services | `JsonRetrievalStatusService`, `AuthService` / `JwtAuthService`, `UserService` / `JsonUserService`, `PreferenceService` / `JsonPreferenceService`, `HealthService` / `SystemHealthService`, `RetrievalHealthService`, `MailService` / `GmailMailService` |
 | Repositories | `JsonUserRepository` (under `infrastructure/repository/`); comics and preferences are read and written through `ApplicationConfigurationFacade` |
-| Security | JWT-based authentication via `JwtAuthService` |
+| Security | JWT-based authentication via `JwtAuthService` and `JwtTokenFilter`; `PromotionTokenFilter` guards the promotion endpoints |
 
 ### comic-hub
 
@@ -81,7 +86,7 @@ ComicCacher uses a layered facade pattern where each facade owns a well-defined 
 
 ```mermaid
 graph TD
-    API[comic-api Controllers]
+    API[comic-api resolvers and controllers]
     MF[ManagementFacade\nComicManagementFacade]
     DF[DownloaderFacade\nComicDownloaderFacade]
     SF[ComicStorageFacade\nFileSystemComicStorageFacade]
@@ -95,6 +100,7 @@ graph TD
     DF --> CK[ComicsKingdomDownloaderStrategy\nDaily]
     DF --> FF[FreefallDownloaderStrategy\nIndexed]
     DF --> XK[XkcdDownloaderStrategy\nIndexed]
+    DF --> QC[QuestionableContentDownloaderStrategy\nIndexed]
     DF --> KK[KevinAndKellDownloaderStrategy\nDaily]
     DF --> PA[PennyArcadeDownloaderStrategy\nDaily]
     SF --> IV[ImageValidationService]
@@ -105,7 +111,7 @@ graph TD
 
 ### ManagementFacade (ComicManagementFacade)
 
-The top-level orchestrator. All API controllers talk to this facade. It coordinates between:
+The top-level orchestrator. The comic resolvers, the image controller and the batch jobs talk to this facade. It coordinates between:
 
 - **DownloaderFacade** for downloading comics and avatars
 - **ComicStorageFacade** for reading/writing image files
@@ -114,7 +120,7 @@ The top-level orchestrator. All API controllers talk to this facade. It coordina
 
 ### DownloaderFacade (ComicDownloaderFacade)
 
-Coordinates comic downloads using a strategy registry (`Map<String, ComicDownloaderStrategy>`). Strategies are registered at startup by source name (e.g., `"gocomics"`, `"comicskingdom"`, `"freefall"`, `"xkcd"`). The facade:
+Coordinates comic downloads using a strategy registry (`Map<String, ComicDownloaderStrategy>`). `SourceRegistry` registers them at startup by source name (such as `"gocomics"`). The facade:
 
 1. Resolves the correct strategy from the request's `source` field
 2. Routes to the appropriate download method based on strategy type (daily vs. indexed)
@@ -126,7 +132,7 @@ See [Downloader Strategies](downloader-strategies.md) for the full class hierarc
 
 ### ComicStorageFacade (FileSystemComicStorageFacade)
 
-Abstracts all filesystem operations. On save, it runs a full pipeline: image validation, duplicate detection, file write, index update, and metadata analysis. On read, it provides navigation (next/previous/newest/oldest dates) through `ComicIndexService`.
+Abstracts all filesystem operations. On save, it runs a full pipeline: image validation, duplicate detection, file write, hash cache and index updates, and metadata analysis. On read, it provides navigation (next/previous/newest/oldest dates) through `ComicIndexService`.
 
 ## Caffeine Caching
 
