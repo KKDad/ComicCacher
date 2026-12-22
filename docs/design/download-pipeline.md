@@ -77,7 +77,7 @@ sequenceDiagram
                     SF->>IDX: addDateToIndex(comicId, name, date)
                     SF->>IDX: addStripNumberToIndex() for indexed comics
                     SF->>IA: analyzeImage(comicId, name, imageData, path, validation)
-                    IA->>IA: detectColorModeFromImage() via pixel sampling
+                    IA->>IA: detectColorMode() via pixel sampling
                     IA-->>SF: ImageMetadata
                     SF->>SF: imageMetadataRepository.saveMetadata()
                     SF-->>MF: SaveResult.saved()

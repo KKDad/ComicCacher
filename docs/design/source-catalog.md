@@ -116,7 +116,7 @@ Strip images are fetched without credentials, so the REST endpoint can't tell an
 |------|---------|
 | `comic-engine/.../engine/source/ComicSource.java` | The source contract |
 | `comic-engine/.../engine/source/SourceRegistry.java` | Collects sources, registers downloaders |
-| `comic-engine/.../engine/source/GoComicsSource.java`, `ComicsKingdomSource.java`, `FreefallSource.java`, `XkcdSource.java`, `KevinAndKellSource.java`, `QuestionableContentSource.java`, `PennyArcadeSource.java` | The seven sources |
+| `comic-engine/.../engine/source/GoComicsSource.java`, `ComicsKingdomSource.java`, `FreefallSource.java`, `XkcdSource.java`, `KevinAndKellSource.java`, `QuestionableContentSource.java`, `PennyArcadeSource.java` | The seven sources. The five single-comic ones extend `SingleComicSource.java`, which has the fixed one-entry catalog and start |
 | `comic-engine/.../engine/source/SourceCatalogService.java` | Refresh, join, add from catalog, start detection, details |
 | `comic-engine/.../engine/source/CatalogThumbnailService.java` | Catalog thumbnails: download, prefetch, purge |
 | `comic-engine/.../engine/source/SourceCatalogRepository.java` | `source-catalog.json` |

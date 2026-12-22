@@ -94,6 +94,8 @@ Perceptual hash algorithms (Average and Difference) work by:
 
 These detect visually similar images even if the underlying bytes differ (e.g., re-encoded PNGs, slight compression changes).
 
+`AverageImageHasher` and `DifferenceImageHasher` share the scaling and hex formatting in `PerceptualImageHasher`, and `MD5ImageHasher` and `SHA256ImageHasher` share `DigestImageHasher`. The hashes are stored, so their values must never change; `StoredHashValuesTest` pins them.
+
 ### DuplicateHashCacheService
 
 Manages the per-comic, per-year hash cache with automatic backfill and algorithm migration.
@@ -119,7 +121,7 @@ Uses random pixel sampling to classify images:
 3. Sample random pixels and extract RGB components
 4. If any sampled pixel has `R != G` or `G != B`, classify as `COLOR`
 5. If all sampled pixels have equal RGB components, classify as `GRAYSCALE`
-6. If image cannot be decoded, classify as `UNKNOWN`
+6. If image cannot be decoded, classify as `UNKNOWN` (the rest of the metadata, including the transcript and alt text, is kept)
 
 ### Output
 
