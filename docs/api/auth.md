@@ -255,6 +255,12 @@ Mail is off by default (`spring.mail.host` is empty), so `forgotPassword` return
 
 Then set `management.health.mail.enabled=true` in `application.properties`, so the health check covers the mail server.
 
+## Signing Secret
+
+Tokens are signed with `jwt.secret`, read from the `JWT_SECRET` environment variable. It has no default, and the API doesn't start without one of at least 32 characters.
+
+`utils/remote/run.sh` generates it on an environment's first deploy and keeps it in `jwt.env`, in that environment's deploy directory on the Docker host. Dev and prod each have their own. To replace it, delete the file and deploy the API again; everyone is signed out. `./gradlew :comic-api:bootRun` makes up a new one for each run unless `JWT_SECRET` is set.
+
 ## Types
 
 ### AuthPayload

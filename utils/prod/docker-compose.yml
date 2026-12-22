@@ -33,8 +33,10 @@ services:
       - "BATCH_AVATARBACKFILL_CRON=0 45 8 * * ?"
       # PromoteFromDevJob copies dev's strips from here (same Docker network) at 07:00
       - "COMICS_PROMOTION_SOURCEURL=http://comics-api-dev:8888"
-    # COMICS_PROMOTION_TOKEN, shared with dev; written by run.sh beside both deploy directories
+    # jwt.env holds JWT_SECRET, which signs login tokens; written by run.sh prod, kept on the Docker host.
+    # comics-promotion.env holds COMICS_PROMOTION_TOKEN, shared with dev; written by run.sh beside both deploy directories
     env_file:
+      - jwt.env
       - path: ../comics-promotion.env
         required: false
 
