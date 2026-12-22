@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { DesktopReader } from './desktop-reader';
 import type { useReader, Strip } from '@/hooks/use-reader';
@@ -25,6 +26,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 }));
 
 vi.mock('@/generated/graphql', () => ({
+  useGetStripAvailabilityQuery: vi.fn().mockReturnValue({ data: undefined }),
   useGetUserPreferencesQuery: vi.fn().mockReturnValue({ data: null, isLoading: false }),
 }));
 
@@ -81,6 +83,12 @@ function stripsEndingMarch31(count: number): Strip[] {
     const date = d.toISOString().slice(0, 10);
     return { date, available: true, imageUrl: `https://example.com/${date}.png`, width: 900, height: 300, transcript: null, altText: null };
   });
+}
+
+/** Opens the bar's More menu and returns one of its items. */
+async function moreItem(name: RegExp) {
+  await userEvent.click(screen.getByRole('button', { name: /^More/ }));
+  return screen.getByRole('menuitem', { name });
 }
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -163,22 +171,19 @@ describe('DesktopReader', () => {
     expect(screen.getByText('Garfield')).toBeInTheDocument();
   });
 
-  it('calls goToFirst on first button click in reader controls', () => {
+  it('calls goToFirst from the More menu', async () => {
     const goToFirst = vi.fn().mockReturnValue('scrolled');
     render(<DesktopReader comicId={1} reader={createMockReader({ goToFirst })} />);
 
-    // The first button is in the ReaderControls which has role button with specific labels
-    const firstBtn = screen.getByRole('button', { name: /first/i });
-    fireEvent.click(firstBtn);
+    await userEvent.click(await moreItem(/first strip/i));
     expect(goToFirst).toHaveBeenCalled();
   });
 
-  it('calls goToLast on last button click in reader controls', () => {
+  it('calls goToLast from the More menu', async () => {
     const goToLast = vi.fn().mockReturnValue('scrolled');
     render(<DesktopReader comicId={1} reader={createMockReader({ goToLast })} />);
 
-    const lastBtn = screen.getByRole('button', { name: /latest/i });
-    fireEvent.click(lastBtn);
+    await userEvent.click(await moreItem(/latest strip/i));
     expect(goToLast).toHaveBeenCalled();
   });
 
@@ -209,6 +214,38 @@ describe('DesktopReader', () => {
     const input = screen.getByTestId('test-input');
     fireEvent.keyDown(input, { key: 'r' });
     expect(goToRandom).not.toHaveBeenCalled();
+  });
+
+  it('steps older with the left arrow and newer with the right', () => {
+    const reader = createMockReader();
+    render(<DesktopReader comicId={1} reader={reader} />);
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(reader.goOlder).toHaveBeenCalledOnce();
+    expect(reader.goNewer).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(reader.goNewer).toHaveBeenCalledOnce();
+  });
+
+  it('ignores Home, End and R while the full-screen view is open', () => {
+    const reader = createMockReader();
+    render(<DesktopReader comicId={1} reader={reader} />);
+
+    fireEvent.keyDown(window, { key: 'f' });
+    for (const key of ['Home', 'End', 'r']) fireEvent.keyDown(window, { key });
+
+    expect(reader.goToFirst).not.toHaveBeenCalled();
+    expect(reader.goToLast).not.toHaveBeenCalled();
+    expect(reader.goToRandom).not.toHaveBeenCalled();
+  });
+
+  it('leaves keys to an open menu', async () => {
+    const reader = createMockReader();
+    render(<DesktopReader comicId={1} reader={reader} />);
+
+    fireEvent.keyDown(await moreItem(/first strip/i), { key: 'ArrowRight' });
+
+    expect(reader.goNewer).not.toHaveBeenCalled();
   });
 
   describe('virtualizer setup', () => {
@@ -267,6 +304,7 @@ describe('DesktopReader', () => {
         Object.defineProperty(scrollEl, 'clientHeight', { value: 600 });
 
         scrollEl.scrollTop = 11 * 300 + 150 - 300; // centre of strip 11
+        fireEvent.wheel(scrollEl);
         fireEvent.scroll(scrollEl);
         act(() => vi.advanceTimersByTime(150));
         expect(setCurrentIndex).toHaveBeenCalledWith(11);
@@ -277,6 +315,24 @@ describe('DesktopReader', () => {
         vi.useRealTimers();
       }
     });
+  });
+
+  it('keeps the strip it jumped to until the reader scrolls', () => {
+    vi.useFakeTimers();
+    try {
+      const setCurrentIndex = vi.fn();
+      virtual.rendered = range(8, 12);
+      const { container } = render(
+        <DesktopReader comicId={1} reader={createMockReader({ strips: stripsEndingMarch31(21), currentIndex: 10, setCurrentIndex })} />,
+      );
+
+      fireEvent.scroll(container.firstChild as HTMLElement); // the jump's own scroll
+      act(() => vi.advanceTimersByTime(150));
+
+      expect(setCurrentIndex).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   describe('infinite scroll', () => {
@@ -490,6 +546,7 @@ describe('DesktopReader', () => {
         Object.defineProperty(scrollEl, 'clientHeight', { value: 600 });
 
         scrollEl.scrollTop = 11 * 300 + 150 - 300; // centre of list position 11
+        fireEvent.wheel(scrollEl);
         fireEvent.scroll(scrollEl);
         act(() => vi.advanceTimersByTime(150));
         expect(setCurrentIndex).toHaveBeenCalledWith(9);
@@ -527,13 +584,11 @@ describe('DesktopReader', () => {
       expect(reader.goToFirst).toHaveBeenCalledOnce();
     });
 
-    it('labels the header buttons with the swapped shortcuts', () => {
+    it('labels the menu with the swapped shortcuts', async () => {
       render(<DesktopReader comicId={1} reader={createMockReader()} />);
 
-      expect(screen.getByRole('button', { name: 'Previous strip' })).toHaveAttribute('aria-keyshortcuts', 'J');
-      expect(screen.getByRole('button', { name: 'Next strip' })).toHaveAttribute('aria-keyshortcuts', 'K');
-      expect(screen.getByRole('button', { name: 'First strip' })).toHaveAttribute('aria-keyshortcuts', 'End');
-      expect(screen.getByRole('button', { name: 'Latest strip' })).toHaveAttribute('aria-keyshortcuts', 'Home');
+      expect(await moreItem(/first strip/i)).toHaveAttribute('aria-keyshortcuts', 'End');
+      expect(screen.getByRole('menuitem', { name: /latest strip/i })).toHaveAttribute('aria-keyshortcuts', 'Home');
     });
   });
 });

@@ -95,6 +95,7 @@ graph TD
     DF --> CK[ComicsKingdomDownloaderStrategy\nDaily]
     DF --> FF[FreefallDownloaderStrategy\nIndexed]
     DF --> XK[XkcdDownloaderStrategy\nIndexed]
+    DF --> KK[KevinAndKellDownloaderStrategy\nDaily]
     SF --> IV[ImageValidationService]
     SF --> DV[DuplicateImageValidationService]
     SF --> IA[ImageAnalysisService]

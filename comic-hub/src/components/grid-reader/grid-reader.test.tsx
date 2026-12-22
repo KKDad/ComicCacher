@@ -21,6 +21,13 @@ const mockReader = {
   goToPreviousDate: vi.fn(),
   goToToday: vi.fn(),
   goToOldest: vi.fn(),
+  oldest: null,
+  today: '2026-03-29',
+  canGoPrevious: true,
+  canGoNext: false,
+  goToRandomOfComic: vi.fn(),
+  goToRandom: vi.fn(),
+  isLoadingRandom: false,
 };
 
 describe('GridReader', () => {

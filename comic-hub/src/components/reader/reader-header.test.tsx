@@ -10,13 +10,7 @@ vi.mock('@/lib/navigation-history', () => ({
 }));
 
 describe('ReaderHeader', () => {
-  const defaultProps = {
-    comicName: 'Garfield',
-    onFirst: vi.fn(),
-    onLast: vi.fn(),
-    onRandom: vi.fn(),
-    isLoadingRandom: false,
-  };
+  const defaultProps = { comicName: 'Garfield' };
 
   beforeEach(() => {
     vi.mocked(useRouter).mockReturnValue({
@@ -50,39 +44,20 @@ describe('ReaderHeader', () => {
     expect(mockGoBack).toHaveBeenCalledWith('/comics');
   });
 
-  it('renders prev/next and a favorite button when given', async () => {
-    const onOlder = vi.fn();
-    const onNewer = vi.fn();
-    render(
-      <ReaderHeader
-        {...defaultProps}
-        onOlder={onOlder}
-        onNewer={onNewer}
-        canGoNewer={false}
-        favoriteButton={<button type="button">fav</button>}
-      />,
-    );
+  it('shows a favorite button when given', () => {
+    render(<ReaderHeader {...defaultProps} favoriteButton={<button type="button">fav</button>} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Previous strip' }));
-    expect(onOlder).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Next strip' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'fav' })).toBeInTheDocument();
   });
 
-  it('renders reader controls', () => {
-    render(<ReaderHeader {...defaultProps} />);
+  it('offers fullscreen only when there is a strip to show', async () => {
+    const onFullscreen = vi.fn();
+    const { rerender } = render(<ReaderHeader {...defaultProps} />);
+    expect(screen.queryByRole('button', { name: 'Fullscreen' })).not.toBeInTheDocument();
 
-    expect(screen.getByRole('button', { name: /first strip/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /random strip/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /latest strip/i })).toBeInTheDocument();
-  });
-
-  it('renders date picker slot', () => {
-    render(
-      <ReaderHeader {...defaultProps} datePicker={<div data-testid="date-picker" />} />,
-    );
-
-    expect(screen.getByTestId('date-picker')).toBeInTheDocument();
+    rerender(<ReaderHeader {...defaultProps} onFullscreen={onFullscreen} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
+    expect(onFullscreen).toHaveBeenCalledOnce();
   });
 
   it('has fixed header with z-sticky', () => {

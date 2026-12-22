@@ -1,16 +1,17 @@
 import { renderHook } from '@testing-library/react';
 import { useGridReader } from './use-grid-reader';
-import { useGetComicsForDateQuery, useGetUserPreferencesQuery } from '@/generated/graphql';
+import { useInfiniteGetComicsForDateQuery, useGetUserPreferencesQuery } from '@/generated/graphql';
+import { mockInfiniteQueryResult } from '@/test/mock-query';
 import { usePreferencesStore } from '@/stores/preferences-store';
 import { useQueryClient } from '@tanstack/react-query';
 
 type PreferencesState = ReturnType<typeof usePreferencesStore.getState>;
 
 vi.mock('@/generated/graphql', () => ({
-  useGetComicsForDateQuery: Object.assign(vi.fn(), {
-    getKey: vi.fn().mockReturnValue(['GetComicsForDate', {}]),
-    fetcher: vi.fn().mockReturnValue(() => Promise.resolve({})),
+  useInfiniteGetComicsForDateQuery: Object.assign(vi.fn(), {
+    getKey: vi.fn().mockReturnValue(['GetComicsForDate.infinite', {}]),
   }),
+  useGetComicsForDateQuery: { fetcher: vi.fn().mockReturnValue(() => Promise.resolve({})) },
   useGetUserPreferencesQuery: vi.fn(),
 }));
 
@@ -22,10 +23,16 @@ vi.mock('@/stores/preferences-store', () => ({
   usePreferencesStore: vi.fn(),
 }));
 
+const fetchRandom = vi.hoisted(() => vi.fn());
+vi.mock('./use-random-strip', () => ({
+  useRandomStrip: () => ({ goToRandom: fetchRandom, isLoadingRandom: false }),
+}));
+
 const mockReplace = vi.fn();
+const search = vi.hoisted(() => ({ value: 'date=2026-03-29' }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: mockReplace }),
-  useSearchParams: () => new URLSearchParams('date=2026-03-29'),
+  useSearchParams: () => new URLSearchParams(search.value),
 }));
 
 const mockComicsData = {
@@ -48,6 +55,23 @@ const mockComicsData = {
   },
 };
 
+type ComicsResult = Parameters<typeof mockInfiniteQueryResult>[0];
+
+/** The hook's comics query answering with these pages. */
+function mockPages(pages: unknown[] | undefined, extra: Record<string, unknown> = {}) {
+  vi.mocked(useInfiniteGetComicsForDateQuery).mockReturnValue(
+    mockInfiniteQueryResult({
+      data: pages && { pages, pageParams: [] },
+      isLoading: !pages,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      fetchNextPage: vi.fn(),
+      error: null,
+      ...extra,
+    } as ComicsResult) as ReturnType<typeof useInfiniteGetComicsForDateQuery>,
+  );
+}
+
 const mockPrefsData = {
   preferences: {
     username: 'test',
@@ -60,12 +84,13 @@ const mockPrefsData = {
 describe('useGridReader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useGetComicsForDateQuery).mockReturnValue({ data: mockComicsData, isLoading: false } as ReturnType<typeof useGetComicsForDateQuery>);
+    search.value = 'date=2026-03-29';
+    mockPages([mockComicsData]);
     vi.mocked(useGetUserPreferencesQuery).mockReturnValue({ data: mockPrefsData, isLoading: false } as ReturnType<typeof useGetUserPreferencesQuery>);
     vi.mocked(usePreferencesStore).mockImplementation((selector) =>
       selector({ settings: { readerNavMode: 'all' } } as PreferencesState),
     );
-    vi.mocked(useQueryClient).mockReturnValue({ prefetchQuery: vi.fn() } as unknown as ReturnType<typeof useQueryClient>);
+    vi.mocked(useQueryClient).mockReturnValue({ prefetchInfiniteQuery: vi.fn() } as unknown as ReturnType<typeof useQueryClient>);
   });
 
   it('reads date from search params', () => {
@@ -90,7 +115,7 @@ describe('useGridReader', () => {
   });
 
   it('returns empty comics when data is loading', () => {
-    vi.mocked(useGetComicsForDateQuery).mockReturnValue({ data: undefined, isLoading: true } as ReturnType<typeof useGetComicsForDateQuery>);
+    mockPages(undefined);
     const { result } = renderHook(() => useGridReader());
     expect(result.current.comics).toHaveLength(0);
     expect(result.current.isLoading).toBe(true);
@@ -111,7 +136,7 @@ describe('useGridReader', () => {
   });
 
   it('stays put when no comics are loaded', () => {
-    vi.mocked(useGetComicsForDateQuery).mockReturnValue({ data: undefined, isLoading: true } as ReturnType<typeof useGetComicsForDateQuery>);
+    mockPages(undefined);
     const { result } = renderHook(() => useGridReader());
     result.current.goToOldest();
     expect(mockReplace).not.toHaveBeenCalled();
@@ -134,8 +159,67 @@ describe('useGridReader', () => {
         totalCount: 1,
       },
     };
-    vi.mocked(useGetComicsForDateQuery).mockReturnValue({ data: dataWithNullStrip, isLoading: false } as ReturnType<typeof useGetComicsForDateQuery>);
+    mockPages([dataWithNullStrip]);
     const { result } = renderHook(() => useGridReader());
     expect(result.current.comics[0].strip).toBeNull();
+  });
+
+  it('shows every page of comics, loading until the last one arrives', () => {
+    const fetchNextPage = vi.fn();
+    const page = (id: number, name: string) => ({
+      comics: { edges: [{ node: { id, name, avatarUrl: null, oldest: null, newest: null, strip: null } }] },
+    });
+    mockPages([page(1, 'Garfield')], { hasNextPage: true, fetchNextPage });
+    const { result, rerender } = renderHook(() => useGridReader());
+    expect(fetchNextPage).toHaveBeenCalled();
+    expect(result.current.isLoading).toBe(true);
+
+    mockPages([page(1, 'Garfield'), page(53, 'Zits')]);
+    rerender();
+    expect(result.current.comics.map((c) => c.name)).toEqual(['Garfield', 'Zits']);
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  describe('dates', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 29) });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('stops at today', () => {
+      const { result } = renderHook(() => useGridReader());
+
+      expect(result.current.canGoNext).toBe(false);
+      result.current.goToNextDate();
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('shows today for a future date in the URL', () => {
+      search.value = 'date=2027-01-01';
+      const { result } = renderHook(() => useGridReader());
+
+      expect(result.current.date).toBe('2026-03-29');
+      result.current.goToDate('2027-01-01');
+      expect(mockReplace).toHaveBeenCalledWith('/read?date=2026-03-29', { scroll: false });
+    });
+
+    it('stops at the first strip', () => {
+      search.value = 'date=2019-01-01';
+      const { result } = renderHook(() => useGridReader());
+
+      expect(result.current.canGoPrevious).toBe(false);
+      result.current.goToPreviousDate();
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+  });
+
+  it('picks a random day from one of the comics shown', () => {
+    const { result } = renderHook(() => useGridReader());
+
+    result.current.goToRandom();
+
+    expect([1, 2]).toContain(fetchRandom.mock.calls[0][0]);
   });
 });

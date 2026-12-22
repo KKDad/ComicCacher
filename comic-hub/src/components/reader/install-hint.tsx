@@ -63,7 +63,7 @@ export function InstallHint({ fullscreenSupported }: InstallHintProps) {
     <div
       role="note"
       className="absolute left-3 right-3 z-modal flex items-center gap-3 rounded-lg border border-border bg-chrome px-3 py-2 shadow-lg"
-      style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
+      style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom))' }}
       onClick={(e) => e.stopPropagation()}
     >
       <Share className="h-5 w-5 shrink-0 text-ink-subtle" aria-hidden="true" />

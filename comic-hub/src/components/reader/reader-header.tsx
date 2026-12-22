@@ -1,32 +1,16 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Maximize2 } from 'lucide-react';
 import { useGoBack } from '@/lib/navigation-history';
-import { ReaderControls } from './reader-controls';
 
 interface ReaderHeaderProps {
   comicName: string;
-  onFirst: () => void;
-  onLast: () => void;
-  onRandom: () => void;
-  isLoadingRandom: boolean;
-  onOlder?: () => void;
-  onNewer?: () => void;
-  canGoOlder?: boolean;
-  canGoNewer?: boolean;
   onFullscreen?: () => void;
-  datePicker?: React.ReactNode;
   favoriteButton?: React.ReactNode;
-  newestFirst?: boolean;
 }
 
-export function ReaderHeader({
-  comicName,
-  datePicker,
-  favoriteButton,
-  ...controls
-}: ReaderHeaderProps) {
+export function ReaderHeader({ comicName, onFullscreen, favoriteButton }: ReaderHeaderProps) {
   const goBack = useGoBack('/comics');
 
   return (
@@ -45,7 +29,19 @@ export function ReaderHeader({
         {comicName}
       </h1>
 
-      <ReaderControls {...controls} datePicker={datePicker} />
+      {onFullscreen && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onFullscreen}
+          aria-label="Fullscreen"
+          aria-keyshortcuts="F"
+          title="Fullscreen (F)"
+          className="h-11 w-11 text-ink-subtle hover:text-ink hover:bg-muted"
+        >
+          <Maximize2 className="h-5 w-5" />
+        </Button>
+      )}
       {favoriteButton}
     </header>
   );

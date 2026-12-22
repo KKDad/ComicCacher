@@ -28,6 +28,7 @@ vi.mock('@/hooks/use-reader');
 vi.mock('@/hooks/use-reading-list');
 vi.mock('@/hooks/use-phone-landscape', () => ({ usePhoneLandscape: vi.fn().mockReturnValue(false) }));
 vi.mock('@/generated/graphql', () => ({
+  useGetStripAvailabilityQuery: vi.fn().mockReturnValue({ data: undefined }),
   useGetStripWindowQuery: vi.fn().mockReturnValue({ data: null, isLoading: false }),
   useGetRandomStripQuery: vi.fn().mockReturnValue({ data: null, isLoading: false }),
   useUpdateLastReadMutation: vi.fn().mockReturnValue({ mutate: vi.fn() }),
@@ -120,5 +121,11 @@ describe('ComicReader', () => {
     expect(useReader).toHaveBeenCalledWith(
       expect.objectContaining({ comicId: 1, initialDate: '2026-03-15' }),
     );
+  });
+
+  it('opens on the latest strip for a future date', () => {
+    render(<ComicReader comicId={1} initialDate="9999-01-01" />);
+
+    expect(vi.mocked(useReader).mock.calls.at(-1)![0].initialDate).toBeUndefined();
   });
 });

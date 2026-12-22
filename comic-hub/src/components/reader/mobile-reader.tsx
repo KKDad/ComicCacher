@@ -6,16 +6,15 @@ import type { useReader } from '@/hooks/use-reader';
 import { useSwipe } from '@/hooks/use-swipe';
 import { usePinchZoom } from '@/hooks/use-pinch-zoom';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, ChevronUp, ChevronDown, Maximize2, Minimize2 } from 'lucide-react';
-import { ReaderControls } from './reader-controls';
+import { ArrowLeft, Maximize2, Minimize2 } from 'lucide-react';
+import { ReaderBar } from './reader-bar';
+import { FavoriteButton } from './favorite-button';
 import { StripSkeleton } from './strip-skeleton';
 import { ReadingListDrawer } from './reading-list-drawer';
-import { DatePickerPopover } from './date-picker-popover';
 import { InstallHint } from './install-hint';
 import { StripText, stripAlt } from './strip-text';
 import { formatMediumDate } from '@/lib/date-utils';
 import { useGoBack } from '@/lib/navigation-history';
-import { useNewestFirst } from '@/hooks/use-newest-first';
 import { useFullscreen } from '@/hooks/use-fullscreen';
 import { usePhoneLandscape } from '@/hooks/use-phone-landscape';
 
@@ -53,7 +52,7 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
 
   // Start with controls showing so readers learn they exist, then get out of the way.
   const [controlsVisible, setControlsVisible] = useState(true);
-  const [translateY, setTranslateY] = useState(0);
+  const [translateX, setTranslateX] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -77,20 +76,20 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
     (direction: -1 | 1, atEnd: boolean, go: () => void) => {
       if (atEnd) {
         // Rubber-band bounce
-        setTranslateY(direction * 30);
+        setTranslateX(direction * 30);
         setIsAnimating(true);
         setTimeout(() => {
-          setTranslateY(0);
+          setTranslateX(0);
           setTimeout(() => setIsAnimating(false), SWIPE_TRANSITION_MS);
         }, BOUNCE_SNAP_MS);
         return;
       }
       // Animate out then navigate
-      setTranslateY(direction * 100);
+      setTranslateX(direction * 100);
       setIsAnimating(true);
       setTimeout(() => {
         go();
-        setTranslateY(0);
+        setTranslateX(0);
         setIsAnimating(false);
         hideControlsAfterNav();
       }, SWIPE_TRANSITION_MS);
@@ -98,24 +97,10 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
     [hideControlsAfterNav],
   );
 
-  // Swiping up moves on to the next strip in the scroll order: newer when catching up,
-  // older with "Newest first".
-  const newestFirst = useNewestFirst();
-  const handleSwipeUp = useCallback(
-    () => (newestFirst ? swipeTo(-1, atOldest, goOlder) : swipeTo(-1, atNewest, goNewer)),
-    [newestFirst, swipeTo, atOldest, atNewest, goOlder, goNewer],
-  );
-  const handleSwipeDown = useCallback(
-    () => (newestFirst ? swipeTo(1, atNewest, goNewer) : swipeTo(1, atOldest, goOlder)),
-    [newestFirst, swipeTo, atOldest, atNewest, goOlder, goNewer],
-  );
-  // The older/newer buttons point the way their swipe goes
-  const OlderIcon = newestFirst ? ChevronUp : ChevronDown;
-  const NewerIcon = newestFirst ? ChevronDown : ChevronUp;
-
+  // Like turning pages: a finger moving right brings in the older strip, left the newer
   const swipeHandlers = useSwipe({
-    onSwipeUp: isZoomed ? undefined : handleSwipeUp,
-    onSwipeDown: isZoomed ? undefined : handleSwipeDown,
+    onSwipeRight: isZoomed ? undefined : () => swipeTo(1, atOldest, goOlder),
+    onSwipeLeft: isZoomed ? undefined : () => swipeTo(-1, atNewest, goNewer),
     threshold: 50,
   });
 
@@ -174,6 +159,11 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
     hideControlsAfterNav();
   }, [toggleFullscreen, hideControlsAfterNav]);
 
+  // Using the controls stops the opening timer from hiding them mid-use
+  const keepControls = useCallback(() => {
+    if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+  }, []);
+
   const toggleControls = useCallback(() => {
     if (isZoomed) return;
     if (autoFullscreenRef.current === 'pending' && !document.fullscreenElement) {
@@ -199,7 +189,8 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
   // Dismiss controls on Escape
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && controlsVisible) {
+      // The calendar and menu mark the Escape that closes them; that one leaves the controls up
+      if (e.key === 'Escape' && !e.defaultPrevented && controlsVisible) {
         setControlsVisible(false);
       }
     };
@@ -217,7 +208,9 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
     >
       {/* Content area with swipe */}
       <div
-        className="flex-1 flex items-center justify-center px-2 overflow-hidden relative"
+        // The bottom padding keeps the strip and its text clear of the reader bar. A sideways
+        // phone is short, so there it applies only while the bar shows.
+        className={`flex-1 flex items-center justify-center px-2 overflow-hidden relative ${!landscape || controlsVisible ? 'pb-24' : ''}`}
         onClick={toggleControls}
         {...mergedTouchHandlers}
       >
@@ -227,7 +220,7 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
           <div
             className="w-full flex flex-col items-center"
             style={{
-              transform: `translateY(${translateY}px)`,
+              transform: `translateX(${translateX}px)`,
               transition: isAnimating ? 'transform 200ms ease-out' : 'none',
             }}
           >
@@ -241,7 +234,7 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
                   height={currentStrip.height ?? 300}
                   sizes="100vw"
                   loading="eager"
-                  className="w-full h-auto max-h-[75vh] object-contain"
+                  className="w-full h-auto max-h-[65dvh] object-contain"
                   style={{
                     transform: `scale(${zoomState.scale}) translate(${zoomState.translateX / zoomState.scale}px, ${zoomState.translateY / zoomState.scale}px)`,
                     transformOrigin: `${zoomState.originX}% ${zoomState.originY}%`,
@@ -269,6 +262,8 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
       {/* Controls overlay — inert while hidden so invisible buttons can't take taps or focus */}
       <div
         inert={!controlsVisible}
+        onPointerDown={keepControls}
+        onFocus={keepControls}
         className={`absolute inset-0 pointer-events-none transition-opacity duration-200 ${controlsVisible ? 'opacity-100' : 'opacity-0'}`}
       >
         {/* Top bar */}
@@ -300,53 +295,28 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
               {isFullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
             </Button>
           )}
+          <FavoriteButton comicId={comicId} comicName={comicName} />
           <ReadingListDrawer comicId={comicId} />
         </div>
 
-        {/* Bottom bar */}
-        <div
-          className="absolute bottom-0 left-0 right-0 z-modal bg-chrome/95 backdrop-blur-sm border-t border-border px-3 py-2 pointer-events-auto"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-        >
-          <div className="flex items-center justify-between">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={goOlder}
-              disabled={atOldest}
-              aria-label="Older strip"
-              className="h-11 w-11 text-ink-subtle hover:text-ink hover:bg-muted"
-              >
-              <OlderIcon className="h-5 w-5" />
-            </Button>
-
-            <ReaderControls
-              onFirst={goToFirst}
-              onLast={goToLast}
-              onRandom={goToRandom}
-              isLoadingRandom={isLoadingRandom}
-              newestFirst={newestFirst}
-              datePicker={
-                <DatePickerPopover
-                  oldest={oldest}
-                  newest={newest}
-                  currentDate={currentStrip?.date ?? null}
-                  onSelectDate={goToDate}
-                />
-              }
-            />
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={goNewer}
-              disabled={atNewest}
-              aria-label="Newer strip"
-              className="h-11 w-11 text-ink-subtle hover:text-ink hover:bg-muted"
-              >
-              <NewerIcon className="h-5 w-5" />
-            </Button>
-          </div>
+        <div className="pointer-events-auto">
+          <ReaderBar
+            unit="strip"
+            compact
+            comicId={comicId}
+            date={currentStrip?.date ?? null}
+            oldest={oldest}
+            newest={newest}
+            canPrevious={!atOldest}
+            canNext={!atNewest}
+            onPrevious={goOlder}
+            onNext={goNewer}
+            onFirst={goToFirst}
+            onRandom={goToRandom}
+            onLatest={goToLast}
+            onSelectDate={goToDate}
+            isLoadingRandom={isLoadingRandom}
+          />
         </div>
       </div>
 

@@ -223,16 +223,9 @@
 # Additional Source Ideas
 
 Checked 2026-10-08, in suggested order:
-- **Kevin and Kell** — https://www.kevinandkell.com/archive/
-  - Daily; the image URL is predictable: `/{yyyy}/strips/kk{yyyyMMdd}.jpg`
-  - robots.txt: `Crawl-delay: 10`
 - **Sinfest** — https://www.sinfest.net (redirects to `sinfest.xyz`)
-  - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell
+  - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell (`KevinAndKellDownloaderStrategy`)
   - robots.txt: `Crawl-delay: 10`
-- **Questionable Content** — https://www.questionablecontent.net/QCR/archive.php
-  - Indexed: `comics/{n}.png`, and the front page's `img#strip` gives the latest number
-  - The pages carry no dates, so strips would get the date they're fetched and backfilled ones no real date
-  - robots.txt has only content signals
 - **Penny Arcade** — https://www.penny-arcade.com/comic
   - Daily (Mon/Wed/Fri), but at `/comic/{yyyy}/{MM}/{dd}/{slug}`: the slug isn't known from the date, so each date needs a lookup
   - Full image in `og:image` (the page shows panels)

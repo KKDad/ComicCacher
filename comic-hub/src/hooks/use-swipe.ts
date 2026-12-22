@@ -28,10 +28,6 @@ export function useSwipe({
   const deltaY = useRef(0);
   const deltaX = useRef(0);
 
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   const onTouchStart = useCallback((e: React.TouchEvent) => {
     const touch = e.touches[0];
     startY.current = touch.clientY;
@@ -47,8 +43,6 @@ export function useSwipe({
   }, []);
 
   const onTouchEnd = useCallback(() => {
-    if (prefersReducedMotion) return;
-
     const absDeltaX = Math.abs(deltaX.current);
     const absDeltaY = Math.abs(deltaY.current);
 
@@ -68,7 +62,7 @@ export function useSwipe({
         onSwipeDown?.();
       }
     }
-  }, [threshold, onSwipeUp, onSwipeDown, onSwipeLeft, onSwipeRight, prefersReducedMotion]);
+  }, [threshold, onSwipeUp, onSwipeDown, onSwipeLeft, onSwipeRight]);
 
   return { onTouchStart, onTouchMove, onTouchEnd };
 }

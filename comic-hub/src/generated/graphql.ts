@@ -336,13 +336,23 @@ export type GetRandomStripQueryVariables = Exact<{
 
 export type GetRandomStripQuery = { randomStrip: { date: string, available: boolean, imageUrl: string | null, width: number | null, height: number | null, transcript: string | null, altText: string | null } | null };
 
+export type GetStripAvailabilityQueryVariables = Exact<{
+  comicId: number;
+  early: Array<string> | string;
+  late: Array<string> | string;
+}>;
+
+
+export type GetStripAvailabilityQuery = { comic: { id: number, early: Array<{ date: string, available: boolean }>, late: Array<{ date: string, available: boolean }> } | null };
+
 export type GetComicsForDateQueryVariables = Exact<{
   first?: number | null | undefined;
+  after?: string | null | undefined;
   date: string;
 }>;
 
 
-export type GetComicsForDateQuery = { comics: { totalCount: number, edges: Array<{ node: { id: number, name: string, avatarUrl: string | null, oldest: string | null, newest: string | null, strip: { date: string, available: boolean, imageUrl: string | null, width: number | null, height: number | null, transcript: string | null, altText: string | null } | null } }> } };
+export type GetComicsForDateQuery = { comics: { totalCount: number, pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: number, name: string, avatarUrl: string | null, oldest: string | null, newest: string | null, strip: { date: string, available: boolean, imageUrl: string | null, width: number | null, height: number | null, transcript: string | null, altText: string | null } | null } }> } };
 
 export type GetCombinedMetricsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -1435,9 +1445,71 @@ useInfiniteGetRandomStripQuery.getKey = (variables?: GetRandomStripQueryVariable
 
 useGetRandomStripQuery.fetcher = (variables?: GetRandomStripQueryVariables, options?: RequestInit['headers']) => fetcher<GetRandomStripQuery, GetRandomStripQueryVariables>(GetRandomStripDocument, variables, options);
 
+export const GetStripAvailabilityDocument = new TypedDocumentString(`
+    query GetStripAvailability($comicId: Int!, $early: [Date!]!, $late: [Date!]!) {
+  comic(id: $comicId) {
+    id
+    early: strips(dates: $early) {
+      date
+      available
+    }
+    late: strips(dates: $late) {
+      date
+      available
+    }
+  }
+}
+    `);
+
+export const useGetStripAvailabilityQuery = <
+      TData = GetStripAvailabilityQuery,
+      TError = unknown
+    >(
+      variables: GetStripAvailabilityQueryVariables,
+      options?: Omit<UseQueryOptions<GetStripAvailabilityQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetStripAvailabilityQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useQuery<GetStripAvailabilityQuery, TError, TData>(
+      {
+    queryKey: ['GetStripAvailability', variables],
+    queryFn: fetcher<GetStripAvailabilityQuery, GetStripAvailabilityQueryVariables>(GetStripAvailabilityDocument, variables),
+    ...options
+  }
+    )};
+
+useGetStripAvailabilityQuery.getKey = (variables: GetStripAvailabilityQueryVariables) => ['GetStripAvailability', variables];
+
+export const useInfiniteGetStripAvailabilityQuery = <
+      TData = InfiniteData<GetStripAvailabilityQuery>,
+      TError = unknown
+    >(
+      variables: GetStripAvailabilityQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<GetStripAvailabilityQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<GetStripAvailabilityQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useInfiniteQuery<GetStripAvailabilityQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['GetStripAvailability.infinite', variables],
+      queryFn: (metaData) => fetcher<GetStripAvailabilityQuery, GetStripAvailabilityQueryVariables>(GetStripAvailabilityDocument, {...variables, ...(metaData.pageParam ?? {})})(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteGetStripAvailabilityQuery.getKey = (variables: GetStripAvailabilityQueryVariables) => ['GetStripAvailability.infinite', variables];
+
+
+useGetStripAvailabilityQuery.fetcher = (variables: GetStripAvailabilityQueryVariables, options?: RequestInit['headers']) => fetcher<GetStripAvailabilityQuery, GetStripAvailabilityQueryVariables>(GetStripAvailabilityDocument, variables, options);
+
 export const GetComicsForDateDocument = new TypedDocumentString(`
-    query GetComicsForDate($first: Int, $date: Date!) {
-  comics(first: $first) {
+    query GetComicsForDate($first: Int, $after: String, $date: Date!) {
+  comics(first: $first, after: $after) {
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
     edges {
       node {
         id
