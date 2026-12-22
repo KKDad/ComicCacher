@@ -98,7 +98,8 @@ function RetrievalStatus() {
 
   if (isLoading) return <PageSkeleton />;
 
-  if (error) {
+  // A failed background reload keeps the loaded page (and an open log); the next one tries again
+  if (error && !data) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
         <h2 className="text-xl font-semibold text-destructive">Failed to load retrieval status</h2>

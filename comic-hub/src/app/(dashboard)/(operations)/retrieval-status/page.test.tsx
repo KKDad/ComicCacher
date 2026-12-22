@@ -76,6 +76,17 @@ describe('RetrievalStatusPage', () => {
     expect(screen.getByText('boom')).toBeInTheDocument();
   });
 
+  it('keeps the loaded page when a background reload fails', () => {
+    vi.mocked(useGetRetrievalHealthQuery).mockReturnValue(
+      mockQueryResult<Query['data']>({ data: { retrievalHealth: health({ comics }) }, isLoading: false, error: new Error('boom') }) as Query,
+    );
+
+    render(<RetrievalStatusPage />);
+
+    expect(screen.queryByText('Failed to load retrieval status')).not.toBeInTheDocument();
+    expect(gridRows()).toContain('Garfield');
+  });
+
   it('takes the full width of the page', () => {
     givenHealth();
 
