@@ -17,6 +17,7 @@ sequenceDiagram
     participant HC as DuplicateHashCacheService
     participant IA as ImageAnalysisService
     participant IDX as ComicIndexService
+    participant SNI as StripNumberIndexService
 
     Job->>MF: updateComicsForDate(date)
     MF->>MF: Load ComicConfig, filter by active + publication day
@@ -75,7 +76,7 @@ sequenceDiagram
                     SF->>SF: Write image file (yyyy/yyyy-MM-dd.png)
                     SF->>HC: addImageToCache(comicId, name, date, imageData, path)
                     SF->>IDX: addDateToIndex(comicId, name, date)
-                    SF->>IDX: addStripNumberToIndex() for indexed comics
+                    SF->>SNI: addStripNumberToIndex() for indexed comics
                     SF->>IA: analyzeImage(comicId, name, imageData, path, validation)
                     IA->>IA: detectColorMode() via pixel sampling
                     IA-->>SF: ImageMetadata
@@ -101,7 +102,7 @@ sequenceDiagram
 3. **File write** -- Creates `{cache-root}/{ComicName}/{yyyy}/{yyyy-MM-dd}.png`.
 4. **Hash cache update** -- `DuplicateHashCacheService.addImageToCache()` stores the hash for future dedup.
 5. **Index update (CRITICAL)** -- `ComicIndexService.addDateToIndex()` adds the date to the persistent index. If this fails, the file is deleted to maintain consistency.
-6. **Strip number (non-critical)** -- for indexed comics, `ComicIndexService.addStripNumberToIndex()` records the number as downloaded.
+6. **Strip number (non-critical)** -- for indexed comics, `StripNumberIndexService.addStripNumberToIndex()` records the number as downloaded.
 7. **Metadata analysis (non-critical)** -- `ImageAnalysisService.analyzeImage()` detects color mode and saves `ImageMetadata` via `ImageMetadataRepository`.
 
 Steps 4, 6 and 7 are non-critical: failures are logged but do not fail the save. Step 5 is critical: failure triggers a rollback of the file write.

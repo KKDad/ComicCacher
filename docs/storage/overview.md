@@ -111,4 +111,5 @@ The cache is typically hosted on a Synology NAS. Synology creates `@eaDir` metad
 | `CacheProperties.java` | `comic-common` |
 | `ComicIdentifier.java` | `comic-common` |
 | `ComicIndexService.java` | `comic-engine` |
+| `StripNumberIndexService.java` | `comic-engine` |
 | `ApplicationConfigurationFacade.java` | `comic-api` |

@@ -55,7 +55,7 @@ Download engine, filesystem storage, image validation, and Spring Batch job infr
 | Promotion | `PromotionSourceService` (dev's side), `DevPromotionService` (prod's side) |
 | Facades | `DownloaderFacade` / `ComicDownloaderFacade`, `ManagementFacade` / `ComicManagementFacade`, `ComicStorageFacade` / `FileSystemComicStorageFacade` |
 | Retries | `StripRetryService` (the Retrieval Status page's Retry button) |
-| Storage | `FileSystemComicStorageFacade`, `ComicIndexService`, `DuplicateImageHashRepository`, `ImageMetadataRepository`, `JsonRetrievalStatusRepository` |
+| Storage | `FileSystemComicStorageFacade`, `ComicIndexService`, `StripNumberIndexService`, `DuplicateImageHashRepository`, `ImageMetadataRepository`, `JsonRetrievalStatusRepository` |
 | Validation | `ImageValidationService`, `DuplicateImageValidationService`, `DuplicateHashCacheService`, `ImageHasherFactory` |
 | Hash algorithms | `MD5ImageHasher`, `SHA256ImageHasher`, `AverageImageHasher`, `DifferenceImageHasher` |
 | Analysis | `ImageAnalysisService` (color/grayscale detection via pixel sampling) |
@@ -107,6 +107,7 @@ graph TD
     SF --> DV[DuplicateImageValidationService]
     SF --> IA[ImageAnalysisService]
     SF --> CIS[ComicIndexService]
+    SF --> SNI[StripNumberIndexService]
 ```
 
 ### ManagementFacade (ComicManagementFacade)

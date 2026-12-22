@@ -90,6 +90,7 @@ class ComicIndexIntegrationTest {
                 analysisService,
                 metadataRepository,
                 indexService,
+                new StripNumberIndexService(gson, cacheProperties),
                 Clock.systemDefaultZone());
     }
 
@@ -180,6 +181,7 @@ class ComicIndexIntegrationTest {
                 analysisService,
                 metadataRepository,
                 newIndexService,
+                new StripNumberIndexService(gson, cacheProperties),
                 Clock.systemDefaultZone());
 
         // Act - Save second strip after "restart"

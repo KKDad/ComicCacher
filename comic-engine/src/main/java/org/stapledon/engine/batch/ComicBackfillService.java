@@ -21,7 +21,7 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ManagementFacade;
-import org.stapledon.engine.storage.ComicIndexService;
+import org.stapledon.engine.storage.StripNumberIndexService;
 
 /**
  * Service for identifying missing comic strips that need to be backfilled.
@@ -46,7 +46,7 @@ public class ComicBackfillService {
     private final ComicStorageFacade storageFacade;
     private final BackfillConfigurationService config;
     private final DownloaderFacade downloaderFacade;
-    private final ComicIndexService comicIndexService;
+    private final StripNumberIndexService stripNumberIndexService;
     private final BackfillStateService backfillState;
     private final Clock clock;
 
@@ -518,7 +518,7 @@ public class ComicBackfillService {
         }
 
         // Load already-downloaded strip numbers to avoid wasteful re-downloads
-        Set<Integer> downloadedStrips = comicIndexService.getDownloadedStripNumbers(
+        Set<Integer> downloadedStrips = stripNumberIndexService.getDownloadedStripNumbers(
                 comic.getId(), comic.getName());
 
         int startStrip = downloadedStrips.contains(lastStrip) ? lastStrip - 1 : lastStrip;
