@@ -4,13 +4,13 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { DayOutcome } from '@/generated/graphql';
-import { formatDuration, formatFullDate, formatShortDate } from '@/lib/date-utils';
+import { formatAbsoluteTime, formatDuration, formatFullDate, formatShortDate } from '@/lib/date-utils';
 import { formatBytes } from '@/lib/format';
 import { isAdmin } from '@/lib/roles';
 import { useUser } from '@/contexts/user-context';
 import { useRetryStrip } from '@/hooks/use-retry-strip';
 import { StatusBadge } from './status-badge';
-import { describeDay, type ComicHealth, type RetrievalDay } from './health';
+import { describeDay, statusLabel, type ComicHealth, type RetrievalDay, type RetrievalRecord } from './health';
 
 /** "gocomics · numbered strips · inactive · hidden from readers" */
 export function describeComic(comic: ComicHealth): string {
@@ -22,6 +22,14 @@ export function describeComic(comic: ComicHealth): string {
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/** "3 attempts, first failed Oct 6, 7:01 AM: RATE LIMITED" */
+function describeAttempts(attempts: number, firstFailure: RetrievalRecord['firstFailure']): string {
+  const count = `${attempts} attempts`;
+  if (!firstFailure) return count;
+  const when = firstFailure.attemptedAt ? ` ${formatAbsoluteTime(firstFailure.attemptedAt)}` : '';
+  return `${count}, first failed${when}: ${statusLabel(firstFailure.status)}`;
 }
 
 /** Days listed before "Show all", so the panel fits beside the grid without scrolling on its own. */
@@ -88,6 +96,9 @@ export function ComicRetrievalDetail({ comic }: { comic: ComicHealth }) {
                       {day.record.httpStatusCode != null && <span>HTTP {day.record.httpStatusCode}</span>}
                       {day.record.retrievalDurationMs != null && <span>{formatDuration(day.record.retrievalDurationMs)}</span>}
                       {day.record.imageSize != null && <span>{formatBytes(day.record.imageSize)}</span>}
+                      {day.record.attempts != null && day.record.attempts > 1 && (
+                        <span>{describeAttempts(day.record.attempts, day.record.firstFailure)}</span>
+                      )}
                     </p>
                     {day.record.errorMessage && (
                       <ErrorText

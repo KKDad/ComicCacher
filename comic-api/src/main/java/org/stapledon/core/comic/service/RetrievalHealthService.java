@@ -165,7 +165,8 @@ public class RetrievalHealthService {
             ComicRetrievalRecord record = records.get(date);
             boolean present = onDisk.contains(date);
             DayOutcome outcome = outcome(date, present, record, schedule, today, runFinishedToday);
-            boolean recovered = present && record != null && record.getStatus() != ComicRetrievalStatus.SUCCESS;
+            boolean recovered = present && record != null
+                    && (record.getStatus() != ComicRetrievalStatus.SUCCESS || record.getFirstFailure() != null);
             days.add(new RetrievalDay(date, outcome, recovered, stripRetryService.isPending(comic.getId(), date), record));
         }
 

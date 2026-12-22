@@ -9,6 +9,11 @@ fragment RetrievalRecordFields on RetrievalRecord {
   retrievalDurationMs
   imageSize
   attemptedAt
+  attempts
+  firstFailure {
+    status
+    attemptedAt
+  }
 }
 
 # The retrieval-status page: the latest daily run, today's results and errors, and each comic's result per day

@@ -69,6 +69,18 @@ public class ComicRetrievalRecord {
     private final OffsetDateTime attemptedAt;
 
     /**
+     * How many attempts have been made at this comic's strip for this date (null on records written before it was kept). The
+     * repository sets it on save.
+     */
+    private final Integer attempts;
+
+    /**
+     * The first failed attempt, kept when a later attempt replaces the record. Null when none has failed, and on records written
+     * before it was kept. The repository sets it on save.
+     */
+    private final FirstFailure firstFailure;
+
+    /**
      * Factory method to create a successful record.
      */
     public static ComicRetrievalRecord success(

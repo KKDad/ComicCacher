@@ -1,19 +1,32 @@
 package org.stapledon.engine.storage;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.stapledon.common.dto.ComicRetrievalStatus.NETWORK_ERROR;
+import static org.stapledon.common.dto.ComicRetrievalStatus.PARSING_ERROR;
+import static org.stapledon.common.dto.ComicRetrievalStatus.RATE_LIMITED;
+import static org.stapledon.common.dto.ComicRetrievalStatus.STORAGE_ERROR;
+import static org.stapledon.common.dto.ComicRetrievalStatus.SUCCESS;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicRetrievalRecord;
+import org.stapledon.common.dto.ComicRetrievalStatus;
+import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.util.GsonUtils;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.stream.Stream;
 
 class JsonRetrievalStatusRepositoryTest {
 
@@ -48,5 +61,96 @@ class JsonRetrievalStatusRepositoryTest {
 
         assertThat(repository.getRecords(null, null, null, null, 1).getFirst().getAttemptedAt())
                 .isEqualTo(OffsetDateTime.parse("2026-10-02T16:00:00Z"));
+    }
+
+    /**
+     * {@code seeded} is a record written before attempts were kept (null for none); the saves are made in order, an hour apart.
+     */
+    record MergeCase(String label, String seeded, List<ComicRetrievalStatus> saves, int attempts, FirstFailure firstFailure) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    static Stream<MergeCase> mergeCases() {
+        return Stream.of(
+                new MergeCase("first save succeeds", null, List.of(SUCCESS), 1, null),
+                new MergeCase("first save fails", null, List.of(NETWORK_ERROR), 1, new FirstFailure(NETWORK_ERROR, at(0))),
+                new MergeCase("failure then success", null, List.of(RATE_LIMITED, SUCCESS), 2, new FirstFailure(RATE_LIMITED, at(0))),
+                new MergeCase("success then failure", null, List.of(SUCCESS, NETWORK_ERROR), 2, new FirstFailure(NETWORK_ERROR, at(1))),
+                new MergeCase("two failures keep the first", null, List.of(RATE_LIMITED, NETWORK_ERROR, SUCCESS), 3,
+                        new FirstFailure(RATE_LIMITED, at(0))),
+                new MergeCase("old failed record", "\"status\": \"PARSING_ERROR\", \"attemptedAt\": \"2026-10-01T10:00:00Z\"", List.of(SUCCESS), 2,
+                        new FirstFailure(PARSING_ERROR, OffsetDateTime.parse("2026-10-01T10:00:00Z"))),
+                new MergeCase("old failed record without a time", "\"status\": \"PARSING_ERROR\"", List.of(SUCCESS), 2,
+                        new FirstFailure(PARSING_ERROR, null)),
+                new MergeCase("old success record", "\"status\": \"SUCCESS\"", List.of(SUCCESS), 2, null),
+                new MergeCase("failed save over its success", null, List.of(SUCCESS, STORAGE_ERROR), 1, new FirstFailure(STORAGE_ERROR, at(1))),
+                new MergeCase("failed save after a retry", null, List.of(RATE_LIMITED, SUCCESS, STORAGE_ERROR), 2,
+                        new FirstFailure(RATE_LIMITED, at(0))),
+                new MergeCase("storage error over a failure", null, List.of(NETWORK_ERROR, STORAGE_ERROR), 2,
+                        new FirstFailure(NETWORK_ERROR, at(0))));
+    }
+
+    @ParameterizedTest
+    @MethodSource("mergeCases")
+    void saveCarriesTheAttemptHistoryForward(MergeCase merge) throws Exception {
+        if (merge.seeded() != null) {
+            writeRecord(merge.seeded());
+        }
+        JsonRetrievalStatusRepository repository = repository();
+
+        for (int i = 0; i < merge.saves().size(); i++) {
+            repository.saveRecord(attempt(merge.saves().get(i)).toBuilder().attemptedAt(at(i)).build());
+        }
+
+        assertThat(repository.getRecords(null, null, null, null, 10)).singleElement().satisfies(saved -> {
+            assertThat(saved.getAttempts()).isEqualTo(merge.attempts());
+            assertThat(saved.getFirstFailure()).isEqualTo(merge.firstFailure());
+        });
+    }
+
+    @Test
+    void readsRecordsWrittenWithoutTheAttemptHistory() throws Exception {
+        writeRecord("\"status\": \"NETWORK_ERROR\"");
+
+        assertThat(repository().getRecords(null, null, null, null, 10)).singleElement().satisfies(read -> {
+            assertThat(read.getAttempts()).isNull();
+            assertThat(read.getFirstFailure()).isNull();
+        });
+    }
+
+    @Test
+    void attemptHistorySurvivesAReload() {
+        JsonRetrievalStatusRepository repository = repository();
+        repository.saveRecord(attempt(RATE_LIMITED));
+        repository.saveRecord(attempt(SUCCESS));
+
+        assertThat(repository().getRecords(null, null, null, null, 10)).singleElement().satisfies(read -> {
+            assertThat(read.getAttempts()).isEqualTo(2);
+            assertThat(read.getFirstFailure()).isEqualTo(new FirstFailure(RATE_LIMITED, OffsetDateTime.parse("2026-10-02T16:00:00Z")));
+        });
+    }
+
+    private JsonRetrievalStatusRepository repository() {
+        return new JsonRetrievalStatusRepository(GsonUtils.createGson(), CacheProperties.builder().location(cacheRoot.toString()).build(), CLOCK);
+    }
+
+    private void writeRecord(String fields) throws IOException {
+        Files.writeString(cacheRoot.resolve("retrieval-status.json"), """
+                {"records": [{"id": "Garfield_2026-10-01", "comicName": "Garfield", "comicDate": "2026-10-01", %s}]}
+                """.formatted(fields));
+    }
+
+    private static ComicRetrievalRecord attempt(ComicRetrievalStatus status) {
+        LocalDate date = LocalDate.of(2026, 10, 1);
+        return status == SUCCESS
+                ? ComicRetrievalRecord.success(7, "Garfield", date, "gocomics", 100, 2000L)
+                : ComicRetrievalRecord.failure(7, "Garfield", date, "gocomics", status, "failed", 100, null);
+    }
+
+    private static OffsetDateTime at(int hour) {
+        return OffsetDateTime.parse("2026-10-02T01:00:00Z").plusHours(hour);
     }
 }

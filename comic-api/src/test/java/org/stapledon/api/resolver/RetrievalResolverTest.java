@@ -18,12 +18,14 @@ import org.stapledon.api.dto.ErrorCode;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
+import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.core.comic.service.RetrievalHealthService;
 import org.stapledon.engine.management.ManagementFacade;
 import org.stapledon.engine.management.StripRetryService;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -86,6 +88,22 @@ class RetrievalResolverTest {
         assertThat(mapped.status()).isEqualTo(ComicRetrievalStatus.SUCCESS);
         assertThat(mapped.retrievalDurationMs()).isEqualTo(150.0);
         assertThat(mapped.imageSize()).isEqualTo(52428.0);
+    }
+
+    @Test
+    void retrievalRecordsMapsTheAttemptHistory() {
+        var firstFailure = new FirstFailure(ComicRetrievalStatus.RATE_LIMITED, OffsetDateTime.parse("2024-01-15T12:00:00Z"));
+        var record = ComicRetrievalRecord.success(1, "Garfield", LocalDate.of(2024, 1, 15), "gocomics", 150L, 52428L).toBuilder()
+                .attempts(3)
+                .firstFailure(firstFailure)
+                .build();
+        when(retrievalStatusService.getRetrievalRecords(isNull(), isNull(), isNull(), isNull(), eq(100)))
+                .thenReturn(List.of(record));
+
+        var mapped = resolver.retrievalRecords(null, null, null, null, null).getFirst();
+
+        assertThat(mapped.attempts()).isEqualTo(3);
+        assertThat(mapped.firstFailure()).isEqualTo(firstFailure);
     }
 
     @Test

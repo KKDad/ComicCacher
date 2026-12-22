@@ -4,7 +4,7 @@
 
 ### retrievalRecords
 
-Get retrieval records with optional filtering, newest strip date first. The store keeps one record per comic and date (a retry replaces it) for `batch.record-purge.days-to-keep` days (default 30).
+Get retrieval records with optional filtering, newest strip date first. The store keeps one record per comic and date (a retry replaces it, keeping the attempt count and first failure) for `batch.record-purge.days-to-keep` days (default 30).
 
 ```graphql
 query {
@@ -67,7 +67,7 @@ A day's `outcome` is judged by the files first:
 
 | Outcome | When |
 |---|---|
-| `ON_DISK` | The strip is on disk, whatever the record says. `recovered` is true when the record still says it failed |
+| `ON_DISK` | The strip is on disk, whatever the record says. `recovered` is true when the record says it failed, or has a `firstFailure` from an attempt it replaced |
 | `PENDING` | Today, and no `ComicDownloadJob` run that started today has finished |
 | `MISSING` | A dated comic: active, a publication day, not before its first strip on disk. A numbered (indexed) source: only when an attempt failed |
 | `OFF_DAY` | Anything else: no strip was due |
@@ -326,6 +326,15 @@ mutation {
 | `imageSize` | `Float` | Image size in bytes (if successful) |
 | `httpStatusCode` | `Int` | HTTP status code from the source |
 | `attemptedAt` | `DateTime` | When the attempt was made (null on older records) |
+| `attempts` | `Int` | Attempts made at this comic and date (null on older records) |
+| `firstFailure` | `FirstRetrievalFailure` | The first failed attempt, kept across retries (null if none failed, and on older records) |
+
+### FirstRetrievalFailure
+
+| Field | Type | Description |
+|---|---|---|
+| `status` | `RetrievalStatusEnum!` | How it failed |
+| `attemptedAt` | `DateTime` | When it was made (null if its record was written before attempt times were kept) |
 
 ### RetrievalSummary
 

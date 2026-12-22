@@ -96,7 +96,7 @@ Records individual comic retrieval attempts with outcomes. Used for troubleshoot
 
 **Purging:** `RetrievalRecordPurgeJob` at 6:45 AM with configurable retention (`batch.record-purge.days-to-keep`, default 30), by `attemptedAt`, so a backfill of an old strip keeps its record for the full window. Records written before `attemptedAt` was kept are purged by `comicDate`.
 
-**Keys:** one record per comic and date; a new attempt replaces the last. Saving a record also replaces an older one keyed by the comic's name. See [Batch Jobs Design](../design/batch-jobs.md#retrievalrecordpurgejob).
+**Keys:** one record per comic and date; a new attempt replaces the last, carrying `attempts` and `firstFailure` over to the new record. A `STORAGE_ERROR` replacing a `SUCCESS` doesn't add to `attempts`: the failed save belongs to the download just recorded. Saving a record also replaces an older one keyed by the comic's name. See [Batch Jobs Design](../design/batch-jobs.md#retrievalrecordpurgejob).
 
 **DTO:** `ComicRetrievalRecordStorage` wrapping `List<ComicRetrievalRecord>` (`comic-common`)
 
@@ -115,7 +115,12 @@ Records individual comic retrieval attempts with outcomes. Used for troubleshoot
       "retrievalDurationMs": 1250,
       "imageSize": 145230,
       "httpStatusCode": null,
-      "attemptedAt": "2025-03-18T10:30:00Z"
+      "attemptedAt": "2025-03-18T10:30:00Z",
+      "attempts": 2,
+      "firstFailure": {
+        "status": "RATE_LIMITED",
+        "attemptedAt": "2025-03-18T10:15:00Z"
+      }
     },
     {
       "id": "5678_2025-03-18",
@@ -128,7 +133,12 @@ Records individual comic retrieval attempts with outcomes. Used for troubleshoot
       "retrievalDurationMs": 30000,
       "imageSize": null,
       "httpStatusCode": null,
-      "attemptedAt": "2025-03-18T10:31:12Z"
+      "attemptedAt": "2025-03-18T10:31:12Z",
+      "attempts": 1,
+      "firstFailure": {
+        "status": "NETWORK_ERROR",
+        "attemptedAt": "2025-03-18T10:31:12Z"
+      }
     }
   ]
 }
@@ -149,6 +159,8 @@ Records individual comic retrieval attempts with outcomes. Used for troubleshoot
 | `imageSize` | `Long` (nullable) | Downloaded image size in bytes |
 | `httpStatusCode` | `Integer` (nullable) | HTTP status from source |
 | `attemptedAt` | `OffsetDateTime` (nullable) | When the attempt was made (UTC), stamped on save; null on older records |
+| `attempts` | `Integer` (nullable) | Attempts made at this comic and date, set on save; null on older records |
+| `firstFailure` | `FirstFailure` (nullable) | `status` and `attemptedAt` (nullable) of the first failed attempt, set on save; null when none failed, and on older records |
 
 ---
 

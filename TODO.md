@@ -10,24 +10,12 @@
 - First step: measure the reader's and the dashboard's first load (LCP, and the `graphql … in …ms` lines), to see whether the extra round trip is worth removing
 - Priority: Medium. Scope the first pass to the reader and the dashboard home
 
-## Keep attempt history in retrieval records
-
-- `retrieval-status.json` keeps one record per comic and date, and a retry replaces it, so a strip that took three tries looks like one clean success. The retrieval-status grid can only mark a strip "recovered" while its record still says it failed
-- Add an `attempts` count and the first failure (status, time) to `ComicRetrievalRecord`, kept when a later attempt replaces the record, and show them in the drawer
-- Priority: Low. Deferred from the retrieval-status rework
-
 ## Share server lookups within a request
 
 - Next's data-security guide wraps the current-user lookup in React `cache()` so every layout, page and `generateMetadata` in a render shares one call. `getSession()` (`lib/auth/session.ts`) and `comicTitle()` (`lib/comic-title.ts`) aren't wrapped
 - `DashboardClient` runs `useGetMeQuery()` only for `displayName`, which the server layout already put in `UserContext`. Use `useUser()` instead and drop the extra request
 - Once pages prefetch on the server (above), `comicTitle()` and the page both fetch `GetComic`; put them behind one `cache()`d `getComic(id)`
 - Priority: Low
-
-## Flow the batch-job cards into the gap when one is expanded
-
-- On `/batch-jobs`, expanding a card leaves empty space beside it, because the cards sit in a grid (`grid-cols-[repeat(auto-fill,…)] items-start`) whose rows are as tall as their tallest card
-- Don't use CSS columns: they rebalance when a card's height changes, so cards would jump between columns on every expand. One flex column per grid column keeps them in place
-- Priority: Low. Cosmetic, and only admins see the page
 
 ## Generate missing transcripts with an LLM
 
