@@ -177,5 +177,4 @@ The API allows cross-origin requests with the following configuration (defined i
 |---|---|
 | Allowed origins | `*` |
 | Allowed methods | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` |
-| Allowed headers | `authorization`, `content-type`, `x-auth-token` |
-| Exposed headers | `x-auth-token` |
+| Allowed headers | `authorization`, `content-type` |

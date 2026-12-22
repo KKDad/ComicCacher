@@ -17,7 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Repository for access metrics persistence.
  * Loads and saves access metrics to access-metrics.json in the cache directory.
- * Configured as a bean in MetricsConfiguration when metrics are enabled.
+ * Configured as a bean in MetricsConfiguration.
  */
 @Slf4j
 @ToString

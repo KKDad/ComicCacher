@@ -41,7 +41,7 @@ class ConfigReadFailureTest {
                 .preferencesConfig("preferences.json")
                 .build();
         facade = new ApplicationConfigurationFacade(gson, properties, tempDir.toString());
-        userConfigWriter = new UserConfigWriter(gson, properties, facade);
+        userConfigWriter = new UserConfigWriter(facade);
     }
 
     @Test

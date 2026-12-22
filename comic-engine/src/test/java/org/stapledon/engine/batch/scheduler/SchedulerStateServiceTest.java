@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.util.Map;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.util.GsonUtils;
@@ -80,31 +79,13 @@ class SchedulerStateServiceTest {
     }
 
     @Test
-    @DisplayName("should return all states")
-    void shouldReturnAllStates() {
-        service.setPaused("Job1", true, "admin");
-        service.setPaused("Job2", false, "admin");
-
-        Map<String, SchedulerStateService.SchedulerState> states = service.getAllStates();
-        assertThat(states).hasSize(2);
-        assertThat(states).containsKey("Job1");
-        assertThat(states).containsKey("Job2");
-    }
-
-    @Test
-    @DisplayName("should handle missing state file gracefully")
-    void shouldHandleMissingStateFile() {
-        assertThat(service.getAllStates()).isEmpty();
-    }
-
-    @Test
     @DisplayName("should handle corrupt state file gracefully")
     void shouldHandleCorruptStateFile() throws Exception {
         Path stateFile = tempDir.resolve("scheduler-state.json");
         Files.writeString(stateFile, "not valid json{{{");
 
         var reloaded = new SchedulerStateService(cacheProperties, gson);
-        assertThat(reloaded.getAllStates()).isEmpty();
+        assertThat(reloaded.getState("TestJob")).isEmpty();
     }
 
     @Test
@@ -125,8 +106,10 @@ class SchedulerStateServiceTest {
         assertThat(Files.readString(stateFile)).isEqualTo(before);
         assertThat(restarted.isPaused("Job1")).isTrue();
         assertThat(restarted.isPaused("Job2")).isFalse();
-        assertThat(new SchedulerStateService(cacheProperties, gson).getAllStates()).hasSize(3)
-                .satisfies(states -> assertThat(states.get("Job2").paused()).isFalse());
+        var reloaded = new SchedulerStateService(cacheProperties, gson);
+        assertThat(reloaded.isPaused("Job1")).isTrue();
+        assertThat(reloaded.getState("Job2")).hasValueSatisfying(state -> assertThat(state.paused()).isFalse());
+        assertThat(reloaded.isPaused("Job3")).isTrue();
     }
 
     private static void setReadable(Path file, boolean readable) throws IOException {

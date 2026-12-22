@@ -1,16 +1,12 @@
 package org.stapledon.metrics.config;
 
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.stapledon.metrics.collector.AccessMetricsCollector;
 import org.stapledon.metrics.collector.StorageMetricsCollector;
 import org.stapledon.metrics.repository.AccessMetricsRepository;
 import org.stapledon.metrics.repository.MetricsArchiver;
-import org.stapledon.metrics.service.JsonMetricsService;
-import org.stapledon.metrics.service.MetricsService;
-import org.stapledon.metrics.service.NoOpMetricsService;
 
 import com.google.gson.Gson;
 import java.time.Clock;
@@ -18,13 +14,7 @@ import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Configuration for metrics system. Conditionally creates metrics beans based
- * on comics.metrics.enabled property.
- *
- * Enabled (default): creates the collectors, repositories and services.
- *
- * Disabled: creates NoOpMetricsService, which returns empty data, and skips the
- * collectors and repositories.
+ * Creates the metrics collectors and repositories.
  */
 @Slf4j
 @ToString
@@ -32,48 +22,18 @@ import lombok.extern.slf4j.Slf4j;
 public class MetricsConfiguration {
 
     /**
-     * Creates MetricsService when metrics are enabled. This is the main facade for
-     * all metrics operations.
+     * Scans the filesystem for storage statistics.
      */
     @Bean
-    @ConditionalOnProperty(prefix = "comics.metrics", name = "enabled", havingValue = "true", matchIfMissing = true)
-    public MetricsService metricsService(StorageMetricsCollector storageMetricsCollector,
-            AccessMetricsCollector accessMetricsCollector, AccessMetricsRepository accessMetricsRepository,
-            MetricsArchiver metricsArchiver, org.stapledon.metrics.service.MetricsUpdateService metricsUpdateService) {
-        log.info("Metrics enabled - creating JsonMetricsService");
-        return new JsonMetricsService(storageMetricsCollector, accessMetricsCollector, accessMetricsRepository,
-                metricsArchiver, metricsUpdateService);
-    }
-
-    /**
-     * Creates NoOpMetricsService when metrics are disabled. Returns empty data for
-     * all operations.
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = "comics.metrics", name = "enabled", havingValue = "false")
-    public MetricsService noOpMetricsService() {
-        log.info("Metrics disabled - creating NoOpMetricsService");
-        return new NoOpMetricsService();
-    }
-
-    /**
-     * Creates StorageMetricsCollector when metrics are enabled. Scans filesystem to
-     * compute storage statistics.
-     */
-    @Bean
-    @ConditionalOnProperty(prefix = "comics.metrics", name = "enabled", havingValue = "true", matchIfMissing = true)
     public StorageMetricsCollector storageMetricsCollector(@Qualifier("cacheLocation") String cacheLocation) {
         log.debug("Creating StorageMetricsCollector");
         return new StorageMetricsCollector(cacheLocation);
     }
 
     /**
-     * Creates AccessMetricsCollector when metrics are enabled. Tracks comic access
-     * patterns and cache hit/miss rates. Uses event-driven persistence based on
-     * persist-threshold.
+     * Counts comic accesses and cache hits and misses, and saves them after every {@code persist-threshold} accesses.
      */
     @Bean
-    @ConditionalOnProperty(prefix = "comics.metrics", name = "enabled", havingValue = "true", matchIfMissing = true)
     public AccessMetricsCollector accessMetricsCollector(AccessMetricsRepository accessMetricsRepository,
             @org.springframework.beans.factory.annotation.Value("${comics.metrics.persist-threshold:50}") int persistThreshold) {
         log.debug("Creating AccessMetricsCollector with persist threshold: {}", persistThreshold);
@@ -81,11 +41,9 @@ public class MetricsConfiguration {
     }
 
     /**
-     * Creates AccessMetricsRepository when metrics are enabled. Persists access
-     * metrics to JSON files.
+     * Keeps the access metrics in a JSON file.
      */
     @Bean
-    @ConditionalOnProperty(prefix = "comics.metrics", name = "enabled", havingValue = "true", matchIfMissing = true)
     public AccessMetricsRepository accessMetricsRepository(@Qualifier("gsonWithLocalDate") Gson gson,
             @Qualifier("cacheLocation") String cacheLocation) {
         log.debug("Creating AccessMetricsRepository");
@@ -93,11 +51,9 @@ public class MetricsConfiguration {
     }
 
     /**
-     * Creates MetricsArchiver when metrics are enabled. Archives daily metrics
-     * snapshots for historical analysis.
+     * Keeps the daily metrics snapshots.
      */
     @Bean
-    @ConditionalOnProperty(prefix = "comics.metrics", name = "enabled", havingValue = "true", matchIfMissing = true)
     public MetricsArchiver metricsArchiver(@Qualifier("gsonWithLocalDate") Gson gson,
             @Qualifier("cacheLocation") String cacheLocation, Clock clock) {
         log.debug("Creating MetricsArchiver");

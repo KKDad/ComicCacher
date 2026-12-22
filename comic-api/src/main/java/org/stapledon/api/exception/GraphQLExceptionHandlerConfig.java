@@ -8,12 +8,10 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
-import org.stapledon.common.model.ComicCachingException;
 import org.stapledon.common.model.ComicImageNotFoundException;
 import org.stapledon.common.model.ComicNotFoundException;
 import org.stapledon.common.model.ComicOperationException;
 import org.stapledon.core.auth.model.AuthenticationException;
-import org.stapledon.engine.caching.CacheException;
 
 import graphql.ErrorClassification;
 import graphql.GraphQLError;
@@ -92,16 +90,6 @@ public class GraphQLExceptionHandlerConfig {
         return GraphQLError.newError()
                 .errorType(ErrorClassification.errorClassification("INTERNAL_ERROR"))
                 .message("The comic operation failed.")
-                .extensions(java.util.Map.of("errorCode", "INTERNAL_ERROR"))
-                .build();
-    }
-
-    @GraphQlExceptionHandler({ComicCachingException.class, CacheException.class})
-    public GraphQLError handleCacheException(Exception ex, DataFetchingEnvironment env) {
-        log.error("GraphQL cache error on {}: {}", location(env), sanitize(ex.getMessage()), ex);
-        return GraphQLError.newError()
-                .errorType(ErrorClassification.errorClassification("INTERNAL_ERROR"))
-                .message("The requested data could not be retrieved.")
                 .extensions(java.util.Map.of("errorCode", "INTERNAL_ERROR"))
                 .build();
     }

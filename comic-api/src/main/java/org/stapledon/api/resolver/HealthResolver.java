@@ -68,7 +68,7 @@ public class HealthResolver {
     }
 
     /**
-     * Flattens nested MemoryInfo/DiskSpace into the flat GraphQL SystemResources type.
+     * Flattens the nested MemoryInfo into the flat GraphQL SystemResources type.
      */
     @SchemaMapping(typeName = "HealthStatus", field = "systemResources")
     public SystemResourcesDto systemResources(HealthStatus healthStatus) {

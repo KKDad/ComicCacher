@@ -37,11 +37,4 @@ public class ComicDateIndex {
     private List<LocalDate> availableDates;
 
     private LocalDate lastUpdated;
-
-    /**
-     * Returns a ComicIdentifier for this index.
-     */
-    public ComicIdentifier getComicIdentifier() {
-        return new ComicIdentifier(comicId, comicName);
-    }
 }

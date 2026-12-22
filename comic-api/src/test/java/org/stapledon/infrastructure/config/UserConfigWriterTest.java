@@ -5,20 +5,11 @@ import static org.assertj.core.api.AssertionsForClassTypes.assertThatExceptionOf
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserConfig;
 import org.stapledon.api.dto.user.UserRegistrationDto;
-import org.stapledon.common.config.CacheProperties;
-import org.stapledon.common.util.GsonUtils;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,25 +19,14 @@ import org.mindrot.jbcrypt.BCrypt;
 
 class UserConfigWriterTest {
 
-    @TempDir Path tempDir;
-
     // Test subclass that avoids facade issues
     private static class TestUserConfigWriter extends UserConfigWriter {
         private UserConfig inMemoryConfig;
-        private final Path tempDir;
         private boolean simulateWriteFailure;
 
-        TestUserConfigWriter(Gson gson, Path tempDir) {
-            super(gson, createCacheProperties(tempDir), null);
-            this.tempDir = tempDir;
+        TestUserConfigWriter() {
+            super(null);
             inMemoryConfig = new UserConfig();
-        }
-
-        private static CacheProperties createCacheProperties(Path tempDir) {
-            return CacheProperties.builder()
-                    .location(tempDir.toString())
-                    .usersConfig("users.json")
-                    .build();
         }
 
         @Override
@@ -170,43 +150,13 @@ class UserConfigWriterTest {
             // Just set the flag to simulate failure
             this.simulateWriteFailure = true;
         }
-
-        private void setProperties(CacheProperties props) {
-            try {
-                java.lang.reflect.Field field = UserConfigWriter.class.getDeclaredField("cacheProperties");
-                field.setAccessible(true);
-                field.set(this, props);
-            } catch (Exception e) {
-                throw new RuntimeException("Failed to set properties", e);
-            }
-        }
-
-        // For testing resource file copies
-        public File getUsersFile() {
-            return tempDir.resolve("users.json").toFile();
-        }
     }
 
     private TestUserConfigWriter userConfigWriter;
-    private Gson gson;
-    private File usersFile;
-
-    private static final String TEST_RESOURCES_DIR = "src/test/resources/test-users/";
-    private static final String VALID_USERS_FILE = "valid-users.json";
-    private static final String EMPTY_USERS_FILE = "empty-users.json";
-    private static final String MALFORMED_USERS_FILE = "malformed-users.json";
-    private static final String NULL_USERS_FILE = "null-users.json";
-    private static final String MISSING_FIELDS_USERS_FILE = "missing-fields-users.json";
 
     @BeforeEach
     void setUp() {
-        gson = GsonUtils.createGson();
-
-        // Create the test writer
-        userConfigWriter = new TestUserConfigWriter(gson, tempDir);
-
-        // Set usersFile for helper methods
-        usersFile = userConfigWriter.getUsersFile();
+        userConfigWriter = new TestUserConfigWriter();
     }
 
     @Test
@@ -491,7 +441,7 @@ class UserConfigWriterTest {
     @Test
     void loadUsersFromMalformedJsonShouldCreateNewConfig() {
         // Given - create a custom test implementation that throws the exception
-        TestUserConfigWriter exceptionWriter = new TestUserConfigWriter(gson, tempDir) {
+        TestUserConfigWriter exceptionWriter = new TestUserConfigWriter() {
             @Override
             public UserConfig loadUsers() {
                 throw new JsonParseException("Expected beginning of object but found malformed JSON");
@@ -517,7 +467,7 @@ class UserConfigWriterTest {
         nullUsersConfig.setUsers(null);
 
         // Create a test implementation that initializes empty map
-        TestUserConfigWriter nullMapWriter = new TestUserConfigWriter(gson, tempDir) {
+        TestUserConfigWriter nullMapWriter = new TestUserConfigWriter() {
             @Override
             public UserConfig loadUsers() {
                 UserConfig config = new UserConfig();
@@ -647,14 +597,6 @@ class UserConfigWriterTest {
         for (int i = 0; i < 5; i++) {
             assertThat(finalConfig.getUsers().containsKey("sequential" + i)).isTrue();
         }
-    }
-
-    /**
-     * Helper method to copy a test resource to the temp directory for testing.
-     */
-    private void copyResourceToTemp(String resourceName) throws IOException {
-        File resourceFile = new File(TEST_RESOURCES_DIR + resourceName);
-        Files.copy(resourceFile.toPath(), usersFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
     private User createTestUser(String username) {

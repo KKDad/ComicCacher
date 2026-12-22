@@ -1,7 +1,6 @@
 package org.stapledon.engine.batch.config;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -35,7 +34,6 @@ import org.stapledon.engine.source.SourceRegistry;
  * sets {@code comics.promotion.source-url}; everywhere else scheduled and startup makeup runs are skipped and a manual one does nothing. The job stays registered
  * there, so every environment runs the same jobs and only the missing URL keeps this one idle.
  */
-@Slf4j
 @Configuration(proxyBeanMethods = false)
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "batch.promote-from-dev.enabled", havingValue = "true", matchIfMissing = true)

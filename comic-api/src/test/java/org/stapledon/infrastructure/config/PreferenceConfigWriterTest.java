@@ -4,15 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.stapledon.api.dto.preference.PreferenceConfig;
 import org.stapledon.api.dto.preference.UserPreference;
-import org.stapledon.common.config.CacheProperties;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import java.io.File;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -20,14 +14,12 @@ import java.util.Optional;
 
 class PreferenceConfigWriterTest {
 
-    @TempDir Path tempDir;
-
     // Test subclass that avoids facade issues
     private static class TestPreferenceConfigWriter extends PreferenceConfigWriter {
         private final PreferenceConfig inMemoryConfig;
 
-        TestPreferenceConfigWriter(Gson gson) {
-            super(gson, CacheProperties.builder().build(), null);
+        TestPreferenceConfigWriter() {
+            super(null);
             inMemoryConfig = new PreferenceConfig();
         }
 
@@ -106,16 +98,7 @@ class PreferenceConfigWriterTest {
 
     @BeforeEach
     void setUp() {
-        // Setup Gson with adapters for LocalDate
-        Gson gson = new GsonBuilder()
-                .registerTypeAdapter(LocalDate.class, new LocalDateAdapter())
-                .create();
-
-        // Create temp file for preferences
-        File preferencesFile = tempDir.resolve("preferences.json").toFile();
-
-        // Create the test writer
-        preferenceConfigWriter = new TestPreferenceConfigWriter(gson);
+        preferenceConfigWriter = new TestPreferenceConfigWriter();
     }
 
     @Test
@@ -291,19 +274,5 @@ class PreferenceConfigWriterTest {
                 .lastReadDates(lastReadDates)
                 .displaySettings(settings)
                 .build();
-    }
-
-    // Simple adapter for LocalDate serialization
-    static class LocalDateAdapter implements com.google.gson.JsonSerializer<LocalDate>, com.google.gson.JsonDeserializer<LocalDate> {
-        @Override
-        public com.google.gson.JsonElement serialize(LocalDate src, java.lang.reflect.Type typeOfSrc, com.google.gson.JsonSerializationContext context) {
-            return new com.google.gson.JsonPrimitive(src.toString());
-        }
-
-        @Override
-        public LocalDate deserialize(com.google.gson.JsonElement json, java.lang.reflect.Type typeOfT,
-                com.google.gson.JsonDeserializationContext context) throws com.google.gson.JsonParseException {
-            return LocalDate.parse(json.getAsString());
-        }
     }
 }

@@ -15,17 +15,9 @@ class StripTextTest {
     }
 
     @Test
-    void isEmptyOnlyWithNeitherValue() {
-        assertThat(StripText.NONE.isEmpty()).isTrue();
-        assertThat(new StripText("", null).isEmpty()).isTrue();
-        assertThat(StripText.ofAltText("Caption").isEmpty()).isFalse();
-        assertThat(StripText.ofTranscript("Jon: Hi").isEmpty()).isFalse();
-    }
-
-    @Test
     void orNoneReplacesNull() {
         assertThat(StripText.orNone(null)).isEqualTo(StripText.NONE);
-        assertThat(StripText.orNone(StripText.ofAltText("Caption"))).isEqualTo(StripText.ofAltText("Caption"));
+        assertThat(StripText.orNone(StripText.ofTranscript("Jon: Hi"))).isEqualTo(StripText.ofTranscript("Jon: Hi"));
     }
 
     @Test

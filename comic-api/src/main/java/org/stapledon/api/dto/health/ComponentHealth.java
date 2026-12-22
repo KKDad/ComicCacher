@@ -1,6 +1,5 @@
 package org.stapledon.api.dto.health;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -15,7 +14,6 @@ import lombok.ToString;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@JsonInclude(JsonInclude.Include.NON_NULL)
 @ToString(onlyExplicitlyIncluded = true)
 public class ComponentHealth {
 

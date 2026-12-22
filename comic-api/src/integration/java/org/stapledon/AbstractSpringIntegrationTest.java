@@ -134,7 +134,6 @@ public abstract class AbstractSpringIntegrationTest {
             // Create empty users.json and preferences.json
             createEmptyJsonFile(integrationCacheDir.resolve("users.json"));
             createEmptyJsonFile(integrationCacheDir.resolve("preferences.json"));
-            createEmptyJsonFile(integrationCacheDir.resolve("bootstrap.json"));
 
             // Create test comic directory and avatar
             Path testComicDir = integrationCacheDir.resolve("TestComic");

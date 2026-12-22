@@ -17,8 +17,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserConfig;
-import org.stapledon.common.config.CacheProperties;
-import org.stapledon.common.util.GsonUtils;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -41,7 +39,7 @@ class UserConfigWriterTokenRevocationTest {
     void setUp() {
         stored.getUsers().put("reader", User.builder().username("reader").passwordHash(BCrypt.hashpw("old", BCrypt.gensalt(4))).build());
         when(configurationFacade.loadUserConfig()).thenReturn(stored);
-        writer = new UserConfigWriter(GsonUtils.createGson(), CacheProperties.builder().build(), configurationFacade);
+        writer = new UserConfigWriter(configurationFacade);
     }
 
     static Stream<BiFunction<UserConfigWriter, String, Optional<User>>> changes() {

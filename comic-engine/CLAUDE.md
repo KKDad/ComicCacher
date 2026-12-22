@@ -11,7 +11,6 @@ The download and processing engine. Owns scrapers, Spring Batch jobs, the image 
 | `engine.validation` | Image validation, dedup, metadata backfill |
 | `engine.analysis` | Color/grayscale detection |
 | `engine.storage` | `FileSystemComicStorageFacade` and supporting classes |
-| `engine.caching` | `CacheException` only (no cache implementations live here) |
 | `engine.management` | `ComicRecordService` (the comics, `comics.json`), `StripDownloadService`, `StripQueryService`, `ComicAvatarService`, plus `StripRetryService`. Inject the one you need |
 | `engine.source` | `ComicSource` per source, `SourceRegistry`, source catalogs (`source-catalog.json`): refresh, details, thumbnails, start detection; comic validation |
 | `engine.health` | Custom health indicators |
