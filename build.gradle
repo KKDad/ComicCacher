@@ -83,6 +83,9 @@ subprojects {
         source = 'src/test/java'
     }
 
+    // Ahead of the Spring Boot BOM for CVE fixes in embedded Tomcat; drop once Boot manages 11.0.29 or later
+    ext['tomcat.version'] = '11.0.29'
+
     // Apply Spring Boot BOM to all modules using dependency-management plugin.
     // BOM_COORDINATES comes from the Spring Boot plugin declared above, so Dependabot's
     // plugin bump is the only Spring Boot version to maintain.
