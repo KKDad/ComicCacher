@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Changed
-- Strips up to 15 MB are accepted, up from 10 MB. Blondie's 2026-12-20 strip (11.3 MB) was rejected (#PR)
+- Strips up to 15 MB are accepted, up from 10 MB. Blondie's 2026-12-20 strip (11.3 MB) was rejected (#527)
 
 ## [2.7.0] - 2026-12-21
 ### Added
