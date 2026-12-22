@@ -11,6 +11,7 @@ import org.stapledon.engine.downloader.FreefallDownloaderStrategy;
 public class FreefallSource extends SingleComicSource {
 
     public FreefallSource(FreefallDownloaderStrategy downloader) {
-        super(downloader, FreefallDownloaderStrategy.SOURCE_IDENTIFIER, "Freefall", "Mark Stanley", "https://freefall.purrsia.com/", StartInfo.ofStripNumber(1));
+        super(downloader, FreefallDownloaderStrategy.SOURCE_IDENTIFIER, "Freefall", "Mark Stanley", "https://freefall.purrsia.com/",
+                StartInfo.ofStripNumber(1));
     }
 }

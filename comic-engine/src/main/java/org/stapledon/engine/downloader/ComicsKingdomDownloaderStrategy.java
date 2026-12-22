@@ -26,7 +26,7 @@ public class ComicsKingdomDownloaderStrategy extends AbstractDailyDownloaderStra
     private static final int TIMEOUT = 5 * 1000;
     private static final String SOURCE_IDENTIFIER = "comicskingdom";
     private static final String ABOUT_SITE_STRING = "https://comicskingdom.com/%s/about";
-    private static final String BASE_URL = "https://comicskingdom.com/";
+    private static final String BASE_URL = "https://comicskingdom.com";
 
     /**
      * Creates a new Comics Kingdom downloader strategy.

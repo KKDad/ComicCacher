@@ -15,7 +15,8 @@ import org.stapledon.engine.downloader.PennyArcadeDownloaderStrategy;
 public class PennyArcadeSource extends SingleComicSource {
 
     public PennyArcadeSource(PennyArcadeDownloaderStrategy downloader) {
-        super(downloader, PennyArcadeDownloaderStrategy.SOURCE_IDENTIFIER, "Penny Arcade", "Mike Krahulik and Jerry Holkins", "https://www.penny-arcade.com/comic", StartInfo.ofDate(LocalDate.of(1998, 11, 18)));
+        super(downloader, PennyArcadeDownloaderStrategy.SOURCE_IDENTIFIER, "Penny Arcade", "Mike Krahulik and Jerry Holkins", "https://www.penny-arcade.com/comic",
+                StartInfo.ofDate(LocalDate.of(1998, 11, 18)));
     }
 
     @Override

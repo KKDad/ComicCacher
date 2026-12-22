@@ -14,6 +14,7 @@ public class QuestionableContentSource extends SingleComicSource {
     private static final int FIRST_DATED_STRIP = 79;
 
     public QuestionableContentSource(QuestionableContentDownloaderStrategy downloader) {
-        super(downloader, QuestionableContentDownloaderStrategy.SOURCE_IDENTIFIER, "Questionable Content", "Jeph Jacques", "https://www.questionablecontent.net/", StartInfo.ofStripNumber(FIRST_DATED_STRIP));
+        super(downloader, QuestionableContentDownloaderStrategy.SOURCE_IDENTIFIER, "Questionable Content", "Jeph Jacques", "https://www.questionablecontent.net/",
+                StartInfo.ofStripNumber(FIRST_DATED_STRIP));
     }
 }

@@ -2,14 +2,21 @@ package org.stapledon.engine.downloader;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import org.jsoup.Connection;
+import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.infrastructure.web.InspectorService;
@@ -126,6 +133,25 @@ class ComicsKingdomDownloaderStrategyTest {
         assertThat(toString).isNotNull();
         // Lombok's @ToString should include class name
         assertThat(toString.contains("ComicsKingdomDownloaderStrategy")).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"daddy-daze, https://comicskingdom.com/daddy-daze/2024-01-15", ", https://comicskingdom.com/Daddy-Daze/2024-01-15"})
+    void requestsTheStripPageForTheDate(String sourceIdentifier, String expectedUrl) {
+        when(userAgentService.getUserAgent("comicskingdom")).thenReturn("test-agent");
+        List<String> requested = new ArrayList<>();
+        ComicsKingdomDownloaderStrategy recording = new ComicsKingdomDownloaderStrategy(webInspector, imageValidationService, userAgentService, throttleService) {
+            @Override
+            protected Document getPage(Connection connection) {
+                requested.add(connection.request().url().toExternalForm());
+                return new Document("");
+            }
+        };
+
+        recording.downloadComic(ComicDownloadRequest.builder().comicId(1).comicName("Daddy Daze").source("comicskingdom").sourceIdentifier(sourceIdentifier)
+                .date(LocalDate.of(2024, 1, 15)).build());
+
+        assertThat(requested).containsExactly(expectedUrl);
     }
 
     @Test

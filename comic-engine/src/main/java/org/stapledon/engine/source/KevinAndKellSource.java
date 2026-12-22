@@ -13,6 +13,7 @@ import org.stapledon.engine.downloader.KevinAndKellDownloaderStrategy;
 public class KevinAndKellSource extends SingleComicSource {
 
     public KevinAndKellSource(KevinAndKellDownloaderStrategy downloader) {
-        super(downloader, KevinAndKellDownloaderStrategy.SOURCE_IDENTIFIER, "Kevin and Kell", "Bill Holbrook", "https://www.kevinandkell.com/", StartInfo.ofDate(LocalDate.of(1995, 9, 3)));
+        super(downloader, KevinAndKellDownloaderStrategy.SOURCE_IDENTIFIER, "Kevin and Kell", "Bill Holbrook", "https://www.kevinandkell.com/",
+                StartInfo.ofDate(LocalDate.of(1995, 9, 3)));
     }
 }
