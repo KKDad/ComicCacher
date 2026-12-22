@@ -6,7 +6,7 @@ import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.graphql.data.method.annotation.SchemaMapping;
 import org.springframework.stereotype.Controller;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.StripLoaderKey;
 import org.stapledon.common.dto.StripLoaderKey.DateStripKey;
@@ -72,12 +72,12 @@ public class ComicResolver {
 
         int limit = first != null ? Math.min(first, 50) : 20;
 
-        List<ComicItem> allComics = Boolean.TRUE.equals(includeHidden) && visibility.callerIsAdmin()
+        List<Comic> allComics = Boolean.TRUE.equals(includeHidden) && visibility.callerIsAdmin()
                 ? comicRecords.getAllComics()
-                : comicRecords.getAllComics().stream().filter(ComicItem::isEnabled).toList();
+                : comicRecords.getAllComics().stream().filter(Comic::isEnabled).toList();
 
         // Apply filters
-        List<ComicItem> filtered = allComics.stream()
+        List<Comic> filtered = allComics.stream()
                 .filter(c -> enabled == null || c.isEnabled() == enabled)
                 .filter(c -> active == null || c.isActive() == active)
                 .filter(c -> search == null || matchesSearch(c, search))
@@ -95,7 +95,7 @@ public class ComicResolver {
             }
         }
 
-        List<ComicItem> page = filtered.stream()
+        List<Comic> page = filtered.stream()
                 .skip(startIndex)
                 .limit(limit + 1L) // Fetch one extra to check hasNextPage
                 .toList();
@@ -123,7 +123,7 @@ public class ComicResolver {
      */
     @QueryMapping
     @PreAuthorize("isAuthenticated()")
-    public ComicItem comic(@Argument int id) {
+    public Comic comic(@Argument int id) {
         return visibility.visible(comicRecords.getComic(id))
                 .orElse(null);
     }
@@ -160,7 +160,7 @@ public class ComicResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "strip")
     public CompletableFuture<ComicStrip> strip(
-            ComicItem comic,
+            Comic comic,
             @Argument LocalDate date,
             DataLoader<StripLoaderKey, ComicNavigationResult> stripLoader) {
 
@@ -190,22 +190,22 @@ public class ComicResolver {
             }
             return stripQueries.getRandomDate(comicId)
                     .map(date -> {
-                        ComicNavigationResult result = stripQueries.getComicStripWithNavigation(comicId, date);
+                        ComicNavigationResult result = stripQueries.getStripWithNavigation(comicId, date);
                         return toComicStrip(comicId, result);
                     })
                     .orElse(null);
         }
 
         // No comicId — pick a random comic, then a random date
-        List<ComicItem> allComics = visibility.visible(comicRecords.getAllComics());
+        List<Comic> allComics = visibility.visible(comicRecords.getAllComics());
         if (allComics.isEmpty()) {
             return null;
         }
         int randomIndex = ThreadLocalRandom.current().nextInt(allComics.size());
-        ComicItem comic = allComics.get(randomIndex);
+        Comic comic = allComics.get(randomIndex);
         return stripQueries.getRandomDate(comic.getId())
                 .map(date -> {
-                    ComicNavigationResult result = stripQueries.getComicStripWithNavigation(comic.getId(), date);
+                    ComicNavigationResult result = stripQueries.getStripWithNavigation(comic.getId(), date);
                     return toComicStrip(comic.getId(), result);
                 })
                 .orElse(null);
@@ -219,7 +219,7 @@ public class ComicResolver {
     public SearchResults search(@Argument String query, @Argument Integer limit) {
         int maxResults = limit != null ? Math.min(limit, 50) : 20;
 
-        List<ComicItem> matched = visibility.visible(comicRecords.getAllComics()).stream()
+        List<Comic> matched = visibility.visible(comicRecords.getAllComics()).stream()
                 .filter(c -> matchesSearch(c, query))
                 .limit(maxResults)
                 .toList();
@@ -235,8 +235,8 @@ public class ComicResolver {
      * Resolves oldest field for Comic type from the authoritative index.
      */
     @SchemaMapping(typeName = "Comic", field = "oldest")
-    public LocalDate oldest(ComicItem comic) {
-        return stripQueries.getOldestDateWithComic(comic.getId())
+    public LocalDate oldest(Comic comic) {
+        return stripQueries.getOldestStripDate(comic.getId())
                 .orElse(comic.getOldest());
     }
 
@@ -244,8 +244,8 @@ public class ComicResolver {
      * Resolves newest field for Comic type from the authoritative index.
      */
     @SchemaMapping(typeName = "Comic", field = "newest")
-    public LocalDate newest(ComicItem comic) {
-        return stripQueries.getNewestDateWithComic(comic.getId())
+    public LocalDate newest(Comic comic) {
+        return stripQueries.getNewestStripDate(comic.getId())
                 .orElse(comic.getNewest());
     }
 
@@ -253,7 +253,7 @@ public class ComicResolver {
      * Resolve avatarUrl field for Comic type.
      */
     @SchemaMapping(typeName = "Comic", field = "avatarUrl")
-    public String avatarUrl(ComicItem comic) {
+    public String avatarUrl(Comic comic) {
         return comic.isAvatarAvailable()
                 ? externalBaseUrl + "/api/v1/comics/" + comic.getId() + "/avatar"
                 : null;
@@ -265,7 +265,7 @@ public class ComicResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "firstStrip")
     public CompletableFuture<ComicStrip> firstStrip(
-            ComicItem comic,
+            Comic comic,
             DataLoader<StripLoaderKey, ComicNavigationResult> stripLoader) {
         StripLoaderKey key = BoundaryStripKey.first(comic.getId(), comic.getName());
         return stripLoader.load(key)
@@ -278,7 +278,7 @@ public class ComicResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "lastStrip")
     public CompletableFuture<ComicStrip> lastStrip(
-            ComicItem comic,
+            Comic comic,
             DataLoader<StripLoaderKey, ComicNavigationResult> stripLoader) {
         StripLoaderKey key = BoundaryStripKey.last(comic.getId(), comic.getName());
         return stripLoader.load(key)
@@ -291,7 +291,7 @@ public class ComicResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "stripWindow")
     public List<ComicStrip> stripWindow(
-            ComicItem comic,
+            Comic comic,
             @Argument LocalDate center,
             @Argument int before,
             @Argument int after) {
@@ -311,7 +311,7 @@ public class ComicResolver {
      */
     @SchemaMapping(typeName = "Comic", field = "strips")
     public CompletableFuture<List<ComicStrip>> strips(
-            ComicItem comic,
+            Comic comic,
             @Argument List<LocalDate> dates,
             DataLoader<StripLoaderKey, ComicNavigationResult> stripLoader) {
 
@@ -328,7 +328,7 @@ public class ComicResolver {
     // Helper Methods
     // =========================================================================
 
-    private boolean matchesSearch(ComicItem comic, String query) {
+    private boolean matchesSearch(Comic comic, String query) {
         String lowerQuery = query.toLowerCase();
         return matchesField(comic.getName(), lowerQuery)
             || matchesField(comic.getAuthor(), lowerQuery)
@@ -396,7 +396,7 @@ public class ComicResolver {
     public record ComicConnection(List<ComicEdge> edges, PageInfo pageInfo, int totalCount) {
     }
 
-    public record ComicEdge(ComicItem node, String cursor) {
+    public record ComicEdge(Comic node, String cursor) {
     }
 
     public record PageInfo(boolean hasNextPage, boolean hasPreviousPage, String startCursor, String endCursor) {
@@ -411,6 +411,6 @@ public class ComicResolver {
         }
     }
 
-    public record SearchResults(List<ComicItem> comics, int totalCount, String query) {
+    public record SearchResults(List<Comic> comics, int totalCount, String query) {
     }
 }

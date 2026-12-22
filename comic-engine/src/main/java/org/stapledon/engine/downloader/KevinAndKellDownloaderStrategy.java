@@ -42,7 +42,7 @@ public class KevinAndKellDownloaderStrategy extends AbstractDailyDownloaderStrat
      * The site gives no alt text or transcript.
      */
     @Override
-    protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+    protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
         String url = stripImageUrl(request.getDate());
         log.debug("Downloading Kevin and Kell image from {}", url);
         return DownloadedStrip.imageOnly(downloadImageData(url));

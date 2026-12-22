@@ -57,7 +57,7 @@ public class SmbcDownloaderStrategy extends AbstractDailyDownloaderStrategy {
      * The image's title is the strip's hover text; there is no transcript.
      */
     @Override
-    protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+    protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
         Optional<String> pageUrl = archive.find(request.getDate());
         if (pageUrl.isEmpty()) {
             log.warn("The SMBC archive has no strip for {}", request.getDate());

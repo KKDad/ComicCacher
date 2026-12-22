@@ -14,7 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.source.SourceCatalogService.AddResult;
 import org.stapledon.engine.source.SourceCatalogService.CatalogRow;
@@ -26,15 +26,15 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
         listInCatalog("one", "One", null);
         listInCatalog("two", "Two", null);
         refreshes.refresh("daily");
-        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").build());
-        stored.put(2, ComicItem.builder().id(2).name("Gone").source("daily").sourceIdentifier("gone").build());
+        stored.put(1, Comic.builder().id(1).name("One").source("daily").build());
+        stored.put(2, Comic.builder().id(2).name("Gone").source("daily").sourceIdentifier("gone").build());
 
         List<CatalogRow> rows = catalog.catalog("daily");
 
         assertThat(rows).extracting(CatalogRow::identifier).containsExactly("one", "two");
         assertThat(rows.getFirst().comic().getId()).isEqualTo(1);
         assertThat(rows.getLast().comic()).isNull();
-        assertThat(catalog.orphans("daily")).extracting(ComicItem::getName).containsExactly("Gone");
+        assertThat(catalog.orphans("daily")).extracting(Comic::getName).containsExactly("Gone");
         assertThat(catalog.summary("daily").orElseThrow().configuredCount()).isEqualTo(2);
     }
 
@@ -46,7 +46,7 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
         AddResult result = catalog.addFromCatalog("daily", "one", true, false);
 
         assertThat(result.problems()).isEmpty();
-        ComicItem comic = result.comic();
+        Comic comic = result.comic();
         assertThat(comic.getName()).isEqualTo("One");
         assertThat(comic.getAuthor()).isEqualTo("Someone");
         assertThat(comic.getSource()).isEqualTo("daily");
@@ -67,7 +67,7 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
         listInCatalog("one", "One", null);
         refreshes.refresh("daily");
 
-        ComicItem comic = catalog.addFromCatalog("daily", "one", true, true).comic();
+        Comic comic = catalog.addFromCatalog("daily", "one", true, true).comic();
 
         assertThat(comic.getPublicationDays()).containsExactly(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
     }
@@ -78,7 +78,7 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
         daily.starts.put("one", StartInfo.ofDate(LocalDate.of(1999, 1, 1)));
         refreshes.refresh("daily");
 
-        ComicItem comic = catalog.addFromCatalog("daily", "one", true, true).comic();
+        Comic comic = catalog.addFromCatalog("daily", "one", true, true).comic();
 
         assertThat(stored.get(comic.getId()).getSourceStartDate()).isEqualTo(LocalDate.of(1999, 1, 1));
         assertThat(stored.get(comic.getId()).getStartSource()).isEqualTo(StartSource.DETECTED);
@@ -89,7 +89,7 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
         numbered.catalogEntries.add(new SourceCatalogEntry("freefall", "Freefall", null, null, null));
         refreshes.refresh("numbered");
 
-        ComicItem comic = catalog.addFromCatalog("numbered", "freefall", true, true).comic();
+        Comic comic = catalog.addFromCatalog("numbered", "freefall", true, true).comic();
 
         assertThat(comic.getFirstStripNumber()).isEqualTo(1);
     }
@@ -113,7 +113,7 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
         when(thumbnails.load("daily", "one")).thenReturn(Optional.of(new CatalogThumbnailService.Thumbnail(image, "image/png")));
         when(comicAvatars.saveAvatar(anyInt(), eq(image))).thenReturn(true);
 
-        ComicItem comic = catalog.addFromCatalog("daily", "one", true, true).comic();
+        Comic comic = catalog.addFromCatalog("daily", "one", true, true).comic();
 
         verify(comicAvatars).saveAvatar(comic.getId(), image);
         verify(comicAvatars, never()).fetchAvatar(anyInt());

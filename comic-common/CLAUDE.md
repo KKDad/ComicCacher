@@ -6,7 +6,7 @@ Shared types and contracts. Sits at the bottom of the dependency graph — every
 
 | Package | Purpose |
 |---------|---------|
-| `common.dto` | DTOs shared across modules (`ComicItem`, `ComicConfig`, `ImageDto`, etc.) |
+| `common.dto` | DTOs shared across modules (`Comic`, `ComicConfig`, `ImageDto`, etc.) |
 | `common.service` | Service interfaces (no implementations) |
 | `common.repository` | Repository interfaces |
 | `common.config` | Shared config types and base configuration |

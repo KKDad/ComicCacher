@@ -18,7 +18,7 @@ All three files are resolved relative to `comics.cache.location` by `Application
 
 The authoritative registry of all known comics and their metadata. Keyed by comic ID (integer). Loaded once and cached in memory by `ApplicationConfigurationFacade`.
 
-**DTO:** `ComicConfig` wrapping `Map<Integer, ComicItem>` (`comic-common`)
+**DTO:** `ComicConfig` wrapping `Map<Integer, Comic>` (`comic-common`)
 
 ```json
 {
@@ -151,6 +151,6 @@ Stores per-user favorites and reading history. Keyed by username string.
 | `ApplicationConfigurationFacade.java` | `comic-api` |
 | `UserConfigWriter.java` | `comic-api` |
 | `CacheProperties.java` | `comic-common` |
-| `ComicConfig.java` / `ComicItem.java` | `comic-common` |
+| `ComicConfig.java` / `Comic.java` | `comic-common` |
 | `UserConfig.java` / `User.java` | `comic-api` |
 | `PreferenceConfig.java` / `UserPreference.java` | `comic-api` |

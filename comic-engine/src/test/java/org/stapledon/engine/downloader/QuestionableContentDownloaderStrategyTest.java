@@ -23,9 +23,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.infrastructure.web.InspectorService;
@@ -36,7 +36,7 @@ import org.stapledon.common.service.ValidationService;
 class QuestionableContentDownloaderStrategyTest {
 
     private static final byte[] IMAGE = {1, 2, 3};
-    private static final ComicItem COMIC = ComicItem.builder().id(42).name("Questionable Content").source("questionablecontent").build();
+    private static final Comic COMIC = Comic.builder().id(42).name("Questionable Content").source("questionablecontent").build();
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-22T11:00:00Z"), ZoneId.of("America/Toronto"));
 
     @Mock

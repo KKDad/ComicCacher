@@ -19,7 +19,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
@@ -61,7 +61,7 @@ public class GirlsWithSlingshotsDownloaderStrategy extends AbstractIndexedDownlo
      * The run has ended, so this is always its last strip.
      */
     @Override
-    protected IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception {
+    protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
         return fetchStrip(comic, LAST_STRIP);
     }
 
@@ -69,7 +69,7 @@ public class GirlsWithSlingshotsDownloaderStrategy extends AbstractIndexedDownlo
      * {@inheritDoc}
      */
     @Override
-    protected IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception {
+    protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
         if (stripNumber < 1 || stripNumber > LAST_STRIP) {
             throw new StripUnavailableException("The original run has strips 1 to " + LAST_STRIP + ", not " + stripNumber);
         }

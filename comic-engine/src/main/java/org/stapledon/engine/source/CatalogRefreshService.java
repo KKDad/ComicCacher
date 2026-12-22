@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.SourceCatalogRepository.MergeResult;
 import org.stapledon.engine.source.SourceCatalogState.Entry;
@@ -120,7 +120,7 @@ public class CatalogRefreshService {
         Map<String, Entry> entries = repository.find(source.id()).map(SourceEntries::getEntries).orElse(Map.of());
         Set<String> sourceNames = sources.all().stream().map(ComicSource::displayName).collect(Collectors.toSet());
         int filled = 0;
-        for (ComicItem comic : source.comicsIn(comics.getAllComics())) {
+        for (Comic comic : source.comicsIn(comics.getAllComics())) {
             Entry entry = entries.get(source.identifierFor(comic));
             if (lacksAuthor(comic, sourceNames) && entry != null && entry.getAuthor() != null && !entry.getAuthor().isBlank()) {
                 comics.updateComic(comic.getId(), current -> lacksAuthor(current, sourceNames) ? current.toBuilder().author(entry.getAuthor()).build() : current);
@@ -132,7 +132,7 @@ public class CatalogRefreshService {
         }
     }
 
-    private static boolean lacksAuthor(ComicItem comic, Set<String> sourceNames) {
+    private static boolean lacksAuthor(Comic comic, Set<String> sourceNames) {
         String author = comic.getAuthor();
         return author == null || author.isBlank() || sourceNames.contains(author);
     }

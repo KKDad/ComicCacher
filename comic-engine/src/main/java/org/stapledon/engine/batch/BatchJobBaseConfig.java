@@ -11,7 +11,7 @@ import java.util.Set;
  * <li>Job names end with "Job" suffix (e.g., ComicDownloadJob)</li>
  * <li>All jobs run in {@code batch.timezone} (cron schedules, and what "today" is via the application Clock)</li>
  * <li>All jobs use JsonBatchExecutionTracker for execution history</li>
- * <li>Each job has a DailyJobScheduler bean, which SchedulerTriggers registers at the job's cron times</li>
+ * <li>Each job has a CronJobScheduler bean, which SchedulerTriggers registers at the job's cron times</li>
  * </ul>
  *
  * <p>

@@ -42,7 +42,7 @@ public class ComicsKingdomDownloaderStrategy extends AbstractDailyDownloaderStra
      * {@inheritDoc}
      */
     @Override
-    protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+    protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
         String url = generateSiteURL(request);
         log.debug("Fetching {}", url);
 

@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicNavigationResult;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.service.ComicConfigurationService;
@@ -37,7 +37,7 @@ class StripQueryServiceTest {
 
     private ComicRecordService comics;
     private StripQueryService service;
-    private ComicItem testComic;
+    private Comic testComic;
 
     @BeforeEach
     void setUp() {
@@ -55,12 +55,12 @@ class StripQueryServiceTest {
         LocalDate oldestDate = LocalDate.now().minusDays(30);
         ImageDto imageDto = new ImageDto();
 
-        when(storageFacade.getOldestDateWithComic(any(ComicIdentifier.class))).thenReturn(Optional.of(oldestDate));
-        when(storageFacade.getComicStripInfo(any(ComicIdentifier.class), eq(oldestDate))).thenReturn(Optional.of(imageDto));
+        when(storageFacade.getOldestStripDate(any(ComicIdentifier.class))).thenReturn(Optional.of(oldestDate));
+        when(storageFacade.getStripInfo(any(ComicIdentifier.class), eq(oldestDate))).thenReturn(Optional.of(imageDto));
 
         // Act
         StripLoaderKey key = BoundaryStripKey.first(1, "Test Comic");
-        ComicNavigationResult result = service.getComicStripsWithNavigation(Set.of(key)).get(key);
+        ComicNavigationResult result = service.getStripsWithNavigation(Set.of(key)).get(key);
 
         // Assert
         assertThat(result.isFound()).isTrue();
@@ -74,12 +74,12 @@ class StripQueryServiceTest {
         LocalDate newestDate = LocalDate.now();
         ImageDto imageDto = new ImageDto();
 
-        when(storageFacade.getNewestDateWithComic(any(ComicIdentifier.class))).thenReturn(Optional.of(newestDate));
-        when(storageFacade.getComicStripInfo(any(ComicIdentifier.class), eq(newestDate))).thenReturn(Optional.of(imageDto));
+        when(storageFacade.getNewestStripDate(any(ComicIdentifier.class))).thenReturn(Optional.of(newestDate));
+        when(storageFacade.getStripInfo(any(ComicIdentifier.class), eq(newestDate))).thenReturn(Optional.of(imageDto));
 
         // Act
         StripLoaderKey key = BoundaryStripKey.last(1, "Test Comic");
-        ComicNavigationResult result = service.getComicStripsWithNavigation(Set.of(key)).get(key);
+        ComicNavigationResult result = service.getStripsWithNavigation(Set.of(key)).get(key);
 
         // Assert
         assertThat(result.isFound()).isTrue();
@@ -88,15 +88,15 @@ class StripQueryServiceTest {
     }
 
     @Test
-    void shouldGetComicStripOnDate() {
+    void shouldGetStripOnDate() {
         // Arrange
         LocalDate date = LocalDate.now();
         ImageDto imageDto = new ImageDto();
 
-        when(storageFacade.getComicStrip(any(ComicIdentifier.class), eq(date))).thenReturn(Optional.of(imageDto));
+        when(storageFacade.getStrip(any(ComicIdentifier.class), eq(date))).thenReturn(Optional.of(imageDto));
 
         // Act
-        Optional<ImageDto> result = service.getComicStripOnDate(1, date);
+        Optional<ImageDto> result = service.getStripOnDate(1, date);
 
         // Assert
         assertThat(result.isPresent()).isTrue();
@@ -104,13 +104,13 @@ class StripQueryServiceTest {
     }
 
     @Test
-    void shouldGetNewestDateWithComic() {
+    void shouldGetNewestStripDate() {
         // Arrange
         LocalDate newest = LocalDate.now();
-        when(storageFacade.getNewestDateWithComic(any(ComicIdentifier.class))).thenReturn(Optional.of(newest));
+        when(storageFacade.getNewestStripDate(any(ComicIdentifier.class))).thenReturn(Optional.of(newest));
 
         // Act
-        Optional<LocalDate> result = service.getNewestDateWithComic(1);
+        Optional<LocalDate> result = service.getNewestStripDate(1);
 
         // Assert
         assertThat(result.isPresent()).isTrue();
@@ -118,13 +118,13 @@ class StripQueryServiceTest {
     }
 
     @Test
-    void shouldGetOldestDateWithComic() {
+    void shouldGetOldestStripDate() {
         // Arrange
         LocalDate oldest = LocalDate.now().minusDays(30);
-        when(storageFacade.getOldestDateWithComic(any(ComicIdentifier.class))).thenReturn(Optional.of(oldest));
+        when(storageFacade.getOldestStripDate(any(ComicIdentifier.class))).thenReturn(Optional.of(oldest));
 
         // Act
-        Optional<LocalDate> result = service.getOldestDateWithComic(1);
+        Optional<LocalDate> result = service.getOldestStripDate(1);
 
         // Assert
         assertThat(result.isPresent()).isTrue();
@@ -140,19 +140,19 @@ class StripQueryServiceTest {
         ImageDto img = ImageDto.builder().mimeType("image/png").build();
         ComicIdentifier id = ComicIdentifier.from(testComic);
 
-        when(storageFacade.getPreviousDateWithComic(id, center)).thenReturn(Optional.of(before));
-        when(storageFacade.getNextDateWithComic(id, center)).thenReturn(Optional.of(after));
+        when(storageFacade.getPreviousStripDate(id, center)).thenReturn(Optional.of(before));
+        when(storageFacade.getNextStripDate(id, center)).thenReturn(Optional.of(after));
 
         // Navigation for each date
-        when(storageFacade.getComicStripInfo(id, before)).thenReturn(Optional.of(img));
-        when(storageFacade.getPreviousDateWithComic(id, before)).thenReturn(Optional.empty());
-        when(storageFacade.getNextDateWithComic(id, before)).thenReturn(Optional.of(center));
+        when(storageFacade.getStripInfo(id, before)).thenReturn(Optional.of(img));
+        when(storageFacade.getPreviousStripDate(id, before)).thenReturn(Optional.empty());
+        when(storageFacade.getNextStripDate(id, before)).thenReturn(Optional.of(center));
 
-        when(storageFacade.getComicStripInfo(id, center)).thenReturn(Optional.of(img));
-        when(storageFacade.getNextDateWithComic(id, after)).thenReturn(Optional.empty());
+        when(storageFacade.getStripInfo(id, center)).thenReturn(Optional.of(img));
+        when(storageFacade.getNextStripDate(id, after)).thenReturn(Optional.empty());
 
-        when(storageFacade.getComicStripInfo(id, after)).thenReturn(Optional.of(img));
-        when(storageFacade.getPreviousDateWithComic(id, after)).thenReturn(Optional.of(center));
+        when(storageFacade.getStripInfo(id, after)).thenReturn(Optional.of(img));
+        when(storageFacade.getPreviousStripDate(id, after)).thenReturn(Optional.of(center));
 
         // Act
         List<ComicNavigationResult> results = service.getStripWindow(1, center, 1, 1);
@@ -172,14 +172,14 @@ class StripQueryServiceTest {
         ImageDto img = ImageDto.builder().mimeType("image/png").build();
         ComicIdentifier id = ComicIdentifier.from(testComic);
 
-        when(storageFacade.getPreviousDateWithComic(id, center)).thenReturn(Optional.empty());
-        when(storageFacade.getNextDateWithComic(id, center)).thenReturn(Optional.of(after));
+        when(storageFacade.getPreviousStripDate(id, center)).thenReturn(Optional.empty());
+        when(storageFacade.getNextStripDate(id, center)).thenReturn(Optional.of(after));
 
-        when(storageFacade.getComicStripInfo(id, center)).thenReturn(Optional.of(img));
-        when(storageFacade.getNextDateWithComic(id, after)).thenReturn(Optional.empty());
+        when(storageFacade.getStripInfo(id, center)).thenReturn(Optional.of(img));
+        when(storageFacade.getNextStripDate(id, after)).thenReturn(Optional.empty());
 
-        when(storageFacade.getComicStripInfo(id, after)).thenReturn(Optional.of(img));
-        when(storageFacade.getPreviousDateWithComic(id, after)).thenReturn(Optional.of(center));
+        when(storageFacade.getStripInfo(id, after)).thenReturn(Optional.of(img));
+        when(storageFacade.getPreviousStripDate(id, after)).thenReturn(Optional.of(center));
 
         // Act — request 3 before but only center + after available
         List<ComicNavigationResult> results = service.getStripWindow(1, center, 3, 3);
@@ -194,9 +194,9 @@ class StripQueryServiceTest {
         ImageDto img = ImageDto.builder().mimeType("image/png").build();
         ComicIdentifier id = ComicIdentifier.from(testComic);
 
-        when(storageFacade.getComicStripInfo(id, center)).thenReturn(Optional.of(img));
-        when(storageFacade.getPreviousDateWithComic(id, center)).thenReturn(Optional.empty());
-        when(storageFacade.getNextDateWithComic(id, center)).thenReturn(Optional.empty());
+        when(storageFacade.getStripInfo(id, center)).thenReturn(Optional.of(img));
+        when(storageFacade.getPreviousStripDate(id, center)).thenReturn(Optional.empty());
+        when(storageFacade.getNextStripDate(id, center)).thenReturn(Optional.empty());
 
         List<ComicNavigationResult> results = service.getStripWindow(1, center, 0, 0);
 
@@ -213,19 +213,19 @@ class StripQueryServiceTest {
         ImageDto img = ImageDto.builder().mimeType("image/png").build();
         ComicIdentifier id = ComicIdentifier.from(testComic);
 
-        when(storageFacade.getPreviousDateWithComic(id, center)).thenReturn(Optional.of(before1));
-        when(storageFacade.getPreviousDateWithComic(id, before1)).thenReturn(Optional.of(before2));
-        when(storageFacade.getPreviousDateWithComic(id, before2)).thenReturn(Optional.empty());
-        when(storageFacade.getNextDateWithComic(id, center)).thenReturn(Optional.empty());
+        when(storageFacade.getPreviousStripDate(id, center)).thenReturn(Optional.of(before1));
+        when(storageFacade.getPreviousStripDate(id, before1)).thenReturn(Optional.of(before2));
+        when(storageFacade.getPreviousStripDate(id, before2)).thenReturn(Optional.empty());
+        when(storageFacade.getNextStripDate(id, center)).thenReturn(Optional.empty());
 
-        when(storageFacade.getComicStripInfo(id, before2)).thenReturn(Optional.of(img));
-        when(storageFacade.getNextDateWithComic(id, before2)).thenReturn(Optional.of(before1));
+        when(storageFacade.getStripInfo(id, before2)).thenReturn(Optional.of(img));
+        when(storageFacade.getNextStripDate(id, before2)).thenReturn(Optional.of(before1));
 
-        when(storageFacade.getComicStripInfo(id, before1)).thenReturn(Optional.of(img));
-        when(storageFacade.getNextDateWithComic(id, before1)).thenReturn(Optional.of(center));
-        when(storageFacade.getPreviousDateWithComic(id, before1)).thenReturn(Optional.of(before2));
+        when(storageFacade.getStripInfo(id, before1)).thenReturn(Optional.of(img));
+        when(storageFacade.getNextStripDate(id, before1)).thenReturn(Optional.of(center));
+        when(storageFacade.getPreviousStripDate(id, before1)).thenReturn(Optional.of(before2));
 
-        when(storageFacade.getComicStripInfo(id, center)).thenReturn(Optional.of(img));
+        when(storageFacade.getStripInfo(id, center)).thenReturn(Optional.of(img));
 
         List<ComicNavigationResult> results = service.getStripWindow(1, center, 5, 5);
 

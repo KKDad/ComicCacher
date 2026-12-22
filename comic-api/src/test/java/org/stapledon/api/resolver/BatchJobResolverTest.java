@@ -25,7 +25,7 @@ import org.stapledon.api.dto.payload.MutationPayloads.TriggerBatchJobPayload;
 import org.stapledon.engine.batch.BatchJobMonitoringService;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
 import org.stapledon.engine.batch.logging.BatchJobLogService;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.SchedulerStateService;
 
 import java.time.Clock;
@@ -56,7 +56,7 @@ class BatchJobResolverTest {
         SecurityContextHolder.clearContext();
     }
 
-    private BatchJobResolver createResolver(List<DailyJobScheduler> schedulerList) {
+    private BatchJobResolver createResolver(List<CronJobScheduler> schedulerList) {
         return new BatchJobResolver(monitoringService, schedulerList, schedulerStateService, batchJobLogService, CLOCK);
     }
 
@@ -78,10 +78,10 @@ class BatchJobResolverTest {
     class BatchSchedulersTests {
 
         @Mock
-        private DailyJobScheduler comicDownloadScheduler;
+        private CronJobScheduler comicDownloadScheduler;
 
         @Mock
-        private DailyJobScheduler comicBackfillScheduler;
+        private CronJobScheduler comicBackfillScheduler;
 
         @Test
         @DisplayName("should return scheduler info for all jobs")
@@ -204,7 +204,7 @@ class BatchJobResolverTest {
     class TriggerJobTests {
 
         @Mock
-        private DailyJobScheduler comicDownloadScheduler;
+        private CronJobScheduler comicDownloadScheduler;
 
         @Test
         @DisplayName("should trigger job and return execution")
@@ -273,7 +273,7 @@ class BatchJobResolverTest {
     class ToggleJobSchedulerTests {
 
         @Mock
-        private DailyJobScheduler comicDownloadScheduler;
+        private CronJobScheduler comicDownloadScheduler;
 
         @Test
         @DisplayName("should toggle scheduler pause state")
@@ -318,10 +318,10 @@ class BatchJobResolverTest {
     class BackwardCompatTests {
 
         @Mock
-        private DailyJobScheduler comicDownloadScheduler;
+        private CronJobScheduler comicDownloadScheduler;
 
         @Mock
-        private DailyJobScheduler comicBackfillScheduler;
+        private CronJobScheduler comicBackfillScheduler;
 
         @Test
         @DisplayName("triggerBatchJob delegates to triggerJob with ComicDownloadJob")

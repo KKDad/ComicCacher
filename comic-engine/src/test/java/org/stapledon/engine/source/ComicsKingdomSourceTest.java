@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.stapledon.common.config.properties.DownloaderProperties;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.engine.downloader.BrowserFetcher;
 import org.stapledon.engine.downloader.ComicsKingdomDownloaderStrategy;
@@ -116,7 +116,7 @@ class ComicsKingdomSourceTest {
     @Test
     void startDetectorAsksForTheOneFeature() throws IOException {
         serve(fixture());
-        ComicItem comic = ComicItem.builder().id(1).name("Wannabe").source("comicskingdom").sourceIdentifier("wannabe").build();
+        Comic comic = Comic.builder().id(1).name("Wannabe").source("comicskingdom").sourceIdentifier("wannabe").build();
 
         assertThat(source.startDetector().orElseThrow().detect(comic)).contains(StartInfo.ofDate(LocalDate.of(2024, 1, 14)));
         assertThat(queries).singleElement().satisfies(query -> assertThat(query).contains("slug=wannabe"));
@@ -124,6 +124,6 @@ class ComicsKingdomSourceTest {
 
     @Test
     void identifierFallsBackToTheNameLikeTheDownloader() {
-        assertThat(source.identifierFor(ComicItem.builder().name("Beetle Bailey").build())).isEqualTo("beetle-bailey");
+        assertThat(source.identifierFor(Comic.builder().name("Beetle Bailey").build())).isEqualTo("beetle-bailey");
     }
 }

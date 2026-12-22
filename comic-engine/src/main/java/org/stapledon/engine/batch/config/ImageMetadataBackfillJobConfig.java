@@ -34,8 +34,8 @@ import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheLayout;
 import org.stapledon.common.config.CacheProperties;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.service.AnalysisService;
@@ -44,7 +44,7 @@ import org.stapledon.common.service.ValidationService;
 import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.StripTextMigrationService;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
 import org.stapledon.engine.storage.ImageMetadataRepository;
 
@@ -84,9 +84,9 @@ public class ImageMetadataBackfillJobConfig {
      * Scheduler for ImageMetadataBackfillJob - runs daily at configured cron time. Triggered by SchedulerTriggers component.
      */
     @Bean
-    public DailyJobScheduler imageMetadataBackfillJobScheduler(@Qualifier("imageMetadataBackfillJob") Job imageMetadataBackfillJob, JobOperator jobOperator,
+    public CronJobScheduler imageMetadataBackfillJobScheduler(@Qualifier("imageMetadataBackfillJob") Job imageMetadataBackfillJob, JobOperator jobOperator,
             BatchExecutionHistory history) {
-        return new DailyJobScheduler(imageMetadataBackfillJob, cronExpression, timezone, jobOperator, history,
+        return new CronJobScheduler(imageMetadataBackfillJob, cronExpression, timezone, jobOperator, history,
                 "Adds missing metadata (dimensions, format, color) for stored images", IMAGE_BACKFILL_PARAMETERS);
     }
 
@@ -149,11 +149,11 @@ public class ImageMetadataBackfillJobConfig {
                 return RepeatStatus.FINISHED;
             }
             Progress progress = new Progress(effectiveBatchSize, maxToProcess);
-            Map<String, ComicItem> comicsByDirectory = comicsByDirectory();
+            Map<String, Comic> comicsByDirectory = comicsByDirectory();
             List<String> unmatched = new ArrayList<>();
             for (Path directory : comicDirectories(cacheRoot.toPath())) {
                 String name = directory.getFileName().toString();
-                ComicItem comic = comicsByDirectory.get(name.toLowerCase());
+                Comic comic = comicsByDirectory.get(name.toLowerCase());
                 if (comic == null) {
                     unmatched.add(name);
                 } else if (!progress.limitReached()) {
@@ -182,7 +182,7 @@ public class ImageMetadataBackfillJobConfig {
     /**
      * The configured comics by directory name in lower case. Read on every run, so a comic added since startup is found.
      */
-    private Map<String, ComicItem> comicsByDirectory() {
+    private Map<String, Comic> comicsByDirectory() {
         return comicConfigurationService.loadComicConfig().getItems().values().stream()
                 .collect(Collectors.toMap(comic -> ComicIdentifier.from(comic).getDirectoryName().toLowerCase(), Function.identity(), (first, _) -> first));
     }
@@ -196,7 +196,7 @@ public class ImageMetadataBackfillJobConfig {
     /**
      * Writes the missing sidecars of one comic, until the run's limit is reached. The NAS keeps its own thumbnails in an {@code @eaDir} at every level.
      */
-    private void backfillComic(Path directory, ComicItem comic, Progress progress) throws IOException {
+    private void backfillComic(Path directory, Comic comic, Progress progress) throws IOException {
         Files.walkFileTree(directory, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attributes) {
@@ -256,7 +256,7 @@ public class ImageMetadataBackfillJobConfig {
     /**
      * Backfills metadata for a single image file.
      */
-    private void backfillImageMetadata(Path imageFile, ComicItem comic) throws IOException {
+    private void backfillImageMetadata(Path imageFile, Comic comic) throws IOException {
         byte[] imageData = Files.readAllBytes(imageFile);
 
         ImageValidationResult validation = imageValidationService.validate(imageData);

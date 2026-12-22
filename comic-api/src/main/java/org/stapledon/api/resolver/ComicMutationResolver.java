@@ -3,7 +3,7 @@ package org.stapledon.api.resolver;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.stereotype.Controller;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.common.model.ComicNotFoundException;
 import org.stapledon.common.model.ComicOperationException;
@@ -44,7 +44,7 @@ public class ComicMutationResolver {
     @PreAuthorize("hasRole('ADMIN')")
     public CreateComicPayload createComic(@Argument CreateComicInput input) {
         boolean manualStart = input.sourceStartDate() != null || input.firstStripNumber() != null;
-        ComicItem newComic = ComicItem.builder()
+        Comic newComic = Comic.builder()
                 .name(input.name())
                 .author(input.author())
                 .description(input.description())
@@ -64,7 +64,7 @@ public class ComicMutationResolver {
             return new CreateComicPayload(null, errors);
         }
 
-        ComicItem created = comicRecords.createComic(newComic)
+        Comic created = comicRecords.createComic(newComic)
                 .orElseThrow(ComicOperationException::createFailed);
         log.info("AUDIT comic created: id={}, name={}, source={}/{}", created.getId(), created.getName(), created.getSource(), created.getSourceIdentifier());
         return new CreateComicPayload(created, List.of());
@@ -76,7 +76,7 @@ public class ComicMutationResolver {
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public UpdateComicPayload updateComic(@Argument int id, @Argument UpdateComicInput input) {
-        ComicItem existing = comicRecords.getComic(id)
+        Comic existing = comicRecords.getComic(id)
                 .orElseThrow(() -> new ComicNotFoundException(id));
 
         List<UserError> errors = toUserErrors(validator.validateUpdate(existing, withInput(existing, input)));
@@ -84,7 +84,7 @@ public class ComicMutationResolver {
             return new UpdateComicPayload(null, errors);
         }
 
-        ComicItem result = comicRecords.updateComic(id, current -> withInput(current, input))
+        Comic result = comicRecords.updateComic(id, current -> withInput(current, input))
                 .orElseThrow(() -> ComicOperationException.updateFailed(id));
         log.info("AUDIT comic updated: id={}, name={}, changed fields: {}", id, result.getName(), input.changedFields());
         return new UpdateComicPayload(result, List.of());
@@ -109,8 +109,8 @@ public class ComicMutationResolver {
     /**
      * The comic with the fields the input gives.
      */
-    private static ComicItem withInput(ComicItem comic, UpdateComicInput input) {
-        ComicItem.ComicItemBuilder builder = comic.toBuilder();
+    private static Comic withInput(Comic comic, UpdateComicInput input) {
+        Comic.ComicBuilder builder = comic.toBuilder();
         Optional.ofNullable(input.name()).ifPresent(builder::name);
         Optional.ofNullable(input.author()).ifPresent(builder::author);
         Optional.ofNullable(input.description()).ifPresent(builder::description);

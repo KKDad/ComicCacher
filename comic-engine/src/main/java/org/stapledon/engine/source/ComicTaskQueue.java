@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.engine.management.ComicRecordService;
 
@@ -42,7 +42,7 @@ class ComicTaskQueue {
         }
         try {
             executor.execute(() -> {
-                try (var _ = MDC.putCloseable(LogContext.COMIC, comics.getComic(comicId).map(ComicItem::getName).orElse("#" + comicId))) {
+                try (var _ = MDC.putCloseable(LogContext.COMIC, comics.getComic(comicId).map(Comic::getName).orElse("#" + comicId))) {
                     work.run();
                 } catch (RuntimeException e) {
                     log.error("Background source work for comic {} failed", comicId, e);

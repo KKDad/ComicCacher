@@ -32,7 +32,7 @@ import java.util.Set;
 
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.SaveResult;
 import org.stapledon.common.util.LogContext;
@@ -43,7 +43,7 @@ import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
 import org.stapledon.engine.batch.ComicBackfillService.StripBackfillTask;
 import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition.Option;
 import org.stapledon.engine.downloader.DownloaderConstants;
@@ -84,7 +84,7 @@ public class ComicBackfillJobConfig {
      * Scheduler for ComicBackfillJob - runs at every configured cron time, skipping runs with nothing to backfill. Triggered by SchedulerTriggers component.
      */
     @Bean
-    public DailyJobScheduler comicBackfillJobScheduler(@Qualifier("comicBackfillJob") Job comicBackfillJob, JobOperator jobOperator, BatchExecutionHistory history,
+    public CronJobScheduler comicBackfillJobScheduler(@Qualifier("comicBackfillJob") Job comicBackfillJob, JobOperator jobOperator, BatchExecutionHistory history,
             SourceRegistry sourceRegistry) {
         List<JobParameterDefinition> parameters = List.of(
                 new JobParameterDefinition("source", "Source Filter", "ENUM", false, "ALL", sourceRegistry.jobSourceOptions()),
@@ -92,7 +92,7 @@ public class ComicBackfillJobConfig {
                 new JobParameterDefinition("resetState", "Forget given-up dates and learned horizons", "ENUM", false, "false",
                         List.of(new Option("false", "No"),
                                 new Option("true", "Yes"))));
-        DailyJobScheduler scheduler = new DailyJobScheduler(comicBackfillJob, cronExpression, timezone, jobOperator, history,
+        CronJobScheduler scheduler = new CronJobScheduler(comicBackfillJob, cronExpression, timezone, jobOperator, history,
                 "Backfills missing comic strips: recent days first, then older gaps", parameters);
         scheduler.setMultipleRunsPerDay(true);
         scheduler.setPrecondition(() -> backfillService.hasMissingStrips(null), "nothing to backfill");
@@ -159,7 +159,7 @@ public class ComicBackfillJobConfig {
     }
 
     /**
-     * Processor that downloads a comic for a specific date. Uses downloadComicForDate for efficient single-comic downloads - the comic has already been validated and filtered by
+     * Processor that downloads a comic for a specific date. Uses downloadStripForDate for efficient single-comic downloads - the comic has already been validated and filtered by
      * ComicBackfillService. Step-scoped so each run starts with an empty set of rate-limited sources.
      * <ul>
      * <li>A 429 fails at once (the source still backs off) and stops that source's remaining tasks for this run; so do
@@ -190,7 +190,7 @@ public class ComicBackfillJobConfig {
                 return switch (task) {
                     case DateBackfillTask dateTask -> {
                         log.info("Backfilling {} for date: {}", dateTask.comic().getName(), dateTask.date());
-                        ComicDownloadResult result = stripDownloads.downloadComicForDate(dateTask.comic(), dateTask.date(), true).orElse(null);
+                        ComicDownloadResult result = stripDownloads.downloadStripForDate(dateTask.comic(), dateTask.date(), true).orElse(null);
                         backfillState.recordAttempt(source);
                         recordOutcome(dateTask, result);
                         noteSourceResponse(source, result, stoppedSources, blockedInARow);
@@ -198,7 +198,7 @@ public class ComicBackfillJobConfig {
                     }
                     case StripBackfillTask(var comic, var stripNumber) -> {
                         log.info("Backfilling {} for strip #{}", comic.getName(), stripNumber);
-                        ComicDownloadResult result = stripDownloads.downloadComicByStripNumber(comic, stripNumber).orElse(null);
+                        ComicDownloadResult result = stripDownloads.downloadStripByNumber(comic, stripNumber).orElse(null);
                         backfillState.recordAttempt(source);
                         recordStripOutcome(comic, stripNumber, result);
                         noteSourceResponse(source, result, stoppedSources, blockedInARow);
@@ -272,7 +272,7 @@ public class ComicBackfillJobConfig {
     /**
      * Feeds one numbered task's result to the backfill state.
      */
-    private void recordStripOutcome(ComicItem comic, int stripNumber, ComicDownloadResult result) {
+    private void recordStripOutcome(Comic comic, int stripNumber, ComicDownloadResult result) {
         if (result == null || result.isRateLimited() || result.isBlocked()) {
             // The save failed, or the source turned us away: nothing learned about the strip
             return;

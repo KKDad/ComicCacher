@@ -2,8 +2,8 @@ package org.stapledon.engine.promotion;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.PromotionManifest;
 import org.stapledon.common.service.ComicStorageFacade;
@@ -42,8 +42,8 @@ public class PromotionSourceService {
      */
     public PromotionManifest manifest(LocalDate from, LocalDate to, String source, String sourceIdentifier) {
         checkRange(from, to, maxDays);
-        List<PromotionManifest.Comic> comics = new ArrayList<>();
-        for (ComicItem comic : comicRecords.getAllComics()) {
+        List<PromotionManifest.ManifestComic> comics = new ArrayList<>();
+        for (Comic comic : comicRecords.getAllComics()) {
             if (comic.getSource() == null || comic.getSourceIdentifier() == null
                     || source != null && !source.equals(comic.getSource())
                     || sourceIdentifier != null && !sourceIdentifier.equals(comic.getSourceIdentifier())) {
@@ -53,7 +53,7 @@ public class PromotionSourceService {
                     .filter(date -> !date.isBefore(from) && !date.isAfter(to))
                     .toList();
             if (!dates.isEmpty()) {
-                comics.add(new PromotionManifest.Comic(comic.getSource(), comic.getSourceIdentifier(), comic.getName(), dates));
+                comics.add(new PromotionManifest.ManifestComic(comic.getSource(), comic.getSourceIdentifier(), comic.getName(), dates));
             }
         }
         log.debug("Promotion manifest {} to {}: {} comics", from, to, comics.size());
@@ -67,7 +67,7 @@ public class PromotionSourceService {
         return comicRecords.getAllComics().stream()
                 .filter(comic -> Objects.equals(source, comic.getSource()) && Objects.equals(sourceIdentifier, comic.getSourceIdentifier()))
                 .findFirst()
-                .flatMap(comic -> storageFacade.getComicStrip(ComicIdentifier.from(comic), date));
+                .flatMap(comic -> storageFacade.getStrip(ComicIdentifier.from(comic), date));
     }
 
     /**

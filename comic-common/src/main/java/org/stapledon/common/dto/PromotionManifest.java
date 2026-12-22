@@ -10,13 +10,13 @@ import java.util.List;
 public record PromotionManifest(
         LocalDate from,
         LocalDate to,
-        List<Comic> comics
+        List<ManifestComic> comics
 ) {
 
     /**
      * One comic and the dates in the range it has a strip for.
      */
-    public record Comic(
+    public record ManifestComic(
             String source,
             String sourceIdentifier,
             String name,

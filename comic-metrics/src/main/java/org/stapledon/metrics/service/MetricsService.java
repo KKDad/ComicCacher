@@ -22,7 +22,7 @@ public class MetricsService {
 
     private final StorageMetricsCollector storageMetricsCollector;
     private final AccessMetricsRepository accessMetricsRepository;
-    private final MetricsUpdateService metricsUpdateService;
+    private final CombinedMetricsService combinedMetricsService;
 
     /**
      * Get current storage metrics for all comics.
@@ -48,7 +48,7 @@ public class MetricsService {
      */
     public CombinedMetricsData getCombinedMetrics() {
         log.debug("Computing combined metrics on-demand");
-        return metricsUpdateService.buildCombinedMetrics();
+        return combinedMetricsService.buildCombinedMetrics();
     }
 
     /**
@@ -67,6 +67,6 @@ public class MetricsService {
      */
     public void refreshAllMetrics() {
         log.info("Refreshing all metrics");
-        metricsUpdateService.forceRefreshAll();
+        combinedMetricsService.forceRefreshAll();
     }
 }

@@ -13,8 +13,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.FirstFailure;
@@ -62,7 +62,7 @@ class RetrievalHealthServiceTest {
     @Mock
     private StripRetryService stripRetryService;
 
-    private final List<ComicItem> comics = new ArrayList<>();
+    private final List<Comic> comics = new ArrayList<>();
     private final List<ComicRetrievalRecord> records = new ArrayList<>();
     private final Map<Integer, List<LocalDate>> dates = new HashMap<>();
     private BatchExecutionSummary lastRun;
@@ -340,8 +340,8 @@ class RetrievalHealthServiceTest {
         assertThat(health.days()).filteredOn(RetrievalDay::retryPending).extracting(RetrievalDay::date).containsExactly(TODAY.minusDays(2));
     }
 
-    private ComicItem comic(int id, String name, String source, List<DayOfWeek> publicationDays) {
-        ComicItem comic = ComicItem.builder().id(id).name(name).source(source).publicationDays(publicationDays).build();
+    private Comic comic(int id, String name, String source, List<DayOfWeek> publicationDays) {
+        Comic comic = Comic.builder().id(id).name(name).source(source).publicationDays(publicationDays).build();
         comics.add(comic);
         return comic;
     }

@@ -15,7 +15,7 @@ import org.stapledon.api.dto.payload.MutationPayloads.TriggerBatchJobPayload;
 import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.api.resolver.ComicResolver.PageInfo;
 import org.stapledon.common.config.properties.DownloaderProperties;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.engine.batch.BackfillConfigurationService;
 import org.stapledon.engine.batch.config.SourceCatalogJobConfig;
@@ -180,7 +180,7 @@ public class SourceResolver {
      * Configured comics the source's catalog doesn't list.
      */
     @SchemaMapping(typeName = "Source", field = "orphans")
-    public List<ComicItem> orphans(SourceView source) {
+    public List<Comic> orphans(SourceView source) {
         return catalogService.orphans(source.id());
     }
 
@@ -188,7 +188,7 @@ public class SourceResolver {
      * Whether an avatar download is queued or running for the comic.
      */
     @SchemaMapping(typeName = "Comic", field = "avatarPending")
-    public boolean avatarPending(ComicItem comic) {
+    public boolean avatarPending(Comic comic) {
         return avatars.isAvatarPending(comic.getId());
     }
 
@@ -196,7 +196,7 @@ public class SourceResolver {
      * Whether start detection is queued or running for the comic.
      */
     @SchemaMapping(typeName = "Comic", field = "startPending")
-    public boolean startPending(ComicItem comic) {
+    public boolean startPending(Comic comic) {
         return starts.isStartPending(comic.getId());
     }
 
@@ -204,7 +204,7 @@ public class SourceResolver {
      * The first strip date the comic's source reports.
      */
     @SchemaMapping(typeName = "Comic", field = "reportedStartDate")
-    public LocalDate reportedStartDate(ComicItem comic) {
+    public LocalDate reportedStartDate(Comic comic) {
         return starts.reportedStart(comic).map(StartInfo::date).orElse(null);
     }
 
@@ -212,7 +212,7 @@ public class SourceResolver {
      * The first strip number the comic's source reports.
      */
     @SchemaMapping(typeName = "Comic", field = "reportedStartStripNumber")
-    public Integer reportedStartStripNumber(ComicItem comic) {
+    public Integer reportedStartStripNumber(Comic comic) {
         return starts.reportedStart(comic).map(StartInfo::stripNumber).orElse(null);
     }
 
@@ -257,7 +257,7 @@ public class SourceResolver {
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public QueueComicTaskPayload fetchComicAvatar(@Argument int id) {
-        Optional<ComicItem> comic = comics.getComic(id);
+        Optional<Comic> comic = comics.getComic(id);
         if (comic.isEmpty()) {
             return new QueueComicTaskPayload(false, null, List.of(new UserError("Comic " + id + " not found", "id", ErrorCode.COMIC_NOT_FOUND)));
         }
@@ -272,7 +272,7 @@ public class SourceResolver {
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public QueueComicTaskPayload detectComicStart(@Argument int id) {
-        Optional<ComicItem> comic = comics.getComic(id);
+        Optional<Comic> comic = comics.getComic(id);
         if (comic.isEmpty()) {
             return new QueueComicTaskPayload(false, null, List.of(new UserError("Comic " + id + " not found", "id", ErrorCode.COMIC_NOT_FOUND)));
         }
@@ -388,7 +388,7 @@ public class SourceResolver {
 
     public record SourceCatalogEntryView(String identifier, String name, String author, String description, List<String> tags, String pageUrl,
             String thumbnailUrl, boolean thumbnailPending, LocalDate startDate, Integer startStripNumber, OffsetDateTime firstSeen, OffsetDateTime lastSeen,
-            OffsetDateTime removedAt, ComicItem comic) {
+            OffsetDateTime removedAt, Comic comic) {
     }
 
     public record SourceCatalogConnection(List<SourceCatalogEdge> edges, PageInfo pageInfo, int totalCount) {

@@ -25,7 +25,7 @@ Strip images are named by date in ISO-8601 format. The name always ends in `.png
 - **Validation before save:** Images must pass `ImageValidationService` checks -- minimum dimensions of 100x50 pixels, valid decodable format, max 15MB file size
 - **Duplicate check:** Before saving, `DuplicateValidationService` checks the image hash against existing hashes for the same comic/year. Duplicates are skipped.
 
-### Save Sequence (FileSystemComicStorageFacade.saveComicStripWithResult)
+### Save Sequence (FileSystemComicStorageFacade.saveStrip)
 
 1. Validate image (format, dimensions, size)
 2. Check for duplicates via `DuplicateValidationService`

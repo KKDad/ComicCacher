@@ -11,8 +11,8 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.engine.management.ComicRecordService;
@@ -67,7 +67,7 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
         ComicConfig config = new ComicConfig();
         config.setItems(new HashMap<>());
 
-        ComicItem testComic = ComicItem.builder()
+        Comic testComic = Comic.builder()
                 .id(TEST_COMIC_ID)
                 .name(TEST_COMIC_NAME)
                 .author("Test Author")

@@ -18,7 +18,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 import org.stapledon.common.config.CacheProperties;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.util.GsonUtils;
 
 @DisplayName("BackfillStateService")
@@ -49,7 +49,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("gives up on a date after repeated unavailable results")
     void givesUpAfterRepeatedFailures() {
-        ComicItem comic = comic(1, "BC");
+        Comic comic = comic(1, "BC");
         LocalDate date = LocalDate.of(2025, 6, 29);
 
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -62,7 +62,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("tries a given-up date again once the retry period has passed")
     void givenUpDatesExpire() {
-        ComicItem comic = comic(1, "Agnes");
+        Comic comic = comic(1, "Agnes");
         LocalDate date = LocalDate.of(2026, 7, 5);
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_DUPLICATE);
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_DUPLICATE);
@@ -76,7 +76,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("a success clears the date's failures")
     void successClearsFailures() {
-        ComicItem comic = comic(1, "BC");
+        Comic comic = comic(1, "BC");
         LocalDate date = TODAY.minusDays(1);
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -89,7 +89,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("gives up on a numbered strip after repeated failures, remembering it on disk")
     void givesUpOnAStrip() {
-        ComicItem comic = comic(1, "Freefall");
+        Comic comic = comic(1, "Freefall");
 
         service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_UNAVAILABLE);
         assertThat(service.isStripGivenUp(comic, 7)).isFalse();
@@ -104,7 +104,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("counts a strip's errors once a day")
     void stripErrorsCountOnceADay() {
-        ComicItem comic = comic(1, "Freefall");
+        Comic comic = comic(1, "Freefall");
         service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_ERROR);
         service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_ERROR);
         service.flush();
@@ -119,7 +119,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("tries a given-up strip again after a success or once the retry period has passed")
     void givenUpStripsAreForgotten() {
-        ComicItem comic = comic(1, "Freefall");
+        Comic comic = comic(1, "Freefall");
         for (int stripNumber : new int[] {7, 8}) {
             service.recordStripFailure(comic, stripNumber, BackfillStateService.OUTCOME_UNAVAILABLE);
             service.recordStripFailure(comic, stripNumber, BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -135,7 +135,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("learns a comic horizon after several old dates in a row are unavailable")
     void learnsComicHorizon() {
-        ComicItem comic = comic(1, "Luann");
+        Comic comic = comic(1, "Luann");
         LocalDate newest = TODAY.minusDays(8);
 
         service.recordUnavailable(comic, newest, BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -150,7 +150,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("recent-window failures don't count towards a horizon")
     void recentFailuresDoNotSetHorizon() {
-        ComicItem comic = comic(1, "Luann");
+        Comic comic = comic(1, "Luann");
 
         for (int i = 0; i < 5; i++) {
             service.recordUnavailable(comic, TODAY.minusDays(i), BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -162,7 +162,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("the same date failing on several runs isn't mistaken for a horizon")
     void repeatedDateDoesNotSetHorizon() {
-        ComicItem comic = comic(1, "BC");
+        Comic comic = comic(1, "BC");
         LocalDate date = LocalDate.of(2025, 6, 29);
 
         for (int i = 0; i < 5; i++) {
@@ -175,7 +175,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("an older success breaks the run of failures")
     void successBreaksFailureRun() {
-        ComicItem comic = comic(1, "Luann");
+        Comic comic = comic(1, "Luann");
         LocalDate start = TODAY.minusDays(20);
 
         service.recordUnavailable(comic, start, BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -205,7 +205,7 @@ class BackfillStateServiceTest {
         hitWall(comic(1, "Luann"), 8);
         hitWall(comic(2, "Ziggy"), 8);
         hitWall(comic(3, "Shoe"), 8);
-        ComicItem other = comic(4, "Pickles");
+        Comic other = comic(4, "Pickles");
         assertThat(service.horizonFloor(other)).isPresent();
 
         service.recordSuccess(other, TODAY.minusDays(40));
@@ -229,7 +229,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("keeps changes in memory until flushed, then persists to backfill-state.json and reloads")
     void persistsAndReloads() {
-        ComicItem comic = comic(1, "BC");
+        Comic comic = comic(1, "BC");
         LocalDate date = LocalDate.of(2025, 6, 29);
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -255,7 +255,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("flush drops expired failures and horizons from the file")
     void flushDropsExpiredEntries() throws Exception {
-        ComicItem comic = comic(1, "Agnes");
+        Comic comic = comic(1, "Agnes");
         service.recordUnavailable(comic, LocalDate.of(2026, 7, 5), BackfillStateService.OUTCOME_UNAVAILABLE);
         hitWall(comic(2, "Luann"), 8);
         service.flush();
@@ -271,7 +271,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("reset forgets everything")
     void resetForgetsEverything() {
-        ComicItem comic = comic(1, "BC");
+        Comic comic = comic(1, "BC");
         LocalDate date = LocalDate.of(2025, 6, 29);
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
         service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -295,7 +295,7 @@ class BackfillStateServiceTest {
     @Test
     @DisplayName("an unreadable state file is kept, and its content replaces what was learned meanwhile")
     void unreadableFileIsKept() throws Exception {
-        ComicItem comic = comic(1, "BC");
+        Comic comic = comic(1, "BC");
         LocalDate givenUp = LocalDate.of(2025, 6, 29);
         service.recordUnavailable(comic, givenUp, BackfillStateService.OUTCOME_UNAVAILABLE);
         service.recordUnavailable(comic, givenUp, BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -325,7 +325,7 @@ class BackfillStateServiceTest {
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(readable ? "rw-------" : "---------"));
     }
 
-    private void hitWall(ComicItem comic, int daysBack) {
+    private void hitWall(Comic comic, int daysBack) {
         LocalDate newest = TODAY.minusDays(daysBack);
         for (int i = 0; i < 3; i++) {
             service.recordUnavailable(comic, newest.minusDays(i), BackfillStateService.OUTCOME_UNAVAILABLE);
@@ -337,8 +337,8 @@ class BackfillStateServiceTest {
         return Clock.fixed(noon, ZONE);
     }
 
-    private static ComicItem comic(int id, String name) {
-        ComicItem comic = new ComicItem();
+    private static Comic comic(int id, String name) {
+        Comic comic = new Comic();
         comic.setId(id);
         comic.setName(name);
         comic.setSource("gocomics");

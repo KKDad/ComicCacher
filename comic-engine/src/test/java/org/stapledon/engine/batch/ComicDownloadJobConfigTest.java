@@ -27,11 +27,11 @@ import java.time.ZoneId;
 import java.util.List;
 
 import org.stapledon.common.dto.ComicDownloadResult;
-import org.stapledon.engine.batch.config.ComicRetrievalJobConfig;
+import org.stapledon.engine.batch.config.ComicDownloadJobConfig;
 import org.stapledon.engine.management.StripDownloadService;
 
 @ExtendWith(MockitoExtension.class)
-class ComicRetrievalJobConfigTest {
+class ComicDownloadJobConfigTest {
 
     @Mock
     private StripDownloadService stripDownloads;
@@ -42,11 +42,11 @@ class ComicRetrievalJobConfigTest {
     @Mock
     private JsonBatchExecutionTracker jsonBatchExecutionTracker;
 
-    private ComicRetrievalJobConfig config;
+    private ComicDownloadJobConfig config;
 
     @BeforeEach
     void setUp() {
-        config = new ComicRetrievalJobConfig(stripDownloads, Clock.systemDefaultZone());
+        config = new ComicDownloadJobConfig(stripDownloads, Clock.systemDefaultZone());
     }
 
     @Test
@@ -64,40 +64,40 @@ class ComicRetrievalJobConfigTest {
     @ValueSource(strings = {"ALL"})
     void comicProcessor_withNoSourceFilter_downloadsAllSources(String sourceFilter) throws Exception {
         LocalDate date = LocalDate.of(2026, 3, 23);
-        when(stripDownloads.updateComicsForDate(date, sourceFilter)).thenReturn(List.of());
+        when(stripDownloads.downloadStripsForDate(date, sourceFilter)).thenReturn(List.of());
 
         ItemProcessor<LocalDate, List<ComicDownloadResult>> processor = config.comicProcessor(sourceFilter);
         List<ComicDownloadResult> results = processor.process(date);
 
         assertThat(results).isEmpty();
-        verify(stripDownloads).updateComicsForDate(date, sourceFilter);
+        verify(stripDownloads).downloadStripsForDate(date, sourceFilter);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"gocomics", "comicskingdom", "freefall"})
     void comicProcessor_withSourceFilter_passesFilterToFacade(String sourceFilter) throws Exception {
         LocalDate date = LocalDate.of(2026, 3, 23);
-        when(stripDownloads.updateComicsForDate(date, sourceFilter)).thenReturn(List.of());
+        when(stripDownloads.downloadStripsForDate(date, sourceFilter)).thenReturn(List.of());
 
         ItemProcessor<LocalDate, List<ComicDownloadResult>> processor = config.comicProcessor(sourceFilter);
         List<ComicDownloadResult> results = processor.process(date);
 
         assertThat(results).isEmpty();
-        verify(stripDownloads).updateComicsForDate(date, sourceFilter);
+        verify(stripDownloads).downloadStripsForDate(date, sourceFilter);
     }
 
     @Test
     void dateReader_readsTodayInTheBatchTimezone() throws Exception {
         // 22:00 in Toronto on the 28th is already the 29th in UTC
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T02:00:00Z"), ZoneId.of("America/Toronto"));
-        ComicRetrievalJobConfig torontoConfig = new ComicRetrievalJobConfig(stripDownloads, clock);
+        ComicDownloadJobConfig torontoConfig = new ComicDownloadJobConfig(stripDownloads, clock);
 
         assertThat(torontoConfig.dateReader().read()).isEqualTo(LocalDate.of(2026, 9, 28));
     }
 
     @Test
     void dateReader_isStepScoped() throws NoSuchMethodException {
-        Method method = ComicRetrievalJobConfig.class.getDeclaredMethod("dateReader");
+        Method method = ComicDownloadJobConfig.class.getDeclaredMethod("dateReader");
 
         assertThat(method.isAnnotationPresent(StepScope.class))
                 .as("dateReader must be @StepScope: without it the singleton ListItemReader is exhausted after the first job run, "

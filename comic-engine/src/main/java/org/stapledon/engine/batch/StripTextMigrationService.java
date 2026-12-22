@@ -12,8 +12,8 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.engine.downloader.XkcdDownloaderStrategy;
@@ -37,11 +37,11 @@ public class StripTextMigrationService {
      * Moves the alt text out of the transcript in every xkcd sidecar that still has it there, returning how many sidecars changed.
      */
     public int moveXkcdAltText() {
-        List<ComicItem> comics = comicConfigurationService.loadComicConfig().getItems().values().stream()
+        List<Comic> comics = comicConfigurationService.loadComicConfig().getItems().values().stream()
                 .filter(comic -> XkcdDownloaderStrategy.SOURCE_IDENTIFIER.equals(comic.getSource()))
                 .toList();
         int moved = 0;
-        for (ComicItem comic : comics) {
+        for (Comic comic : comics) {
             Path dir = Path.of(cacheProperties.getLocation(), ComicIdentifier.from(comic).getDirectoryName());
             if (!Files.isDirectory(dir)) {
                 continue;

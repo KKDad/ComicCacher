@@ -17,7 +17,7 @@ import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 
-import org.stapledon.engine.batch.config.ComicRetrievalJobConfig;
+import org.stapledon.engine.batch.config.ComicDownloadJobConfig;
 import org.stapledon.engine.batch.config.PromoteFromDevJobConfig;
 import org.stapledon.engine.batch.scheduler.CatchUpWeight;
 import org.stapledon.engine.promotion.DevPromotionService;
@@ -40,9 +40,9 @@ class PromoteFromDevJobConfigTest {
     void catchUpWeight_runsBeforeTheDownloadsMakeupRun() {
         // After a restart that missed both, promotion must copy dev's strips before the download fetches them
         assertThat(catchUpWeight(PromoteFromDevJobConfig.class, "promoteFromDevJobScheduler"))
-                .isLessThan(catchUpWeight(ComicRetrievalJobConfig.class, "comicDownloadJobScheduler"))
+                .isLessThan(catchUpWeight(ComicDownloadJobConfig.class, "comicDownloadJobScheduler"))
                 .isLessThan(CatchUpWeight.DEFAULT);
-        assertThat(catchUpWeight(ComicRetrievalJobConfig.class, "comicDownloadJobScheduler")).isLessThan(CatchUpWeight.DEFAULT);
+        assertThat(catchUpWeight(ComicDownloadJobConfig.class, "comicDownloadJobScheduler")).isLessThan(CatchUpWeight.DEFAULT);
     }
 
     private static int catchUpWeight(Class<?> config, String beanMethod) {

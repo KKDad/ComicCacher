@@ -25,17 +25,17 @@ public interface ComicStorageFacade {
      * and index updates.
      * </p>
      */
-    SaveResult saveComicStripWithResult(ComicIdentifier comic, LocalDate date, ComicSaveData data);
+    SaveResult saveStrip(ComicIdentifier comic, LocalDate date, ComicSaveData data);
 
     boolean saveAvatar(ComicIdentifier comic, byte[] imageData);
 
-    Optional<ImageDto> getComicStrip(ComicIdentifier comic, LocalDate date);
+    Optional<ImageDto> getStrip(ComicIdentifier comic, LocalDate date);
 
     /**
      * A strip's date, size, transcript and alt text, without its image data: what a GraphQL strip needs, read from the metadata sidecar
      * instead of the image.
      */
-    Optional<ImageDto> getComicStripInfo(ComicIdentifier comic, LocalDate date);
+    Optional<ImageDto> getStripInfo(ComicIdentifier comic, LocalDate date);
 
     Optional<ImageDto> getAvatar(ComicIdentifier comic);
 
@@ -45,13 +45,13 @@ public interface ComicStorageFacade {
     boolean avatarExists(ComicIdentifier comic);
 
     // Navigation operations
-    Optional<LocalDate> getNextDateWithComic(ComicIdentifier comic, LocalDate fromDate);
+    Optional<LocalDate> getNextStripDate(ComicIdentifier comic, LocalDate fromDate);
 
-    Optional<LocalDate> getPreviousDateWithComic(ComicIdentifier comic, LocalDate fromDate);
+    Optional<LocalDate> getPreviousStripDate(ComicIdentifier comic, LocalDate fromDate);
 
-    Optional<LocalDate> getNewestDateWithComic(ComicIdentifier comic);
+    Optional<LocalDate> getNewestStripDate(ComicIdentifier comic);
 
-    Optional<LocalDate> getOldestDateWithComic(ComicIdentifier comic);
+    Optional<LocalDate> getOldestStripDate(ComicIdentifier comic);
 
     // Date index operations
 
@@ -61,7 +61,7 @@ public interface ComicStorageFacade {
     List<LocalDate> getAvailableDates(ComicIdentifier comic);
 
     // Management operations
-    boolean comicStripExists(ComicIdentifier comic, LocalDate date);
+    boolean stripExists(ComicIdentifier comic, LocalDate date);
 
     /**
      * Removes everything stored for a comic, and what is held in memory for its id. True when nothing is left, including when nothing was stored; false

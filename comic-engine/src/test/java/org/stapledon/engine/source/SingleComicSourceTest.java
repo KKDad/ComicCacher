@@ -14,7 +14,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.downloader.CtrlAltDelDownloaderStrategy;
 import org.stapledon.engine.downloader.CyanideAndHappinessDownloaderStrategy;
 import org.stapledon.engine.downloader.FreefallDownloaderStrategy;
@@ -68,7 +68,7 @@ class SingleComicSourceTest {
     void describesItsOneComic(ComicSource source, boolean indexed, String siteUrl, List<DayOfWeek> publicationDays, SourceCatalogEntry comic, StartInfo start)
             throws IOException {
         // Whatever the configured comic is called, it is this source's one comic
-        ComicItem configured = ComicItem.builder().id(42).name("Renamed").source(comic.identifier()).build();
+        Comic configured = Comic.builder().id(42).name("Renamed").source(comic.identifier()).build();
 
         assertThat(source.id()).isEqualTo(comic.identifier());
         assertThat(source.displayName()).isEqualTo(comic.name());

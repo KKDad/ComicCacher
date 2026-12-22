@@ -27,7 +27,7 @@ Shared foundation with zero external module dependencies. All other modules depe
 
 | Area | Key Classes |
 |------|-------------|
-| DTOs | `ComicItem`, `ComicConfig`, `ComicDownloadRequest`, `ComicDownloadResult`, `ComicRetrievalRecord`, `ImageDto`, `ImageValidationResult`, `DuplicateValidationResult`, `ImageMetadata`, `ImageHashRecord`, `SaveResult`, `ComicIdentifier` |
+| DTOs | `Comic`, `ComicConfig`, `ComicDownloadRequest`, `ComicDownloadResult`, `ComicRetrievalRecord`, `ImageDto`, `ImageValidationResult`, `DuplicateValidationResult`, `ImageMetadata`, `ImageHashRecord`, `SaveResult`, `ComicIdentifier` |
 | Enums | `ImageFormat` (PNG, JPEG, GIF, BMP, WEBP, TIFF, UNKNOWN), `HashAlgorithm` (MD5, SHA256, AVERAGE_HASH, DIFFERENCE_HASH), `ComicRetrievalStatus`, `Direction` |
 | Service interfaces | `ValidationService`, `DuplicateValidationService`, `AnalysisService`, `ComicStorageFacade`, `ComicConfigurationService`, `RetrievalStatusService`, `ImageHasher` |
 | Infrastructure | `InspectorService`, `CacheProperties`, `ImageUtils`, `NfsFileOperations` |
@@ -39,7 +39,7 @@ Metrics collection and archival. Depends on comic-common only.
 | Area | Key Classes |
 |------|-------------|
 | Collectors | `AccessMetricsCollector`, `StorageMetricsCollector` |
-| Services | `MetricsService`, `MetricsUpdateService` |
+| Services | `MetricsService`, `CombinedMetricsService` |
 | Persistence | `AccessMetricsRepository` |
 | Archive | `MetricsArchiveService`, `MetricsArchiver` (used by `MetricsArchiveJobConfig` in comic-engine) |
 
@@ -60,8 +60,8 @@ Download engine, filesystem storage, image validation, and Spring Batch job infr
 | Validation | `ImageValidationService`, `DuplicateImageValidationService`, `DuplicateHashCacheService`, `ImageHasherFactory` |
 | Hash algorithms | `MD5ImageHasher`, `SHA256ImageHasher`, `AverageImageHasher`, `DifferenceImageHasher` |
 | Analysis | `ImageAnalysisService` (color/grayscale detection via pixel sampling) |
-| Batch infrastructure | `DailyJobScheduler`, `ManualJobLauncher`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `JsonBatchExecutionTracker`, `BatchExecutionHistory`, `BatchJobBaseConfig` |
-| Batch jobs | `ComicRetrievalJobConfig`, `ComicBackfillJobConfig`, `AvatarBackfillJobConfig`, `ImageMetadataBackfillJobConfig`, `MetricsArchiveJobConfig`, `PromoteFromDevJobConfig`, `RetrievalRecordPurgeJobConfig`, `SourceCatalogJobConfig` |
+| Batch infrastructure | `CronJobScheduler`, `ManualJobLauncher`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `JsonBatchExecutionTracker`, `BatchExecutionHistory`, `BatchJobBaseConfig` |
+| Batch jobs | `ComicDownloadJobConfig`, `ComicBackfillJobConfig`, `AvatarBackfillJobConfig`, `ImageMetadataBackfillJobConfig`, `MetricsArchiveJobConfig`, `PromoteFromDevJobConfig`, `RetrievalRecordPurgeJobConfig`, `SourceCatalogJobConfig` |
 | Batch support | `ComicBackfillService`, `BackfillConfigurationService`, `BackfillStateService`, `StripTextMigrationService`, `BatchJobMonitoringService`, `LoggingJobExecutionListener` |
 | Health | `SchedulerHealthCheck` |
 
@@ -163,7 +163,7 @@ ComicCacher uses an in-memory Caffeine cache to reduce NFS reads for frequently 
 
 ### comicMetadata Cache
 
-The single active cache stores `ComicItem` configuration data:
+The single active cache stores `Comic` configuration data:
 
 | Setting | Property | Default |
 |---------|----------|---------|

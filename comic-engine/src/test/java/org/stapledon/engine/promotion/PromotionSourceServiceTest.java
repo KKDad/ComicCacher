@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.PromotionManifest;
 import org.stapledon.common.service.ComicStorageFacade;
@@ -34,9 +34,9 @@ class PromotionSourceServiceTest {
         storageFacade = mock(ComicStorageFacade.class);
         service = new PromotionSourceService(comicRecords, storageFacade, 7);
 
-        ComicItem garfield = ComicItem.builder().id(1).name("Garfield").source("gocomics").sourceIdentifier("garfield").build();
-        ComicItem hidden = ComicItem.builder().id(2).name("Hidden").source("comicskingdom").sourceIdentifier("hidden").enabled(false).build();
-        ComicItem noSource = ComicItem.builder().id(3).name("Local").build();
+        Comic garfield = Comic.builder().id(1).name("Garfield").source("gocomics").sourceIdentifier("garfield").build();
+        Comic hidden = Comic.builder().id(2).name("Hidden").source("comicskingdom").sourceIdentifier("hidden").enabled(false).build();
+        Comic noSource = Comic.builder().id(3).name("Local").build();
         when(comicRecords.getAllComics()).thenReturn(List.of(garfield, hidden, noSource));
         when(storageFacade.getAvailableDates(argThat(id -> id != null && id.getId() == 1)))
                 .thenReturn(List.of(DAY.minusDays(30), DAY.minusDays(1), DAY));
@@ -48,14 +48,14 @@ class PromotionSourceServiceTest {
         PromotionManifest manifest = service.manifest(DAY.minusDays(6), DAY, null, null);
 
         assertThat(manifest.comics()).containsExactly(
-                new PromotionManifest.Comic("gocomics", "garfield", "Garfield", List.of(DAY.minusDays(1), DAY)),
-                new PromotionManifest.Comic("comicskingdom", "hidden", "Hidden", List.of(DAY)));
+                new PromotionManifest.ManifestComic("gocomics", "garfield", "Garfield", List.of(DAY.minusDays(1), DAY)),
+                new PromotionManifest.ManifestComic("comicskingdom", "hidden", "Hidden", List.of(DAY)));
     }
 
     @Test
     void manifest_filtersBySourceAndIdentifier() {
-        assertThat(service.manifest(DAY, DAY, "comicskingdom", null).comics()).extracting(PromotionManifest.Comic::name).containsExactly("Hidden");
-        assertThat(service.manifest(DAY, DAY, "gocomics", "garfield").comics()).extracting(PromotionManifest.Comic::name).containsExactly("Garfield");
+        assertThat(service.manifest(DAY, DAY, "comicskingdom", null).comics()).extracting(PromotionManifest.ManifestComic::name).containsExactly("Hidden");
+        assertThat(service.manifest(DAY, DAY, "gocomics", "garfield").comics()).extracting(PromotionManifest.ManifestComic::name).containsExactly("Garfield");
         assertThat(service.manifest(DAY, DAY, "gocomics", "hidden").comics()).isEmpty();
     }
 
@@ -69,12 +69,12 @@ class PromotionSourceServiceTest {
     @Test
     void strip_findsTheComicBySourceAndIdentifier() {
         ImageDto image = ImageDto.builder().mimeType("image/png").imageData("AQID").build();
-        when(storageFacade.getComicStrip(argThat(id -> id != null && id.getId() == 1), eq(DAY))).thenReturn(Optional.of(image));
+        when(storageFacade.getStrip(argThat(id -> id != null && id.getId() == 1), eq(DAY))).thenReturn(Optional.of(image));
 
         assertThat(service.strip("gocomics", "garfield", DAY)).contains(image);
         assertThat(service.strip("comicskingdom", "garfield", DAY)).isEmpty();
         assertThat(service.strip("gocomics", "nobody", DAY)).isEmpty();
-        when(storageFacade.getComicStrip(any(), eq(DAY.minusDays(1)))).thenReturn(Optional.empty());
+        when(storageFacade.getStrip(any(), eq(DAY.minusDays(1)))).thenReturn(Optional.empty());
         assertThat(service.strip("gocomics", "garfield", DAY.minusDays(1))).isEmpty();
     }
 }

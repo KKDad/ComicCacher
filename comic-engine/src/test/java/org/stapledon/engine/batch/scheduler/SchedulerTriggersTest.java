@@ -131,7 +131,7 @@ class SchedulerTriggersTest {
     @Test
     void leavesAJobWithADisabledCronWithoutATrigger() {
         ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
-        DailyJobScheduler disabled = mock(DailyJobScheduler.class);
+        CronJobScheduler disabled = mock(CronJobScheduler.class);
         when(disabled.getCronExpression()).thenReturn("-");
 
         new SchedulerTriggers(List.of(disabled)).configureTasks(registrar);
@@ -145,14 +145,14 @@ class SchedulerTriggersTest {
         CountDownLatch longJobDone = new CountDownLatch(1);
         AtomicBoolean otherRanDuringLongJob = new AtomicBoolean();
         AtomicBoolean virtual = new AtomicBoolean();
-        DailyJobScheduler longJob = scheduler("* * * * * *", "UTC");
+        CronJobScheduler longJob = scheduler("* * * * * *", "UTC");
         doAnswer(_ -> {
             virtual.set(Thread.currentThread().isVirtual());
             otherRanDuringLongJob.set(otherRan.await(10, TimeUnit.SECONDS));
             longJobDone.countDown();
             return null;
         }).when(longJob).executeScheduled();
-        DailyJobScheduler other = scheduler("* * * * * *", "UTC");
+        CronJobScheduler other = scheduler("* * * * * *", "UTC");
         doAnswer(_ -> {
             otherRan.countDown();
             return null;
@@ -162,16 +162,16 @@ class SchedulerTriggersTest {
                 .withConfiguration(AutoConfigurations.of(TaskSchedulingAutoConfiguration.class))
                 .withUserConfiguration(TriggersOnly.class)
                 .withPropertyValues("spring.threads.virtual.enabled=true")
-                .withBean("longJobScheduler", DailyJobScheduler.class, () -> longJob)
-                .withBean("otherJobScheduler", DailyJobScheduler.class, () -> other)
+                .withBean("longJobScheduler", CronJobScheduler.class, () -> longJob)
+                .withBean("otherJobScheduler", CronJobScheduler.class, () -> other)
                 .run(_ -> assertThat(longJobDone.await(20, TimeUnit.SECONDS)).isTrue());
 
         assertThat(otherRanDuringLongJob).isTrue();
         assertThat(virtual).isTrue();
     }
 
-    private static DailyJobScheduler scheduler(String cron, String timezone) {
-        DailyJobScheduler scheduler = mock(DailyJobScheduler.class);
+    private static CronJobScheduler scheduler(String cron, String timezone) {
+        CronJobScheduler scheduler = mock(CronJobScheduler.class);
         when(scheduler.getCronExpression()).thenReturn(cron);
         when(scheduler.getTimezone()).thenReturn(timezone);
         return scheduler;
@@ -179,8 +179,8 @@ class SchedulerTriggersTest {
 
     /** The jobs that have a trigger, matched by their cron expressions: {@link #jobContext} gives each job a different one. */
     private static List<String> scheduledJobs(ApplicationContext context) {
-        Map<String, String> jobByCron = context.getBeansOfType(DailyJobScheduler.class).values().stream()
-                .collect(Collectors.toMap(DailyJobScheduler::getCronExpression, DailyJobScheduler::getJobName));
+        Map<String, String> jobByCron = context.getBeansOfType(CronJobScheduler.class).values().stream()
+                .collect(Collectors.toMap(CronJobScheduler::getCronExpression, CronJobScheduler::getJobName));
         return context.getBean(ScheduledTaskHolder.class).getScheduledTasks().stream()
                 .map(ScheduledTask::getTask)
                 .map(CronTask.class::cast)

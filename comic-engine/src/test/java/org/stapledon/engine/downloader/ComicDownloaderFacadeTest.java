@@ -28,9 +28,9 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.StripText;
@@ -69,18 +69,18 @@ class ComicDownloaderFacadeTest {
                 .build();
 
         ComicDownloadResult expectedResult = ComicDownloadResult.success(request, testImageData);
-        when(goComicsStrategy.downloadComic(request)).thenReturn(expectedResult);
+        when(goComicsStrategy.downloadStrip(request)).thenReturn(expectedResult);
 
         // Act
-        ComicDownloadResult result = facade.downloadComic(request);
+        ComicDownloadResult result = facade.downloadStrip(request);
 
         // Assert
         assertThat(result).isNotNull();
         assertThat(result.isSuccessful()).isTrue();
         assertThat(result.getImageData()).isEqualTo(testImageData);
         assertThat(result.getRequest()).isEqualTo(request);
-        verify(goComicsStrategy).downloadComic(request);
-        verify(comicsKingdomStrategy, never()).downloadComic(any());
+        verify(goComicsStrategy).downloadStrip(request);
+        verify(comicsKingdomStrategy, never()).downloadStrip(any());
     }
 
     @Test
@@ -95,14 +95,14 @@ class ComicDownloaderFacadeTest {
                 .build();
 
         // Act
-        ComicDownloadResult result = facade.downloadComic(request);
+        ComicDownloadResult result = facade.downloadStrip(request);
 
         // Assert
         assertThat(result).isNotNull();
         assertThat(result.isSuccessful()).isFalse();
         assertThat(result.getErrorMessage().contains("No downloader strategy registered")).isTrue();
-        verify(goComicsStrategy, never()).downloadComic(any());
-        verify(comicsKingdomStrategy, never()).downloadComic(any());
+        verify(goComicsStrategy, never()).downloadStrip(any());
+        verify(comicsKingdomStrategy, never()).downloadStrip(any());
     }
 
     @Test
@@ -116,16 +116,16 @@ class ComicDownloaderFacadeTest {
                 .date(testDate)
                 .build();
 
-        when(goComicsStrategy.downloadComic(request)).thenThrow(new RuntimeException("Test exception"));
+        when(goComicsStrategy.downloadStrip(request)).thenThrow(new RuntimeException("Test exception"));
 
         // Act
-        ComicDownloadResult result = facade.downloadComic(request);
+        ComicDownloadResult result = facade.downloadStrip(request);
 
         // Assert
         assertThat(result).isNotNull();
         assertThat(result.isSuccessful()).isFalse();
         assertThat(result.getErrorMessage().contains("Error downloading comic")).isTrue();
-        verify(goComicsStrategy).downloadComic(request);
+        verify(goComicsStrategy).downloadStrip(request);
     }
 
     static Stream<Arguments> failureRecording() {
@@ -143,9 +143,9 @@ class ComicDownloaderFacadeTest {
         ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(retrievalStatusService, Clock.systemDefaultZone());
         recordingFacade.registerDownloaderStrategy("gocomics", goComicsStrategy);
         ComicDownloadRequest request = ComicDownloadRequest.builder().comicId(1).comicName("calvin").source("gocomics").date(testDate).build();
-        when(goComicsStrategy.downloadComic(request)).thenReturn(ComicDownloadResult.failure(request, "failed", kind, httpStatus));
+        when(goComicsStrategy.downloadStrip(request)).thenReturn(ComicDownloadResult.failure(request, "failed", kind, httpStatus));
 
-        recordingFacade.downloadComic(request);
+        recordingFacade.downloadStrip(request);
 
         ArgumentCaptor<ComicRetrievalRecord> captor = ArgumentCaptor.forClass(ComicRetrievalRecord.class);
         verify(retrievalStatusService).recordRetrievalResult(captor.capture());
@@ -159,11 +159,11 @@ class ComicDownloaderFacadeTest {
         ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(retrievalStatusService, Clock.systemDefaultZone());
         recordingFacade.registerDownloaderStrategy("gocomics", goComicsStrategy);
         ComicDownloadRequest request = ComicDownloadRequest.builder().comicId(1).comicName("calvin").source("gocomics").date(testDate).build();
-        when(goComicsStrategy.downloadComic(request)).thenAnswer(_ -> {
+        when(goComicsStrategy.downloadStrip(request)).thenAnswer(_ -> {
             throw new java.nio.file.AccessDeniedException("/comics/calvin");
         });
 
-        recordingFacade.downloadComic(request);
+        recordingFacade.downloadStrip(request);
 
         ArgumentCaptor<ComicRetrievalRecord> captor = ArgumentCaptor.forClass(ComicRetrievalRecord.class);
         verify(retrievalStatusService).recordRetrievalResult(captor.capture());
@@ -216,7 +216,7 @@ class ComicDownloaderFacadeTest {
         DAILY("gocomics", DailyComicDownloaderStrategy.class, "comic calvin for date 2023-01-01") {
             @Override
             ComicDownloadResult run(DownloaderFacade facade) {
-                return facade.downloadComic(REQUEST);
+                return facade.downloadStrip(REQUEST);
             }
         },
         LATEST("freefall", IndexedComicDownloaderStrategy.class, "latest strip for Freefall") {
@@ -234,7 +234,7 @@ class ComicDownloaderFacadeTest {
 
         private static final ComicDownloadRequest REQUEST = ComicDownloadRequest.builder().comicId(1).comicName("calvin").source("gocomics")
                 .date(LocalDate.of(2023, 1, 1)).build();
-        private static final ComicItem NUMBERED = ComicItem.builder().id(2).name("Freefall").source("freefall").build();
+        private static final Comic NUMBERED = Comic.builder().id(2).name("Freefall").source("freefall").build();
 
         private final String source;
         private final Class<? extends ComicDownloaderStrategy> strategy;
@@ -300,7 +300,7 @@ class ComicDownloaderFacadeTest {
         ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(recorder, CLOCK);
         recordingFacade.registerDownloaderStrategy("freefall", Mockito.mock(IndexedComicDownloaderStrategy.class, _ -> numberedResult(LocalDate.of(1998, 4, 1))));
 
-        recordingFacade.downloadComic(ComicDownloadRequest.builder().comicId(2).comicName("Freefall").source("freefall").date(testDate).build());
+        recordingFacade.downloadStrip(ComicDownloadRequest.builder().comicId(2).comicName("Freefall").source("freefall").date(testDate).build());
 
         assertThat(recorded(recorder).getComicDate()).isEqualTo(testDate);
     }
@@ -310,9 +310,9 @@ class ComicDownloaderFacadeTest {
         RetrievalStatusService recorder = Mockito.mock(RetrievalStatusService.class);
         ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(recorder, CLOCK);
         recordingFacade.registerDownloaderStrategy("gocomics", goComicsStrategy);
-        when(goComicsStrategy.downloadComic(Download.REQUEST)).thenReturn(ComicDownloadResult.failure(Download.REQUEST, "failed"));
+        when(goComicsStrategy.downloadStrip(Download.REQUEST)).thenReturn(ComicDownloadResult.failure(Download.REQUEST, "failed"));
 
-        recordingFacade.downloadComic(Download.REQUEST);
+        recordingFacade.downloadStrip(Download.REQUEST);
 
         assertThat(recorded(recorder).getStatus()).isEqualTo(ComicRetrievalStatus.UNKNOWN_ERROR);
     }

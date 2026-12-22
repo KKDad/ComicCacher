@@ -16,8 +16,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ComicRecordService;
@@ -66,19 +66,19 @@ public class ComicBackfillService {
         /**
          * Returns the comic this task is for.
          */
-        ComicItem comic();
+        Comic comic();
     }
 
     /**
      * Represents a date that needs to be backfilled for a daily comic.
      */
-    public record DateBackfillTask(ComicItem comic, LocalDate date) implements BackfillTask {
+    public record DateBackfillTask(Comic comic, LocalDate date) implements BackfillTask {
     }
 
     /**
      * Represents a strip number that needs to be backfilled for an indexed comic.
      */
-    public record StripBackfillTask(ComicItem comic, int stripNumber) implements BackfillTask {
+    public record StripBackfillTask(Comic comic, int stripNumber) implements BackfillTask {
     }
 
     /**
@@ -112,10 +112,10 @@ public class ComicBackfillService {
             log.info("Scanning for missing comic strips (sourceFilter={}, comic={})", sourceFilter, comicId);
         }
 
-        List<ComicItem> allComics = comicRecords.getAllComics();
+        List<Comic> allComics = comicRecords.getAllComics();
 
         // Pre-filter comics - only active comics with valid, enabled sources
-        List<ComicItem> eligibleComics = filterEligibleComics(allComics, sourceFilter).stream()
+        List<Comic> eligibleComics = filterEligibleComics(allComics, sourceFilter).stream()
                 .filter(comic -> comicId == null || comic.getId() == comicId)
                 .toList();
 
@@ -125,15 +125,15 @@ public class ComicBackfillService {
                     allComics.size() - eligibleComics.size());
         }
 
-        Map<String, List<ComicItem>> comicsBySource = new LinkedHashMap<>();
-        for (ComicItem comic : eligibleComics) {
+        Map<String, List<Comic>> comicsBySource = new LinkedHashMap<>();
+        for (Comic comic : eligibleComics) {
             comicsBySource.computeIfAbsent(comic.getSource(), k -> new ArrayList<>()).add(comic);
         }
 
         List<BackfillTask> allTasks = new ArrayList<>();
         ScanStats stats = new ScanStats();
         int sourcesWithTasks = 0;
-        for (Map.Entry<String, List<ComicItem>> entry : comicsBySource.entrySet()) {
+        for (Map.Entry<String, List<Comic>> entry : comicsBySource.entrySet()) {
             String source = entry.getKey();
             int budget = Math.min(remainingBudget(source, allowNetwork), stopAfter - allTasks.size());
             if (budget <= 0) {
@@ -179,9 +179,9 @@ public class ComicBackfillService {
         return budget;
     }
 
-    private List<BackfillTask> selectIndexedTasks(List<ComicItem> comics, int budget, boolean allowNetwork) {
+    private List<BackfillTask> selectIndexedTasks(List<Comic> comics, int budget, boolean allowNetwork) {
         List<BackfillTask> tasks = new ArrayList<>();
-        for (ComicItem comic : comics) {
+        for (Comic comic : comics) {
             if (tasks.size() >= budget) {
                 break;
             }
@@ -193,12 +193,12 @@ public class ComicBackfillService {
     /**
      * Recent pass across every comic, then a round-robin history pass (see {@link #findMissingStrips(String, Integer)}).
      */
-    private List<BackfillTask> selectDateTasks(List<ComicItem> comics, String source, int budget, ScanStats stats) {
+    private List<BackfillTask> selectDateTasks(List<Comic> comics, String source, int budget, ScanStats stats) {
         LocalDate today = LocalDate.now(clock);
         LocalDate oldestRecent = today.minusDays(config.getRecentDaysForSource(source) - 1L);
 
         List<ComicScan> scans = new ArrayList<>();
-        for (ComicItem comic : comics) {
+        for (Comic comic : comics) {
             DateRange range = calculateScanRange(comic, today);
             if (range == null) {
                 log.debug("No valid scan range for comic '{}'", comic.getName());
@@ -260,7 +260,7 @@ public class ComicBackfillService {
      * Walks one comic's dates for the recent and history passes, skipping what is already cached, not published that day, or given up.
      */
     private final class ComicScan {
-        private final ComicItem comic;
+        private final Comic comic;
         private final DateRange range;
         private final int maxConsecutive = config.getMaxConsecutiveFailures();
         private LocalDate cursor;
@@ -268,7 +268,7 @@ public class ComicBackfillService {
         private final ScanStats stats;
         private boolean exhausted;
 
-        private ComicScan(ComicItem comic, DateRange range, ScanStats stats) {
+        private ComicScan(Comic comic, DateRange range, ScanStats stats) {
             this.comic = comic;
             this.range = range;
             this.stats = stats;
@@ -324,10 +324,10 @@ public class ComicBackfillService {
      * Whether the comic's strip for this date is on disk. With {@code remember-cached-strips}, a hit is remembered for the rest of the day and later scans trust
      * it, except when {@code verify} is set: then the disk is always checked, and a remembered strip that has gone missing is logged and forgets the comic's entries.
      */
-    private boolean isCached(ComicItem comic, LocalDate date, boolean verify, ScanStats stats) {
+    private boolean isCached(Comic comic, LocalDate date, boolean verify, ScanStats stats) {
         if (!config.isRememberCachedStrips()) {
             stats.diskChecks++;
-            return storageFacade.comicStripExists(ComicIdentifier.from(comic), date);
+            return storageFacade.stripExists(ComicIdentifier.from(comic), date);
         }
         resetKnownCachedIfNewDay();
         Set<LocalDate> dates = knownCached.computeIfAbsent(comic.getId(), k -> ConcurrentHashMap.newKeySet());
@@ -337,7 +337,7 @@ public class ComicBackfillService {
             return true;
         }
         stats.diskChecks++;
-        boolean onDisk = storageFacade.comicStripExists(ComicIdentifier.from(comic), date);
+        boolean onDisk = storageFacade.stripExists(ComicIdentifier.from(comic), date);
         if (onDisk) {
             dates.add(date);
         } else if (remembered) {
@@ -394,11 +394,11 @@ public class ComicBackfillService {
      * <li>Its source matches the sourceFilter (if provided and not "ALL")</li>
      * </ul>
      */
-    private List<ComicItem> filterEligibleComics(List<ComicItem> comics, String sourceFilter) {
-        List<ComicItem> eligible = new ArrayList<>();
+    private List<Comic> filterEligibleComics(List<Comic> comics, String sourceFilter) {
+        List<Comic> eligible = new ArrayList<>();
         boolean hasSourceFilter = sourceFilter != null && !"ALL".equalsIgnoreCase(sourceFilter);
 
-        for (ComicItem comic : comics) {
+        for (Comic comic : comics) {
             if (!comic.isActive()) {
                 log.debug("Excluding inactive/discontinued comic: {}", comic.getName());
                 continue;
@@ -439,7 +439,7 @@ public class ComicBackfillService {
      * </ul>
      * The range starts at today and ends at the oldest date. Returns null when there is nothing to scan.
      */
-    private DateRange calculateScanRange(ComicItem comic, LocalDate today) {
+    private DateRange calculateScanRange(Comic comic, LocalDate today) {
         // End at the source limit, or later where the comic starts. A known start date lets backfill reach past the oldest stored strip;
         // without one, the oldest stored strip is the floor.
         LocalDate scanEnd = config.getEarliestAllowedDate(comic.getSource(), today);
@@ -473,7 +473,7 @@ public class ComicBackfillService {
      * Scans an indexed comic for missing strips by iterating strip numbers backwards from the last known strip number, returning at most {@code maxTasks} tasks.
      * An unknown latest strip number is discovered with a web request only when {@code allowNetwork} is true; otherwise the comic yields no tasks.
      */
-    private List<BackfillTask> scanIndexedComicForMissingStrips(ComicItem comic, int maxTasks, boolean allowNetwork) {
+    private List<BackfillTask> scanIndexedComicForMissingStrips(Comic comic, int maxTasks, boolean allowNetwork) {
         List<BackfillTask> tasks = new ArrayList<>();
 
         Integer lastStrip = comic.getLastStripNumber();
@@ -485,7 +485,7 @@ public class ComicBackfillService {
         }
         if (lastStrip == null || lastStrip <= 0) {
             log.info("Auto-discovering latest strip number for indexed comic '{}'", comic.getName());
-            var result = stripDownloads.downloadLatestIndexedComic(comic);
+            var result = stripDownloads.downloadLatestStrip(comic);
             if (result.isPresent() && result.get().isSuccessful() && result.get().getStripNumber() != null) {
                 lastStrip = result.get().getStripNumber();
                 log.info("Discovered lastStripNumber={} for '{}'", lastStrip, comic.getName());
@@ -531,7 +531,7 @@ public class ComicBackfillService {
      * Determines if we should check for a comic on this date based on
      * publication schedule.
      */
-    private boolean shouldCheckDate(ComicItem comic, LocalDate date) {
+    private boolean shouldCheckDate(Comic comic, LocalDate date) {
         // If no publication days specified, assume daily publication
         if (comic.getPublicationDays() == null || comic.getPublicationDays().isEmpty()) {
             return true;

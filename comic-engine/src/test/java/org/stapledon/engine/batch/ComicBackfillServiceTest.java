@@ -29,8 +29,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.batch.ComicBackfillService.BackfillTask;
 import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
@@ -88,7 +88,7 @@ class ComicBackfillServiceTest {
 
     @Test
     void findMissingStrips_withInactiveComic_skipsComic() {
-        ComicItem comic = createComic(1, "Inactive Comic", false);
+        Comic comic = createComic(1, "Inactive Comic", false);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
@@ -99,7 +99,7 @@ class ComicBackfillServiceTest {
 
     @Test
     void findMissingStrips_withComicWithNoSource_skipsComic() {
-        ComicItem comic = createComic(1, "No Source Comic", true);
+        Comic comic = createComic(1, "No Source Comic", true);
         comic.setSource(null);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
@@ -111,7 +111,7 @@ class ComicBackfillServiceTest {
 
     @Test
     void findMissingStrips_withDisabledSource_skipsComic() {
-        ComicItem comic = createComic(1, "Disabled Source Comic", true);
+        Comic comic = createComic(1, "Disabled Source Comic", true);
         comic.setSource("disabled-source");
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         when(configService.isSourceEnabled("disabled-source")).thenReturn(false);
@@ -125,11 +125,11 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_withAllStripsExisting_returnsEmptyList() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Complete Comic", true);
+        Comic comic = createComic(1, "Complete Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         // Mock all strips as existing
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(true);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(true);
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -140,9 +140,9 @@ class ComicBackfillServiceTest {
     void repeatedScans_doNotRecheckStripsAlreadySeenCached() {
         datesAreScanned();
         when(configService.isRememberCachedStrips()).thenReturn(true);
-        ComicItem comic = createComic(1, "Complete Comic", true);
+        Comic comic = createComic(1, "Complete Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(true);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(true);
 
         assertThat(service.hasMissingStrips(null)).isFalse();
         clearInvocations(storageFacade);
@@ -151,15 +151,15 @@ class ComicBackfillServiceTest {
         assertThat(service.findMissingStrips(null, null)).isEmpty();
 
         // Only the recent window is rechecked on disk; the older history comes from memory
-        verify(storageFacade, times(2 * RECENT_DAYS)).comicStripExists(any(ComicIdentifier.class), any(LocalDate.class));
+        verify(storageFacade, times(2 * RECENT_DAYS)).stripExists(any(ComicIdentifier.class), any(LocalDate.class));
     }
 
     @Test
     void repeatedScans_withMemoryOff_checkEveryDateOnDisk() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Complete Comic", true);
+        Comic comic = createComic(1, "Complete Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(true);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(true);
 
         service.hasMissingStrips(null);
         int firstScanChecks = mockingDetails(storageFacade).getInvocations().size();
@@ -172,11 +172,11 @@ class ComicBackfillServiceTest {
     void repeatedScans_noticeARememberedStripThatWentMissing() {
         datesAreScanned();
         when(configService.isRememberCachedStrips()).thenReturn(true);
-        ComicItem comic = createComic(1, "Comic", true);
+        Comic comic = createComic(1, "Comic", true);
         LocalDate yesterday = LocalDate.now().minusDays(1);
         AtomicBoolean deleted = new AtomicBoolean();
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class)))
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class)))
                 .thenAnswer(invocation -> !(deleted.get() && invocation.getArgument(1).equals(yesterday)));
 
         assertThat(service.hasMissingStrips(null)).isFalse();
@@ -190,11 +190,11 @@ class ComicBackfillServiceTest {
     @Test
     void repeatedScans_recheckMissingStrips() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Partial Comic", true);
+        Comic comic = createComic(1, "Partial Comic", true);
         LocalDate yesterday = LocalDate.now().minusDays(1);
         AtomicBoolean saved = new AtomicBoolean();
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class)))
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class)))
                 .thenAnswer(invocation -> saved.get() || !invocation.getArgument(1).equals(yesterday));
 
         when(configService.isRememberCachedStrips()).thenReturn(true);
@@ -203,13 +203,13 @@ class ComicBackfillServiceTest {
         saved.set(true);
 
         assertThat(service.hasMissingStrips(null)).isFalse();
-        verify(storageFacade, times(2)).comicStripExists(any(ComicIdentifier.class), eq(yesterday));
+        verify(storageFacade, times(2)).stripExists(any(ComicIdentifier.class), eq(yesterday));
     }
 
     @Test
     void findMissingStrips_withSomeMissingStrips_returnsMissingDates() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Partial Comic", true);
+        Comic comic = createComic(1, "Partial Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         LocalDate today = LocalDate.now();
@@ -217,7 +217,7 @@ class ComicBackfillServiceTest {
         LocalDate missingDate2 = today.minusDays(3);
 
         // Mock specific dates as missing
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenAnswer(invocation -> {
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenAnswer(invocation -> {
             LocalDate date = invocation.getArgument(1);
             return !date.equals(missingDate1) && !date.equals(missingDate2);
         });
@@ -238,11 +238,11 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_stopsAfterMaxConsecutiveFailures() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Old Comic", true);
+        Comic comic = createComic(1, "Old Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         // Mock all strips as missing (comic doesn't exist this far back)
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -253,11 +253,11 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_resetsConsecutiveCounterWhenStripFound() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Spotty Comic", true);
+        Comic comic = createComic(1, "Spotty Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         // Pattern: several missing, 1 found, repeat
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenAnswer(invocation -> {
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenAnswer(invocation -> {
             LocalDate date = invocation.getArgument(1);
             int dayOfYear = date.getDayOfYear();
             return dayOfYear % 11 == 0; // Every 11th day exists
@@ -272,13 +272,13 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_respectsPublicationDays() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Weekday Comic", true);
+        Comic comic = createComic(1, "Weekday Comic", true);
         comic.setPublicationDays(List.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY));
 
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         // Mock all strips as missing
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -294,11 +294,11 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_doesNotScanFutureDates() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Current Comic", true);
+        Comic comic = createComic(1, "Current Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         // Mock all strips as missing
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -314,15 +314,15 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_withMultipleComics_processesAll() {
         datesAreScanned();
-        ComicItem comic1 = createComic(1, "Comic One", true);
-        ComicItem comic2 = createComic(2, "Comic Two", true);
+        Comic comic1 = createComic(1, "Comic One", true);
+        Comic comic2 = createComic(2, "Comic Two", true);
 
         when(comicRecords.getAllComics()).thenReturn(List.of(comic1, comic2));
 
         LocalDate missingDate = LocalDate.now().minusDays(5);
 
         // Mock first date as missing for both comics, all others exist
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenAnswer(invocation -> !invocation.getArgument(1).equals(missingDate));
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenAnswer(invocation -> !invocation.getArgument(1).equals(missingDate));
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -337,11 +337,11 @@ class ComicBackfillServiceTest {
     void findMissingStrips_respectsMaxDaysBack() {
         LocalDate earliestAllowed = LocalDate.now().minusDays(30);
         datesAreScannedBackTo(earliestAllowed);
-        ComicItem comic = createComic(1, "Test Comic", true);
+        Comic comic = createComic(1, "Test Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         // Mock all strips as missing
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -355,14 +355,14 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_respectsMaxPerRun() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Test Comic", true);
+        Comic comic = createComic(1, "Test Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         // Set max per run to 5
         when(configService.getMaxPerRunForSource("test-source")).thenReturn(5);
 
         // Mock all strips as missing
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -373,14 +373,14 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_respectsComicOldestDate() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Newer Comic", true);
+        Comic comic = createComic(1, "Newer Comic", true);
         LocalDate comicOldest = LocalDate.now().minusDays(10);
         comic.setOldest(comicOldest);
 
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
 
         // Mock all strips as missing
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -395,14 +395,14 @@ class ComicBackfillServiceTest {
     void findMissingStrips_recentGapsInEveryComicComeBeforeOlderGaps() {
         datesAreScanned();
         // "Aardvark" has lots of old gaps; "Zebra" only misses yesterday. With a budget of 3, Zebra's recent gap must still be picked.
-        ComicItem early = createComic(1, "Aardvark", true);
-        ComicItem late = createComic(2, "Zebra", true);
+        Comic early = createComic(1, "Aardvark", true);
+        Comic late = createComic(2, "Zebra", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(early, late));
         when(configService.getMaxPerRunForSource("test-source")).thenReturn(3);
 
         LocalDate yesterday = LocalDate.now().minusDays(1);
         LocalDate oldestRecent = LocalDate.now().minusDays(RECENT_DAYS - 1L);
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenAnswer(invocation -> {
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenAnswer(invocation -> {
             ComicIdentifier id = invocation.getArgument(0);
             LocalDate date = invocation.getArgument(1);
             if (id.getId() == 1) {
@@ -425,11 +425,11 @@ class ComicBackfillServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T02:00:00Z"), ZoneId.of("America/Toronto"));
         ComicBackfillService torontoService = new ComicBackfillService(comicRecords, stripDownloads, storageFacade, configService, downloaderFacade,
                 stripNumberIndexService, backfillState, clock);
-        ComicItem comic = createComic(1, "One", true);
+        Comic comic = createComic(1, "One", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         when(configService.getMaxPerRunForSource("test-source")).thenReturn(1);
         when(configService.getEarliestAllowedDate("test-source", LocalDate.of(2026, 9, 28))).thenReturn(LocalDate.of(2026, 9, 1));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         assertThat(torontoService.findMissingStrips(null, null)).containsExactly(new DateBackfillTask(comic, LocalDate.of(2026, 9, 28)));
     }
@@ -437,11 +437,11 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_recentPassGoesNewestDateFirstAcrossComics() {
         datesAreScanned();
-        ComicItem one = createComic(1, "One", true);
-        ComicItem two = createComic(2, "Two", true);
+        Comic one = createComic(1, "One", true);
+        Comic two = createComic(2, "Two", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(one, two));
         when(configService.getMaxPerRunForSource("test-source")).thenReturn(4);
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         LocalDate today = LocalDate.now();
         List<BackfillTask> result = service.findMissingStrips(null, null);
@@ -454,14 +454,14 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_historyPassIsRoundRobin() {
         datesAreScanned();
-        ComicItem one = createComic(1, "One", true);
-        ComicItem two = createComic(2, "Two", true);
+        Comic one = createComic(1, "One", true);
+        Comic two = createComic(2, "Two", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(one, two));
         when(configService.getMaxPerRunForSource("test-source")).thenReturn(4);
 
         LocalDate oldestRecent = LocalDate.now().minusDays(RECENT_DAYS - 1L);
         // Recent window complete; every older date missing for both comics
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class)))
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class)))
                 .thenAnswer(invocation -> !((LocalDate) invocation.getArgument(1)).isBefore(oldestRecent));
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
@@ -475,10 +475,10 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_skipsGivenUpDates() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Comic", true);
+        Comic comic = createComic(1, "Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         LocalDate yesterday = LocalDate.now().minusDays(1);
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class)))
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class)))
                 .thenAnswer(invocation -> !invocation.getArgument(1).equals(yesterday));
         when(backfillState.isGivenUp(comic, yesterday)).thenReturn(true);
 
@@ -488,11 +488,11 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_stopsAtLearnedHorizon() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Comic", true);
+        Comic comic = createComic(1, "Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         LocalDate horizon = LocalDate.now().minusDays(10);
         when(backfillState.horizonFloor(comic)).thenReturn(Optional.of(horizon));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<BackfillTask> result = service.findMissingStrips(null, null);
 
@@ -503,11 +503,11 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_respectsDailyCeiling() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Comic", true);
+        Comic comic = createComic(1, "Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         when(configService.getMaxPerDayForSource("test-source")).thenReturn(10);
         when(backfillState.attemptsToday("test-source")).thenReturn(8);
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         assertThat(service.findMissingStrips(null, null)).hasSize(2);
     }
@@ -515,7 +515,7 @@ class ComicBackfillServiceTest {
     @Test
     void findMissingStrips_dailyCeilingReachedSkipsSource() {
         sourceIsEnabled();
-        ComicItem comic = createComic(1, "Comic", true);
+        Comic comic = createComic(1, "Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         when(configService.getMaxPerDayForSource("test-source")).thenReturn(10);
         when(backfillState.attemptsToday("test-source")).thenReturn(10);
@@ -527,9 +527,9 @@ class ComicBackfillServiceTest {
     @Test
     void hasMissingStrips_trueWhenAnythingIsMissing() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Comic", true);
+        Comic comic = createComic(1, "Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         assertThat(service.hasMissingStrips(null)).isTrue();
     }
@@ -537,9 +537,9 @@ class ComicBackfillServiceTest {
     @Test
     void hasMissingStrips_falseWhenNothingIsMissing() {
         datesAreScanned();
-        ComicItem comic = createComic(1, "Comic", true);
+        Comic comic = createComic(1, "Comic", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(true);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(true);
 
         assertThat(service.hasMissingStrips(null)).isFalse();
     }
@@ -547,24 +547,24 @@ class ComicBackfillServiceTest {
     @Test
     void hasMissingStrips_neverDiscoversIndexedComicsOverTheNetwork() {
         sourceIsEnabled();
-        ComicItem comic = createComic(1, "Indexed", true);
+        Comic comic = createComic(1, "Indexed", true);
         comic.setSource("freefall");
         comic.setLastStripNumber(null);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
 
         assertThat(service.hasMissingStrips(null)).isFalse();
-        verify(stripDownloads, never()).downloadLatestIndexedComic(any());
+        verify(stripDownloads, never()).downloadLatestStrip(any());
     }
 
     @Test
     void findMissingStrips_withComicFilter_scansOnlyThatComic() {
         datesAreScanned();
-        ComicItem first = createComic(1, "First", true);
-        ComicItem second = createComic(2, "Second", true);
+        Comic first = createComic(1, "First", true);
+        Comic second = createComic(2, "Second", true);
         second.setSourceIdentifier("second");
         when(comicRecords.getAllComics()).thenReturn(List.of(first, second));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<BackfillTask> tasks = service.findMissingStrips(null, 2);
 
@@ -575,11 +575,11 @@ class ComicBackfillServiceTest {
     void findMissingStrips_knownStartDateLetsBackfillReachPastTheOldestStoredStrip() {
         datesAreScanned();
         LocalDate today = LocalDate.now();
-        ComicItem comic = createComic(1, "Started", true);
+        Comic comic = createComic(1, "Started", true);
         comic.setOldest(today.minusDays(10));
         comic.setSourceStartDate(today.minusDays(20));
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<LocalDate> dates = service.findMissingStrips(null, null).stream().map(task -> ((DateBackfillTask) task).date()).toList();
 
@@ -590,10 +590,10 @@ class ComicBackfillServiceTest {
     void findMissingStrips_withoutAStartDateStopsAtTheOldestStoredStrip() {
         datesAreScanned();
         LocalDate today = LocalDate.now();
-        ComicItem comic = createComic(1, "Unstarted", true);
+        Comic comic = createComic(1, "Unstarted", true);
         comic.setOldest(today.minusDays(10));
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
-        when(storageFacade.comicStripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
+        when(storageFacade.stripExists(any(ComicIdentifier.class), any(LocalDate.class))).thenReturn(false);
 
         List<LocalDate> dates = service.findMissingStrips(null, null).stream().map(task -> ((DateBackfillTask) task).date()).toList();
 
@@ -605,7 +605,7 @@ class ComicBackfillServiceTest {
         sourceIsEnabled();
         when(configService.getMaxPerRunForSource("freefall")).thenReturn(DEFAULT_MAX_PER_RUN);
         when(configService.getMaxConsecutiveFailures()).thenReturn(3);
-        ComicItem comic = createComic(1, "Indexed", true);
+        Comic comic = createComic(1, "Indexed", true);
         comic.setSource("freefall");
         comic.setLastStripNumber(10);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
@@ -637,8 +637,8 @@ class ComicBackfillServiceTest {
         when(configService.getEarliestAllowedDate(anyString(), any(LocalDate.class))).thenReturn(earliestAllowed);
     }
 
-    private ComicItem createComic(int id, String name, boolean active) {
-        ComicItem comic = new ComicItem();
+    private Comic createComic(int id, String name, boolean active) {
+        Comic comic = new Comic();
         comic.setId(id);
         comic.setName(name);
         comic.setActive(active);

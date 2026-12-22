@@ -33,7 +33,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Integration test for comic index update functionality.
- * Tests the complete flow from saveComicStripWithResult() to index persistence.
+ * Tests the complete flow from saveStrip() to index persistence.
  *
  * This test reproduces the bug where files exist on disk but available-dates.json
  * isn't updated after a backend redeployment.
@@ -100,14 +100,14 @@ class ComicIndexIntegrationTest {
         byte[] imageData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
 
         // Act - Save a comic strip
-        boolean saved = storageFacade.saveComicStripWithResult(COMIC, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
+        boolean saved = storageFacade.saveStrip(COMIC, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert - File should exist
         assertThat(saved).isTrue();
-        assertThat(storageFacade.comicStripExists(COMIC, date)).isTrue();
+        assertThat(storageFacade.stripExists(COMIC, date)).isTrue();
 
         // Assert - Index should be updated
-        Optional<LocalDate> newest = storageFacade.getNewestDateWithComic(COMIC);
+        Optional<LocalDate> newest = storageFacade.getNewestStripDate(COMIC);
         assertThat(newest).isPresent();
         assertThat(newest.get()).isEqualTo(date);
 
@@ -125,24 +125,24 @@ class ComicIndexIntegrationTest {
         byte[] imageData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
 
         // Act - Save multiple strips
-        assertThat(storageFacade.saveComicStripWithResult(COMIC, date1, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
-        assertThat(storageFacade.saveComicStripWithResult(COMIC, date2, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
-        assertThat(storageFacade.saveComicStripWithResult(COMIC, date3, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveStrip(COMIC, date1, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveStrip(COMIC, date2, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveStrip(COMIC, date3, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
 
         // Assert - All files should exist
-        assertThat(storageFacade.comicStripExists(COMIC, date1)).isTrue();
-        assertThat(storageFacade.comicStripExists(COMIC, date2)).isTrue();
-        assertThat(storageFacade.comicStripExists(COMIC, date3)).isTrue();
+        assertThat(storageFacade.stripExists(COMIC, date1)).isTrue();
+        assertThat(storageFacade.stripExists(COMIC, date2)).isTrue();
+        assertThat(storageFacade.stripExists(COMIC, date3)).isTrue();
 
         // Assert - Index should contain all dates
-        assertThat(storageFacade.getOldestDateWithComic(COMIC)).hasValue(date1);
-        assertThat(storageFacade.getNewestDateWithComic(COMIC)).hasValue(date3);
+        assertThat(storageFacade.getOldestStripDate(COMIC)).hasValue(date1);
+        assertThat(storageFacade.getNewestStripDate(COMIC)).hasValue(date3);
 
         // Assert - Navigation should work
-        assertThat(storageFacade.getNextDateWithComic(COMIC, date1)).hasValue(date2);
-        assertThat(storageFacade.getNextDateWithComic(COMIC, date2)).hasValue(date3);
-        assertThat(storageFacade.getPreviousDateWithComic(COMIC, date3)).hasValue(date2);
-        assertThat(storageFacade.getPreviousDateWithComic(COMIC, date2)).hasValue(date1);
+        assertThat(storageFacade.getNextStripDate(COMIC, date1)).hasValue(date2);
+        assertThat(storageFacade.getNextStripDate(COMIC, date2)).hasValue(date3);
+        assertThat(storageFacade.getPreviousStripDate(COMIC, date3)).hasValue(date2);
+        assertThat(storageFacade.getPreviousStripDate(COMIC, date2)).hasValue(date1);
     }
 
     @Test
@@ -153,7 +153,7 @@ class ComicIndexIntegrationTest {
         byte[] imageData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
 
         // Act - Save first strip
-        assertThat(storageFacade.saveComicStripWithResult(COMIC, date1, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveStrip(COMIC, date1, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
 
         // Simulate service restart by creating new instances
         // (this mimics what happens when backend is redeployed)
@@ -183,20 +183,20 @@ class ComicIndexIntegrationTest {
                 new StripNumberIndexService(gson, cacheProperties));
 
         // Act - Save second strip after "restart"
-        assertThat(newStorageFacade.saveComicStripWithResult(COMIC, date2, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
+        assertThat(newStorageFacade.saveStrip(COMIC, date2, ComicSaveData.builder().imageData(imageData).build()).isSuccess()).isTrue();
 
         // Assert - Both files should exist
-        assertThat(newStorageFacade.comicStripExists(COMIC, date1)).isTrue();
-        assertThat(newStorageFacade.comicStripExists(COMIC, date2)).isTrue();
+        assertThat(newStorageFacade.stripExists(COMIC, date1)).isTrue();
+        assertThat(newStorageFacade.stripExists(COMIC, date2)).isTrue();
 
         // Assert - Index should contain both dates
-        assertThat(newStorageFacade.getOldestDateWithComic(COMIC)).hasValue(date1);
-        assertThat(newStorageFacade.getNewestDateWithComic(COMIC)).hasValue(date2);
+        assertThat(newStorageFacade.getOldestStripDate(COMIC)).hasValue(date1);
+        assertThat(newStorageFacade.getNewestStripDate(COMIC)).hasValue(date2);
 
         // This is the CRITICAL assertion that reproduces the bug:
         // After restart, when we save a new file, the index should be updated
         // with BOTH the old date (from disk scan/rebuild) and the new date.
-        assertThat(newStorageFacade.getNextDateWithComic(COMIC, date1)).hasValue(date2);
+        assertThat(newStorageFacade.getNextStripDate(COMIC, date1)).hasValue(date2);
     }
 
     @ParameterizedTest
@@ -206,12 +206,12 @@ class ComicIndexIntegrationTest {
         LocalDate first = LocalDate.of(2026, 9, 20);
         LocalDate second = LocalDate.of(2026, 9, 21);
 
-        assertThat(storageFacade.saveComicStripWithResult(comic, first, ComicSaveData.builder().imageData(new byte[] { 0x01 }).build()).isSuccess()).isTrue();
-        assertThat(storageFacade.saveComicStripWithResult(comic, second, ComicSaveData.builder().imageData(new byte[] { 0x02 }).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveStrip(comic, first, ComicSaveData.builder().imageData(new byte[] { 0x01 }).build()).isSuccess()).isTrue();
+        assertThat(storageFacade.saveStrip(comic, second, ComicSaveData.builder().imageData(new byte[] { 0x02 }).build()).isSuccess()).isTrue();
 
-        assertThat(storageFacade.comicStripExists(comic, first)).isTrue();
-        assertThat(storageFacade.comicStripExists(comic, second)).isTrue();
-        assertThat(storageFacade.getNewestDateWithComic(comic)).hasValue(second);
+        assertThat(storageFacade.stripExists(comic, first)).isTrue();
+        assertThat(storageFacade.stripExists(comic, second)).isTrue();
+        assertThat(storageFacade.getNewestStripDate(comic)).hasValue(second);
         assertThat(new File(tempDir.toFile(), comic.getDirectoryName() + "/available-dates.json")).exists();
         assertThat(new File(tempDir.toFile(), "comic_2")).doesNotExist();
     }

@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.NavigableMap;
 
 import org.stapledon.common.config.properties.DownloaderProperties;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
@@ -57,7 +57,7 @@ public class WildeLifeDownloaderStrategy extends AbstractIndexedDownloaderStrate
      * {@inheritDoc}
      */
     @Override
-    protected IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception {
+    protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
         // Asking up to today reads the archive again unless today's strip is already listed
         NavigableMap<LocalDate, String> pages = archive.entries(LocalDate.now(clock));
         return readStrip(pages, pages.size());
@@ -68,7 +68,7 @@ public class WildeLifeDownloaderStrategy extends AbstractIndexedDownloaderStrate
      * The image's title is the strip's hover text; there is no transcript.
      */
     @Override
-    protected IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception {
+    protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
         // Any remembered archive that is not too old will do for an earlier strip
         return readStrip(archive.entries(LocalDate.MIN), stripNumber);
     }

@@ -26,9 +26,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.infrastructure.web.InspectorService;
@@ -39,7 +39,7 @@ import org.stapledon.common.service.ValidationService;
 class GirlsWithSlingshotsDownloaderStrategyTest {
 
     private static final byte[] IMAGE = {1, 2, 3};
-    private static final ComicItem COMIC = ComicItem.builder().id(42).name("Girls with Slingshots").source("girlswithslingshots").build();
+    private static final Comic COMIC = Comic.builder().id(42).name("Girls with Slingshots").source("girlswithslingshots").build();
     private static final String BASE = "https://www.girlswithslingshots.com/comic/";
 
     @Mock

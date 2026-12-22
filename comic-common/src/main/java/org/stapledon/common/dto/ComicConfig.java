@@ -14,18 +14,18 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class ComicConfig {
     @ToString.Include
-    private Map<Integer, ComicItem> items;
+    private Map<Integer, Comic> items;
 
     // Transient so Gson skips this field during serialization. The items map is the single source
     // of truth; comics is a derived view exposed by the getter for callers.
-    private transient List<ComicItem> comics;
+    private transient List<Comic> comics;
 
     public ComicConfig() {
         this.items = new ConcurrentHashMap<>();
         this.comics = new ArrayList<>();
     }
 
-    public List<ComicItem> getComics() {
+    public List<Comic> getComics() {
         if (comics == null) {
             comics = new ArrayList<>();
         }
@@ -41,7 +41,7 @@ public class ComicConfig {
     /**
      * Sets the comics list and also updates the items map to maintain consistency.
      */
-    public void setComics(List<ComicItem> comics) {
+    public void setComics(List<Comic> comics) {
         this.comics = comics;
 
         // Also update items map to maintain consistency
@@ -52,7 +52,7 @@ public class ComicConfig {
         // Clear and repopulate items map
         this.items.clear();
         if (comics != null) {
-            for (ComicItem comic : comics) {
+            for (Comic comic : comics) {
                 this.items.put(comic.getId(), comic);
             }
         }

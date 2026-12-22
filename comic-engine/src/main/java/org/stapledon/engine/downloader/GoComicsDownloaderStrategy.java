@@ -54,7 +54,7 @@ public class GoComicsDownloaderStrategy extends AbstractDailyDownloaderStrategy 
      * a date. GoComics' firewall has refused full page loads of strip pages while still serving these, so the HTML page isn't fetched at all.
      */
     @Override
-    protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+    protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
         String slug = comicSlug(request);
         String url = String.format("https://www.gocomics.com/%s/%s", slug, request.getDate().format(PATH_DATE));
         log.debug("Fetching page data for {}", url);

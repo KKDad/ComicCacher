@@ -78,7 +78,7 @@ class CtrlAltDelDownloaderStrategyTest {
         strategy.page = stripPage(shown);
         when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.WEBP, 625, 967, IMAGE.length));
 
-        ComicDownloadResult result = strategy.downloadComic(request(date));
+        ComicDownloadResult result = strategy.downloadStrip(request(date));
 
         assertThat(result.isSuccessful()).isTrue();
         assertThat(strategy.urls).containsExactly(MONTH_URL, pageUrl, "https://cad-comic.com/comic-image/1/?token=t");
@@ -92,7 +92,7 @@ class CtrlAltDelDownloaderStrategyTest {
         "2026-08-18"
     })
     void asksForNoPageWhenTheDateHasNoFreeStrip(LocalDate date) {
-        ComicDownloadResult result = strategy.downloadComic(request(date));
+        ComicDownloadResult result = strategy.downloadStrip(request(date));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(strategy.urls).containsExactly(MONTH_URL);
@@ -102,7 +102,7 @@ class CtrlAltDelDownloaderStrategyTest {
     void treatsAMonthWithNoComicsAsUnavailable() {
         strategy.month = "<div id=\"archive_results\"><p>No comics found for the selected filters.</p></div>";
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 8, 17)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 8, 17)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
     }
@@ -111,7 +111,7 @@ class CtrlAltDelDownloaderStrategyTest {
     void reportsAPageWithoutTheListAsAnError() {
         strategy.month = "<title>Something else</title>";
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 8, 17)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 8, 17)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.ERROR);
     }
@@ -124,7 +124,7 @@ class CtrlAltDelDownloaderStrategyTest {
     void reportsAStripPageWithAnotherDateOrNoImageAsAnError(String page) {
         strategy.page = page;
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 8, 17)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 8, 17)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.ERROR);
     }

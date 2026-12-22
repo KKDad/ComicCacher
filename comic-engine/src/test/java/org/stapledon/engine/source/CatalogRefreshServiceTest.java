@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.source.CatalogRefreshService.RefreshResult;
 import org.stapledon.engine.source.CatalogRefreshService.RefreshStatus;
@@ -49,14 +49,14 @@ class CatalogRefreshServiceTest extends SourceServiceTestBase {
 
     @Test
     void refreshKeepsEditsMadeWhileItRan() {
-        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
+        stored.put(1, Comic.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
         listInCatalog("one", "One", LocalDate.of(2001, 2, 3));
         duringTheNextUpdate = () -> stored.computeIfPresent(1, (_, current) -> current.toBuilder().active(false).author("Admin's author")
                 .sourceStartDate(LocalDate.of(2010, 1, 1)).startSource(StartSource.MANUAL).build());
 
         refreshes.refresh("daily");
 
-        ComicItem comic = stored.get(1);
+        Comic comic = stored.get(1);
         assertThat(comic.isActive()).isFalse();
         assertThat(comic.getAuthor()).isEqualTo("Admin's author");
         assertThat(comic.getSourceStartDate()).isEqualTo(LocalDate.of(2010, 1, 1));
@@ -65,7 +65,7 @@ class CatalogRefreshServiceTest extends SourceServiceTestBase {
 
     @Test
     void refreshGivesConfiguredComicsTheCatalogStart() {
-        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
+        stored.put(1, Comic.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
         listInCatalog("one", "One", LocalDate.of(2001, 2, 3));
 
         refreshes.refresh("daily");
@@ -76,9 +76,9 @@ class CatalogRefreshServiceTest extends SourceServiceTestBase {
 
     @Test
     void refreshFillsInMissingOrPlaceholderAuthorsFromTheCatalog() {
-        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
-        stored.put(2, ComicItem.builder().id(2).name("Two").source("daily").sourceIdentifier("two").author("DAILY").build());
-        stored.put(3, ComicItem.builder().id(3).name("Three").source("daily").sourceIdentifier("three").author("Jane Artist").build());
+        stored.put(1, Comic.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
+        stored.put(2, Comic.builder().id(2).name("Two").source("daily").sourceIdentifier("two").author("DAILY").build());
+        stored.put(3, Comic.builder().id(3).name("Three").source("daily").sourceIdentifier("three").author("Jane Artist").build());
         listInCatalog("one", "One", null);
         listInCatalog("two", "Two", null);
         listInCatalog("three", "Three", null);

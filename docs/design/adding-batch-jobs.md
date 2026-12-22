@@ -5,12 +5,12 @@ Step-by-step guide for adding a new batch job to ComicCacher using the scheduler
 ## Overview
 
 The batch job system uses:
-- **`DailyJobScheduler`**: For cron-scheduled jobs (once per day with missed execution detection, or at every cron time with `setMultipleRunsPerDay`)
+- **`CronJobScheduler`**: For cron-scheduled jobs (once per day with missed execution detection, or at every cron time with `setMultipleRunsPerDay`)
 - **`JobOperator`**: Spring Batch 6 API for job execution
 - **`JsonBatchExecutionTracker`**: The listener each job registers. Sets the log context and records each run
 - **`BatchExecutionHistory`**: The runs in `batch-executions.json`; schedulers ask it whether the job already ran today
-- **`SchedulerTriggers`**: Registers a cron trigger for every `DailyJobScheduler` bean
-- **`SchedulerStateService`**: Pause/resume state, injected into every `DailyJobScheduler` bean
+- **`SchedulerTriggers`**: Registers a cron trigger for every `CronJobScheduler` bean
+- **`SchedulerStateService`**: Pause/resume state, injected into every `CronJobScheduler` bean
 
 ## Step-by-Step Guide
 
@@ -37,11 +37,11 @@ public class MyNewJobConfig {
      * Scheduler for MyNewJob - runs daily at configured cron time.
      */
     @Bean
-    public DailyJobScheduler myNewJobScheduler(
+    public CronJobScheduler myNewJobScheduler(
             @Qualifier("myNewJob") Job myNewJob,
             JobOperator jobOperator,
             BatchExecutionHistory history) {
-        return new DailyJobScheduler(
+        return new CronJobScheduler(
                 myNewJob,
                 cronExpression,
                 timezone,
@@ -83,17 +83,17 @@ public class MyNewJobConfig {
 }
 ```
 
-Key points about the `DailyJobScheduler` constructor:
+Key points about the `CronJobScheduler` constructor:
 
 ```java
 // Without description
-new DailyJobScheduler(job, cronExpression, timezone, jobOperator, executionTracker)
+new CronJobScheduler(job, cronExpression, timezone, jobOperator, executionTracker)
 
 // With description (preferred -- shown in UI)
-new DailyJobScheduler(job, cronExpression, timezone, jobOperator, executionTracker, description)
+new CronJobScheduler(job, cronExpression, timezone, jobOperator, executionTracker, description)
 
 // With description and the parameters a manual run accepts (List<JobParameterDefinition>)
-new DailyJobScheduler(job, cronExpression, timezone, jobOperator, executionTracker, description, parameters)
+new CronJobScheduler(job, cronExpression, timezone, jobOperator, executionTracker, description, parameters)
 ```
 
 The `description` parameter is displayed in the batch jobs UI. Always provide one.
@@ -136,7 +136,7 @@ If the job needs today's date, inject the application `Clock` and use `LocalDate
 
 `JOB_LABELS` in `comic-hub/src/components/batch-jobs/job-card.tsx` gives the job its name on the Batch Jobs page.
 
-The rest needs no action: the cron trigger, pause/resume, the health check and the startup summary all find the `DailyJobScheduler` bean themselves.
+The rest needs no action: the cron trigger, pause/resume, the health check and the startup summary all find the `CronJobScheduler` bean themselves.
 
 ### 5. Startup Makeup Order (Optional)
 
@@ -145,7 +145,7 @@ After a restart, `StartupJobRunner` makes up missed daily runs one at a time, li
 ```java
 @Bean
 @CatchUpWeight(-5)  // PromoteFromDevJob is -10, ComicDownloadJob -5; maintenance jobs are 0
-public DailyJobScheduler myNewJobScheduler(...) {
+public CronJobScheduler myNewJobScheduler(...) {
 ```
 
 ## Job Patterns
@@ -239,7 +239,7 @@ curl http://localhost:8888/actuator/health
 
 - [ ] Job config class in `comic-engine/.../batch/config/`
 - [ ] `@ConditionalOnProperty` on the config class with correct `matchIfMissing`
-- [ ] `DailyJobScheduler` bean with description
+- [ ] `CronJobScheduler` bean with description
 - [ ] Job bean with `JsonBatchExecutionTracker` listener
 - [ ] Job name added to `BatchJobBaseConfig.KNOWN_JOBS`
 - [ ] Job added to `SchedulerTriggersTest`

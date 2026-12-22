@@ -21,7 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicNavigationResult;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.StripLoaderKey;
@@ -56,13 +56,13 @@ class ComicResolverTest {
 
     private ComicResolver resolver;
 
-    private ComicItem testComic;
+    private Comic testComic;
     private final LocalDate testDate = LocalDate.of(2026, 3, 15);
 
     @BeforeEach
     void setUp() {
         resolver = new ComicResolver(comicRecords, stripQueries, accessMetricsCollector, new ComicVisibility(), "http://localhost:8087");
-        testComic = ComicItem.builder()
+        testComic = Comic.builder()
                 .id(1)
                 .name("Test Comic")
                 .newest(testDate)
@@ -92,7 +92,7 @@ class ComicResolverTest {
         void returnsStripFromSpecificComic() {
             when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic));
             when(stripQueries.getRandomDate(1)).thenReturn(Optional.of(testDate));
-            when(stripQueries.getComicStripWithNavigation(1, testDate))
+            when(stripQueries.getStripWithNavigation(1, testDate))
                     .thenReturn(ComicNavigationResult.found(
                             ImageDto.builder().mimeType("image/png").imageDate(testDate).build(),
                             testDate.minusDays(1), testDate.plusDays(1)));
@@ -143,7 +143,7 @@ class ComicResolverTest {
         void picksRandomComicWhenNoComicIdProvided() {
             when(comicRecords.getAllComics()).thenReturn(List.of(testComic));
             when(stripQueries.getRandomDate(1)).thenReturn(Optional.of(testDate));
-            when(stripQueries.getComicStripWithNavigation(1, testDate))
+            when(stripQueries.getStripWithNavigation(1, testDate))
                     .thenReturn(ComicNavigationResult.found(
                             ImageDto.builder().mimeType("image/png").imageDate(testDate).build(),
                             testDate.minusDays(1), null));
@@ -176,7 +176,7 @@ class ComicResolverTest {
             LocalDate requestedDate = testDate.plusDays(5);
             when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic));
             when(stripQueries.getRandomDate(1)).thenReturn(Optional.of(requestedDate));
-            when(stripQueries.getComicStripWithNavigation(1, requestedDate))
+            when(stripQueries.getStripWithNavigation(1, requestedDate))
                     .thenReturn(ComicNavigationResult.notFound("NOT_AVAILABLE", requestedDate,
                             testDate.plusDays(4), testDate.plusDays(6)));
 
@@ -262,13 +262,13 @@ class ComicResolverTest {
     class StripsTests {
 
         private void givenStrips(Function<LocalDate, ComicNavigationResult> byDate) {
-            when(stripQueries.getComicStripsWithNavigation(any())).thenAnswer(inv -> inv.<Set<StripLoaderKey>>getArgument(0).stream()
+            when(stripQueries.getStripsWithNavigation(any())).thenAnswer(inv -> inv.<Set<StripLoaderKey>>getArgument(0).stream()
                     .collect(Collectors.toMap(Function.identity(), key -> byDate.apply(((DateStripKey) key).date()))));
         }
 
         private List<ComicResolver.ComicStrip> strips(List<LocalDate> dates) {
             DataLoader<StripLoaderKey, ComicNavigationResult> loader = DataLoaderFactory.newMappedDataLoader(
-                    keys -> CompletableFuture.completedFuture(stripQueries.getComicStripsWithNavigation(keys)));
+                    keys -> CompletableFuture.completedFuture(stripQueries.getStripsWithNavigation(keys)));
             CompletableFuture<List<ComicResolver.ComicStrip>> strips = resolver.strips(testComic, dates, loader);
             loader.dispatch();
             return strips.join();
@@ -337,8 +337,8 @@ class ComicResolverTest {
     @Nested
     class VisibilityTests {
 
-        private final ComicItem hidden = ComicItem.builder().id(2).name("Hidden Comic").enabled(false).active(true).build();
-        private final ComicItem inactive = ComicItem.builder().id(3).name("Inactive Comic").enabled(true).active(false).build();
+        private final Comic hidden = Comic.builder().id(2).name("Hidden Comic").enabled(false).active(true).build();
+        private final Comic inactive = Comic.builder().id(3).name("Inactive Comic").enabled(true).active(false).build();
 
         @Test
         void comicsLeavesOutHiddenComicsForReaders() {

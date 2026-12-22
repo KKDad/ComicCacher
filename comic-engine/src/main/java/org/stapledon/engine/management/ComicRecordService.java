@@ -17,9 +17,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ComicStorageFacade;
@@ -59,10 +59,10 @@ public class ComicRecordService {
      * </p>
      * <p>
      * Thread safety: ConcurrentHashMap provides thread-safe read/write operations.
-     * Every write-through to the config file goes through {@link #persist(ComicItem)}, which holds {@link #configLock}.
+     * Every write-through to the config file goes through {@link #persist(Comic)}, which holds {@link #configLock}.
      * </p>
      */
-    private final Map<Integer, ComicItem> comics = new ConcurrentHashMap<>();
+    private final Map<Integer, Comic> comics = new ConcurrentHashMap<>();
 
     public ComicRecordService(ComicStorageFacade storageFacade, ComicConfigurationService configFacade, ObjectProvider<CacheManager> cacheManager) {
         this.storageFacade = storageFacade;
@@ -79,8 +79,8 @@ public class ComicRecordService {
      * Gets a list of all available comics.
      */
     @Cacheable(value = COMIC_METADATA_CACHE, key = "'allComics'")
-    public List<ComicItem> getAllComics() {
-        List<ComicItem> result = new ArrayList<>(comics.values());
+    public List<Comic> getAllComics() {
+        List<Comic> result = new ArrayList<>(comics.values());
         Collections.sort(result);
         return result;
     }
@@ -88,7 +88,7 @@ public class ComicRecordService {
     /**
      * Gets a specific comic by its ID.
      */
-    public Optional<ComicItem> getComic(int comicId) {
+    public Optional<Comic> getComic(int comicId) {
         return Optional.ofNullable(comics.get(comicId));
     }
 
@@ -98,9 +98,9 @@ public class ComicRecordService {
      * <p>
      * An id of 0 means "assign one": the new comic gets the highest existing id plus one. An explicit id that is already taken fails.
      */
-    public Optional<ComicItem> createComic(ComicItem comicItem) {
+    public Optional<Comic> createComic(Comic comic) {
         synchronized (configLock) {
-            ComicItem toCreate = comicItem;
+            Comic toCreate = comic;
             if (toCreate.getId() == 0) {
                 int nextId = comics.keySet().stream().mapToInt(Integer::intValue).max().orElse(0) + 1;
                 toCreate = toCreate.toBuilder().id(nextId).build();
@@ -117,10 +117,10 @@ public class ComicRecordService {
      * between, so base every decision on the comic passed in, not on one read earlier. Keep {@code change} quick: other writes wait for it.
      * Returns the comic as saved, or empty when it doesn't exist.
      */
-    public Optional<ComicItem> updateComic(int comicId, UnaryOperator<ComicItem> change) {
+    public Optional<Comic> updateComic(int comicId, UnaryOperator<Comic> change) {
         synchronized (configLock) {
             return Optional.ofNullable(comics.get(comicId)).map(current -> {
-                ComicItem changed = change.apply(current);
+                Comic changed = change.apply(current);
                 return changed == current ? current : persist(changed);
             });
         }
@@ -134,14 +134,14 @@ public class ComicRecordService {
      * deleting it again finishes the job either way.
      */
     public boolean deleteComic(int comicId) {
-        Optional<ComicItem> found = getComic(comicId);
+        Optional<Comic> found = getComic(comicId);
         if (found.isEmpty() || !storageFacade.deleteComic(ComicIdentifier.from(found.get()))) {
             return false;
         }
         synchronized (configLock) {
             ComicConfig config = configFacade.loadComicConfig();
             // Not the comic found above: it may have been edited while its strips were moved
-            Optional<ComicItem> removed = Optional.ofNullable(config.getItems().remove(comicId));
+            Optional<Comic> removed = Optional.ofNullable(config.getItems().remove(comicId));
             if (!configFacade.saveComicConfig(config)) {
                 removed.ifPresent(comic -> config.getItems().put(comicId, comic));
                 return false;
@@ -172,11 +172,11 @@ public class ComicRecordService {
             // refreshed in memory; comics.json is rewritten only when a stored setting changes (the avatar flag or a corrected start)
             int synced = 0;
             boolean storedSettingChanged = false;
-            for (Map.Entry<Integer, ComicItem> entry : comics.entrySet()) {
-                ComicItem comic = entry.getValue();
+            for (Map.Entry<Integer, Comic> entry : comics.entrySet()) {
+                Comic comic = entry.getValue();
                 ComicIdentifier id = ComicIdentifier.from(comic);
-                Optional<LocalDate> actualOldest = storageFacade.getOldestDateWithComic(id);
-                Optional<LocalDate> actualNewest = storageFacade.getNewestDateWithComic(id);
+                Optional<LocalDate> actualOldest = storageFacade.getOldestStripDate(id);
+                Optional<LocalDate> actualNewest = storageFacade.getNewestStripDate(id);
                 boolean avatarExists = storageFacade.avatarExists(id);
 
                 boolean datesStale = actualOldest.isPresent() && !actualOldest.get().equals(comic.getOldest())
@@ -184,7 +184,7 @@ public class ComicRecordService {
                 boolean avatarStale = avatarExists != comic.isAvatarAvailable();
 
                 if (datesStale || avatarStale) {
-                    ComicItem updated = correctStart(comic.toBuilder()
+                    Comic updated = correctStart(comic.toBuilder()
                             .oldest(actualOldest.orElse(comic.getOldest()))
                             .newest(actualNewest.orElse(comic.getNewest()))
                             .avatarAvailable(avatarExists)
@@ -217,10 +217,10 @@ public class ComicRecordService {
     /**
      * Saves a comic to memory and to comics.json under {@link #configLock}, then drops the cached comic list. Every comic write goes through here, so
      * the list never goes stale ({@code @CacheEvict} would not fire for calls from inside this class). A start date that a stored strip proves wrong is
-     * corrected on the way (see {@link #correctStart(ComicItem)}).
+     * corrected on the way (see {@link #correctStart(Comic)}).
      */
-    private ComicItem persist(ComicItem comic) {
-        ComicItem toSave = correctStart(comic);
+    private Comic persist(Comic comic) {
+        Comic toSave = correctStart(comic);
         synchronized (configLock) {
             comics.put(toSave.getId(), toSave);
             ComicConfig config = configFacade.loadComicConfig();
@@ -235,7 +235,7 @@ public class ComicRecordService {
      * A stored strip older than the comic's start date proves the start date wrong, even one an admin set: moves {@code sourceStartDate} back to the
      * oldest stored strip. Keeps a manual origin, since the admin's value was only off by what is now on disk.
      */
-    private static ComicItem correctStart(ComicItem comic) {
+    private static Comic correctStart(Comic comic) {
         LocalDate start = comic.getSourceStartDate();
         LocalDate oldest = comic.getOldest();
         if (start == null || oldest == null || !oldest.isBefore(start)) {

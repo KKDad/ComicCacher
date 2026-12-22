@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.stapledon.common.config.properties.DownloaderProperties;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.engine.downloader.BrowserFetcher;
 import org.stapledon.engine.downloader.GoComicsDownloaderStrategy;
@@ -189,7 +189,7 @@ class GoComicsSourceTest {
             exchange.getResponseBody().write(body);
             exchange.close();
         });
-        ComicItem comic = ComicItem.builder().id(1).name("Calvin and Hobbes").source("gocomics").sourceIdentifier("calvinandhobbes").build();
+        Comic comic = Comic.builder().id(1).name("Calvin and Hobbes").source("gocomics").sourceIdentifier("calvinandhobbes").build();
 
         assertThat(source.startDetector().orElseThrow().detect(comic)).contains(StartInfo.ofDate(LocalDate.of(1985, 11, 18)));
         assertThat(seen).containsEntry("rsc", "1").containsEntry("next-url", "/");
@@ -199,7 +199,7 @@ class GoComicsSourceTest {
     @Test
     void startDetectorFindsNothingOnTheNotFoundPage() throws IOException {
         serve("/committed", 200, "0:{\"a\":\"NEXT_HTTP_ERROR_FALLBACK;404\"}\n");
-        ComicItem comic = ComicItem.builder().id(1).name("Committed").source("gocomics").sourceIdentifier("committed").build();
+        Comic comic = Comic.builder().id(1).name("Committed").source("gocomics").sourceIdentifier("committed").build();
 
         assertThat(source.startDetector().orElseThrow().detect(comic)).isEmpty();
     }
@@ -211,7 +211,7 @@ class GoComicsSourceTest {
 
     @Test
     void identifierFallsBackToTheNameLikeTheDownloader() {
-        assertThat(source.identifierFor(ComicItem.builder().name("Calvin and Hobbes").build())).isEqualTo("calvinandhobbes");
-        assertThat(source.identifierFor(ComicItem.builder().name("Anything").sourceIdentifier("Peanuts").build())).isEqualTo("peanuts");
+        assertThat(source.identifierFor(Comic.builder().name("Calvin and Hobbes").build())).isEqualTo("calvinandhobbes");
+        assertThat(source.identifierFor(Comic.builder().name("Anything").sourceIdentifier("Peanuts").build())).isEqualTo("peanuts");
     }
 }

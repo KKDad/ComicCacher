@@ -2,8 +2,8 @@ package org.stapledon.core.comic.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.service.ComicStorageFacade;
@@ -121,11 +121,11 @@ public class RetrievalHealthService {
         List<ComicRetrievalRecord> records = retrievalStatusService.getRetrievalRecords(null, null, null, null, Integer.MAX_VALUE);
         RecordIndex index = new RecordIndex(records);
 
-        List<ComicItem> comics = comicRecords.getAllComics();
+        List<Comic> comics = comicRecords.getAllComics();
         Map<Integer, List<LocalDate>> datesByComic = new HashMap<>();
-        Map<String, ComicItem> comicsByName = new HashMap<>();
+        Map<String, Comic> comicsByName = new HashMap<>();
         List<ComicRetrievalHealth> comicHealth = new ArrayList<>(comics.size());
-        for (ComicItem comic : comics) {
+        for (Comic comic : comics) {
             List<LocalDate> available = storageFacade.getAvailableDates(ComicIdentifier.from(comic));
             datesByComic.put(comic.getId(), available);
             comicsByName.put(comic.getName(), comic);
@@ -149,7 +149,7 @@ public class RetrievalHealthService {
         return new RetrievalHealth(today, lastRun, sources, todaysErrors, comicHealth);
     }
 
-    private ComicRetrievalHealth buildComic(ComicItem comic, List<LocalDate> available, Map<LocalDate, ComicRetrievalRecord> records,
+    private ComicRetrievalHealth buildComic(Comic comic, List<LocalDate> available, Map<LocalDate, ComicRetrievalRecord> records,
             LocalDate from, LocalDate today, boolean runFinishedToday) {
         boolean indexed = comic.getSource() != null && downloaderFacade.isIndexedSource(comic.getSource());
         LocalDate firstStrip = available.isEmpty() ? null : available.getFirst();
@@ -256,21 +256,21 @@ public class RetrievalHealthService {
     }
 
     private static boolean isOnDisk(ComicRetrievalRecord record, Map<Integer, List<LocalDate>> datesByComic,
-            Map<String, ComicItem> comicsByName) {
+            Map<String, Comic> comicsByName) {
         Integer comicId = record.getComicId();
         if (comicId == null) {
-            ComicItem comic = comicsByName.get(record.getComicName());
+            Comic comic = comicsByName.get(record.getComicName());
             comicId = comic != null ? comic.getId() : null;
         }
         List<LocalDate> dates = comicId != null ? datesByComic.get(comicId) : null;
         return dates != null && dates.contains(record.getComicDate());
     }
 
-    private static List<SourceRetrievalHealth> sourceHealth(List<ComicItem> comics, List<ComicRetrievalRecord> records, LocalDate today) {
+    private static List<SourceRetrievalHealth> sourceHealth(List<Comic> comics, List<ComicRetrievalRecord> records, LocalDate today) {
         Map<String, Map<ComicRetrievalStatus, Long>> counts = new TreeMap<>();
         comics.stream()
-                .filter(ComicItem::isActive)
-                .map(ComicItem::getSource)
+                .filter(Comic::isActive)
+                .map(Comic::getSource)
                 .filter(Objects::nonNull)
                 .forEach(source -> counts.putIfAbsent(source, Map.of()));
         records.stream()
@@ -312,7 +312,7 @@ public class RetrievalHealthService {
             }
         }
 
-        Map<LocalDate, ComicRetrievalRecord> forComic(ComicItem comic) {
+        Map<LocalDate, ComicRetrievalRecord> forComic(Comic comic) {
             Map<LocalDate, ComicRetrievalRecord> merged = new HashMap<>(byName.getOrDefault(comic.getName(), Map.of()));
             merged.putAll(byId.getOrDefault(comic.getId(), Map.of()));
             return merged;

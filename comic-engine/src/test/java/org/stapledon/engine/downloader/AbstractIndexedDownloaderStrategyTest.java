@@ -25,9 +25,9 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.common.service.ValidationService;
@@ -49,12 +49,12 @@ class AbstractIndexedDownloaderStrategyTest {
     private SourceThrottleService throttleService;
 
     private TestIndexedStrategy strategy;
-    private ComicItem comic;
+    private Comic comic;
 
     @BeforeEach
     void setUp() {
         strategy = new TestIndexedStrategy(webInspector, imageValidationService, userAgentService, throttleService);
-        comic = new ComicItem();
+        comic = new Comic();
         comic.setId(1);
         comic.setName("Freefall");
     }
@@ -147,12 +147,12 @@ class AbstractIndexedDownloaderStrategyTest {
         }
 
         @Override
-        protected IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception {
+        protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
             throw failure;
         }
 
         @Override
-        protected IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception {
+        protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
             throw failure;
         }
 
