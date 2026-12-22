@@ -43,8 +43,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 
 import com.google.gson.Gson;
 import com.sun.net.httpserver.HttpExchange;
@@ -151,7 +151,6 @@ class DevPromotionServiceTest {
         // Dev numbers the comic 3; here it's 42
         ComicItem garfield = comic(42, "Garfield", "gocomics", "garfield");
         when(managementFacade.getAllComics()).thenReturn(List.of(garfield));
-        when(managementFacade.getComic(42)).thenReturn(Optional.of(garfield));
         manifest = new PromotionManifest(YESTERDAY, TODAY,
                 List.of(new PromotionManifest.Comic("gocomics", "garfield", "Garfield", List.of(YESTERDAY, TODAY))));
         when(storageFacade.comicStripExists(any(), eq(YESTERDAY))).thenReturn(true);
@@ -172,10 +171,14 @@ class DevPromotionServiceTest {
         assertThat(data.getValue().text()).isEqualTo(new StripText("Jon: Hi, Garfield & Odie", "Mondays, again"));
         assertThat(lastQuery.get("query")).isEqualTo("from=" + YESTERDAY + "&to=" + TODAY + "&source=gocomics&sourceIdentifier=garfield");
 
-        ArgumentCaptor<ComicItem> updated = ArgumentCaptor.forClass(ComicItem.class);
-        verify(managementFacade).updateComic(eq(42), updated.capture());
-        assertThat(updated.getValue().getNewest()).isEqualTo(TODAY);
-        assertThat(updated.getValue().getOldest()).isEqualTo(TODAY);
+        ArgumentCaptor<UnaryOperator<ComicItem>> change = ArgumentCaptor.captor();
+        verify(managementFacade).updateComic(eq(42), change.capture());
+        // Applied to the comic as it is then, which may have been edited since the run began
+        ComicItem updated = change.getValue().apply(garfield.toBuilder().author("Edited").build());
+        assertThat(updated.getNewest()).isEqualTo(TODAY);
+        assertThat(updated.getOldest()).isEqualTo(TODAY);
+        assertThat(updated.getAuthor()).isEqualTo("Edited");
+        assertThat(change.getValue().apply(updated)).isSameAs(updated);
 
         ArgumentCaptor<ComicRetrievalRecord> record = ArgumentCaptor.forClass(ComicRetrievalRecord.class);
         verify(retrievalStatusService).recordRetrievalResult(record.capture());

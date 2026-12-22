@@ -161,6 +161,13 @@ public class DuplicateHashCacheService {
     }
 
     /**
+     * Drops the hashes held in memory for a comic (e.g., when it is deleted).
+     */
+    public void invalidateCache(int comicId) {
+        hashRepository.invalidateCache(comicId);
+    }
+
+    /**
      * Adds a new hash record to the cache.
      */
     public void addHash(int comicId, String comicName, int year, ImageHashRecord record) {

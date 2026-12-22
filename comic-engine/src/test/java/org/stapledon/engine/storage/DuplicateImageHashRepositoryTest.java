@@ -318,4 +318,20 @@ class DuplicateImageHashRepositoryTest {
     private static void setReadable(Path file, boolean readable) throws IOException {
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(readable ? "rw-------" : "---------"));
     }
+
+    @Test
+    void invalidateCacheDropsEveryYearOfThatComicOnly() {
+        ImageHashRecord record = ImageHashRecord.builder().date(LocalDate.of(2024, 6, 15)).hash(testHash).build();
+        repository.addHash(1, "Deleted", 2023, record);
+        repository.addHash(1, "Deleted", 2024, record);
+        repository.addHash(12, "Kept", 2024, record);
+
+        repository.invalidateCache(1);
+
+        // Another comic that gets the id starts without the deleted one's hashes
+        assertThat(repository.findByHash(1, "New", 2023, testHash)).isEmpty();
+        assertThat(repository.findByHash(1, "New", 2024, testHash)).isEmpty();
+        // From memory: nothing is stored under this name
+        assertThat(repository.findByHash(12, "Elsewhere", 2024, testHash)).isPresent();
+    }
 }

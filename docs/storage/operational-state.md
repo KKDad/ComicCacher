@@ -65,7 +65,7 @@ Tracks Spring Batch job execution history. Written after each job completion via
 
 | Field | Type | Description |
 |:---|:---|:---|
-| `executionId` | `Long` | Spring Batch execution ID |
+| `executionId` | `Long` | The run's ID in the API: one more than the highest in this file when it was triggered or started. Not Spring Batch's own ID, which starts at 1 again after a restart |
 | `jobName` | `String` | Job name (also the map key) |
 | `status` | `String` | `COMPLETED`, `FAILED`, `STARTED`, etc. |
 | `exitCode` | `String` | Exit status code |

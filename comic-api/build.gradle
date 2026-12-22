@@ -123,14 +123,30 @@ bootRun {
     }
 }
 
-springBoot {
-    buildInfo()
+// Read when the build info is written, not when the build is configured, so a new commit doesn't discard the configuration cache
+def git = { String... arguments ->
+    providers.exec {
+        commandLine(['git', *arguments])
+        workingDir = rootDir
+        ignoreExitValue = true
+    }.standardOutput.asText.map { it.trim() ?: 'unknown' }
 }
 
-// The build time changes on every build. Ignore it when deciding whether tests are up to date; the jar still carries it
+springBoot {
+    buildInfo {
+        properties {
+            additional.put('git.branch', git('rev-parse', '--abbrev-ref', 'HEAD'))
+            additional.put('git.commit', git('rev-parse', 'HEAD'))
+        }
+    }
+}
+
+// These change on every build or commit. Ignore them when deciding whether tests are up to date; the jar still carries them
 normalization {
     runtimeClasspath {
         properties('META-INF/build-info.properties') {
+            ignoreProperty 'build.git.branch'
+            ignoreProperty 'build.git.commit'
             ignoreProperty 'build.time'
         }
     }

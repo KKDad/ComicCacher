@@ -13,12 +13,9 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.engine.management.ManagementFacade;
 import org.stapledon.metrics.dto.CombinedMetricsData;
 import org.stapledon.metrics.dto.CombinedMetricsData.ComicCombinedMetrics;
-import org.stapledon.metrics.dto.YearlyStorageMetrics;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -69,7 +66,7 @@ public class CombinedMetricsTypeResolver {
                         displayName(entry.getKey(), m, comic),
                         (double) m.getStorageBytes(),
                         m.getImageCount(),
-                        buildYearlyFromCombined(m)));
+                        m.getYearlyStorage()));
             }
         }
 
@@ -122,17 +119,5 @@ public class CombinedMetricsTypeResolver {
             return comic.getName();
         }
         return m.getComicName() != null && !m.getComicName().isBlank() ? m.getComicName() : key;
-    }
-
-    private Map<String, Long> buildYearlyFromCombined(ComicCombinedMetrics m) {
-        Map<String, YearlyStorageMetrics> yearly = m.getYearlyStorage();
-        if (yearly == null) {
-            return Collections.emptyMap();
-        }
-        Map<String, Long> result = new LinkedHashMap<>();
-        for (Map.Entry<String, YearlyStorageMetrics> entry : yearly.entrySet()) {
-            result.put(entry.getKey(), entry.getValue().getStorageBytes());
-        }
-        return result;
     }
 }

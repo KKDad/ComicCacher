@@ -32,7 +32,7 @@ The download and processing engine. Owns scrapers, Spring Batch jobs, the image 
 - One job per `@Configuration` class under `engine.batch.config/`. Naming: `<Purpose>JobConfig.java`.
 - Use chunk-based steps with explicit `chunk-size`, `max-consecutive-failures`, and per-source overrides where applicable (see `ComicBackfillJobConfig`).
 - A job that should run several times a day uses `DailyJobScheduler.setMultipleRunsPerDay(true)`, and `setPrecondition(...)` to skip runs with nothing to do (see `ComicBackfillJobConfig`). Keep preconditions local-only: no web requests.
-- Backfill downloads pass `failFastOnRateLimit=true`: a 429 returns `FailureKind.RATE_LIMITED` at once instead of retrying. Indexed `downloadStrip()` never retries and reports a 429 the same way. An HTTP 403 is `FailureKind.BLOCKED`, never retried; `DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE` of them in a row stop the source for the rest of a download run or backfill run. An HTTP 404/410 is `FailureKind.UNAVAILABLE`. Classify outcomes with `ComicDownloadResult.getFailureKind()` / `getSaveOutcome()`, not by parsing error messages.
+- Backfill downloads pass `failFastOnRateLimit=true`: a 429 returns `FailureKind.RATE_LIMITED` at once instead of retrying. Indexed `downloadStrip()` never retries and reports a 429 the same way. An HTTP 403 is `FailureKind.BLOCKED`, never retried; `DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE` of them in a row stop the source for the rest of a download, backfill, start detection or details run. An HTTP 404/410 is `FailureKind.UNAVAILABLE`. Classify outcomes with `ComicDownloadResult.getFailureKind()` / `getSaveOutcome()`, not by parsing error messages.
 - Schedule by giving the job a `DailyJobScheduler` bean built from `batch.<job>.cron`: `SchedulerTriggers` registers a trigger for each one, so `batch.<job>.enabled=false` takes one job off without affecting the others. Don't add `@Scheduled` methods. Jobs auto-run is disabled (`spring.batch.job.enabled=false`).
 - Use modern `JobOperator.start(Job, JobParameters)` — never the deprecated `JobLauncher`/`SimpleJobLauncher`.
 - Execution tracking lands in `${comics.cache.location}/batch-executions.json` via `JsonBatchExecutionTracker`. Don't bypass it.
@@ -51,6 +51,7 @@ See [@~/docs/design/image-validation.md](../docs/design/image-validation.md).
 
 - All persistence goes through `FileSystemComicStorageFacade`. Atomic writes (write-temp-then-move). Never write directly with `Files.write` for JSON metadata.
 - Read JSON state through `JsonStateFile` (`comic-common`), never with an `exists()` check and a catch that starts empty: the next save would wipe a file that merely couldn't be read. See [@~/docs/storage/overview.md](../docs/storage/overview.md#reading-state-files).
+- Change a comic with `ManagementFacade.updateComic(id, change)`: a function of the comic as it is now, never a copy read before a download.
 - Layout: `${comics.cache.location}/<ComicDirName>/<yyyy>/<yyyy-MM-dd>.png` with a `.json` metadata sidecar beside each strip, plus per-comic `avatar.png` and index files; `ComicIdentifier.getDirectoryName()` gives the directory name. See [@~/docs/storage/comic-data.md](../docs/storage/comic-data.md).
 
 ## Caching

@@ -23,7 +23,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.stapledon.api.dto.ErrorCode;
 import org.stapledon.api.dto.payload.MutationPayloads.CreateComicPayload;
+import org.stapledon.api.dto.payload.MutationPayloads.DeleteComicPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.UpdateComicPayload;
+import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.api.resolver.ComicResolver.CreateComicInput;
 import org.stapledon.api.resolver.ComicResolver.UpdateComicInput;
 import org.stapledon.common.dto.ComicItem;
@@ -39,6 +41,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 
 /**
@@ -454,11 +457,33 @@ class ComicResolverTest {
             verify(managementFacade, never()).createComic(any());
         }
 
+        private void givenUpdatesApplyTo(ComicItem current) {
+            when(managementFacade.updateComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.<UnaryOperator<ComicItem>>getArgument(1).apply(current)));
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+            "true, true, ",
+            "true, false, INTERNAL_ERROR",
+            "false, false, COMIC_NOT_FOUND"
+        })
+        void deleteComicReportsWhyItFailed(boolean exists, boolean deleted, ErrorCode code) {
+            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic).filter(_ -> exists));
+            if (exists) {
+                when(managementFacade.deleteComic(1)).thenReturn(deleted);
+            }
+
+            DeleteComicPayload payload = resolver.deleteComic(1);
+
+            assertThat(payload.success()).isEqualTo(deleted);
+            assertThat(payload.errors()).extracting(UserError::code).isEqualTo(Optional.ofNullable(code).map(List::of).orElse(List.of()));
+        }
+
         @Test
         void updateComicAppliesOnlyGivenFields() {
             when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic.toBuilder().author("Kept").build()));
             when(validator.validateUpdate(any(), any())).thenReturn(List.of());
-            when(managementFacade.updateComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.getArgument(1)));
+            givenUpdatesApplyTo(testComic.toBuilder().author("Kept").newest(LocalDate.of(2026, 9, 28)).build());
             UpdateComicInput input = new UpdateComicInput(null, null, null, false, false, null, null, List.of(DayOfWeek.SUNDAY), null, null,
                     LocalDate.of(1985, 11, 18));
 
@@ -466,6 +491,8 @@ class ComicResolverTest {
 
             ComicItem comic = payload.comic();
             assertThat(comic.getAuthor()).isEqualTo("Kept");
+            // Recorded by a download after the resolver first read the comic
+            assertThat(comic.getNewest()).isEqualTo(LocalDate.of(2026, 9, 28));
             assertThat(comic.getName()).isEqualTo("Test Comic");
             assertThat(comic.isEnabled()).isFalse();
             assertThat(comic.isActive()).isFalse();
@@ -478,7 +505,7 @@ class ComicResolverTest {
         void updateComicWithoutStartKeepsItsOrigin() {
             when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic.toBuilder().startSource(StartSource.DETECTED).build()));
             when(validator.validateUpdate(any(), any())).thenReturn(List.of());
-            when(managementFacade.updateComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.getArgument(1)));
+            givenUpdatesApplyTo(testComic.toBuilder().startSource(StartSource.DETECTED).build());
 
             ComicItem comic = resolver.updateComic(1, emptyUpdate()).comic();
 

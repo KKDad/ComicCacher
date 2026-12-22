@@ -119,8 +119,9 @@ public class BatchJobResolver {
     @PreAuthorize("hasRole('OPERATOR')")
     public BatchJobDto batchJob(@Argument int executionId) {
         log.debug("GraphQL: Getting batch job execution {}", executionId);
-        JobExecution execution = monitoringService.getJobExecution((long) executionId);
-        return execution != null ? mapJobExecution(execution) : null;
+        return monitoringService.getLiveExecution(executionId).map(this::mapJobExecution)
+                .or(() -> monitoringService.getExecutionSummary(executionId).map(this::mapSummary))
+                .orElse(null);
     }
 
     /**
@@ -334,7 +335,8 @@ public class BatchJobResolver {
     }
 
     /**
-     * Map a live JobExecution (from H2) to the GraphQL BatchJobDto. Used for in-flight jobs.
+     * Map a live JobExecution (from H2) to the GraphQL BatchJobDto. Used for runs since the last restart. A run still waiting for its thread has no start
+     * time yet, so its creation time stands in: {@code startTime} is non-null in the schema.
      */
     private BatchJobDto mapJobExecution(JobExecution execution) {
         Double durationMs = null;
@@ -361,10 +363,10 @@ public class BatchJobResolver {
                 .toList();
 
         return new BatchJobDto(
-                execution.getId(),
+                monitoringService.getStableExecutionId(execution.getId()),
                 execution.getJobInstance().getJobName(),
                 execution.getStatus().name(),
-                toOffset(execution.getStartTime()),
+                toOffset(Optional.ofNullable(execution.getStartTime()).orElse(execution.getCreateTime())),
                 toOffset(execution.getEndTime()),
                 durationMs,
                 execution.getExitStatus().getExitCode(),

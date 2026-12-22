@@ -28,5 +28,9 @@ public class BuildInfo {
 
     private String buildTime;
 
+    private String gitBranch;
+
+    private String gitCommit;
+
     private String javaVersion;
 }

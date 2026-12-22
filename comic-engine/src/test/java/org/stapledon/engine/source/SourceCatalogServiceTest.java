@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
@@ -58,6 +59,8 @@ class SourceCatalogServiceTest {
     private final StubSource daily = new StubSource("daily");
     private final StubSource numbered = new StubSource("numbered", mock(IndexedComicDownloaderStrategy.class));
     private final Map<Integer, ComicItem> stored = new ConcurrentHashMap<>();
+    /** An edit by someone else, landing after the service read the comic and before its own update. */
+    private Runnable duringTheNextUpdate = () -> { };
     private ManagementFacade comics;
     private CatalogThumbnailService thumbnails;
     private SourceCatalogRepository repository;
@@ -74,8 +77,9 @@ class SourceCatalogServiceTest {
             return Optional.of(comic);
         });
         when(comics.updateComic(anyInt(), any())).thenAnswer(inv -> {
-            stored.put(inv.getArgument(0), inv.getArgument(1));
-            return Optional.of(inv.getArgument(1));
+            duringTheNextUpdate.run();
+            UnaryOperator<ComicItem> change = inv.getArgument(1);
+            return Optional.ofNullable(stored.computeIfPresent(inv.getArgument(0), (_, current) -> change.apply(current)));
         });
 
         SourceRegistry registry = new SourceRegistry(List.of(daily, numbered), mock(DownloaderFacade.class));
@@ -233,6 +237,45 @@ class SourceCatalogServiceTest {
         assertThat(outcome).isEqualTo(DetectionOutcome.RECORDED);
         assertThat(stored.get(1).getSourceStartDate()).isEqualTo(LocalDate.of(2010, 1, 1));
         assertThat(service.reportedStart(stored.get(1))).contains(StartInfo.ofDate(LocalDate.of(2005, 5, 5)));
+    }
+
+    @Test
+    void refreshKeepsEditsMadeWhileItRan() {
+        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
+        listInCatalog("one", "One", LocalDate.of(2001, 2, 3));
+        duringTheNextUpdate = () -> stored.computeIfPresent(1, (_, current) -> current.toBuilder().active(false).author("Admin's author")
+                .sourceStartDate(LocalDate.of(2010, 1, 1)).startSource(StartSource.MANUAL).build());
+
+        service.refresh("daily");
+
+        ComicItem comic = stored.get(1);
+        assertThat(comic.isActive()).isFalse();
+        assertThat(comic.getAuthor()).isEqualTo("Admin's author");
+        assertThat(comic.getSourceStartDate()).isEqualTo(LocalDate.of(2010, 1, 1));
+        assertThat(comic.getStartSource()).isEqualTo(StartSource.MANUAL);
+    }
+
+    @Test
+    void anAdminsStartSetDuringDetectionWins() {
+        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
+        daily.starts.put("one", StartInfo.ofDate(LocalDate.of(2005, 5, 5)));
+        duringTheNextUpdate = () -> stored.computeIfPresent(1, (_, current) -> current.toBuilder()
+                .sourceStartDate(LocalDate.of(2010, 1, 1)).startSource(StartSource.MANUAL).build());
+
+        assertThat(service.detectStart(stored.get(1))).isEqualTo(DetectionOutcome.RECORDED);
+
+        assertThat(stored.get(1).getSourceStartDate()).isEqualTo(LocalDate.of(2010, 1, 1));
+        assertThat(stored.get(1).getStartSource()).isEqualTo(StartSource.MANUAL);
+    }
+
+    @Test
+    void detectionDoesNotBringBackADeletedComic() {
+        ComicItem comic = ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build();
+        daily.starts.put("one", StartInfo.ofDate(LocalDate.of(2005, 5, 5)));
+
+        assertThat(service.detectStart(comic)).isEqualTo(DetectionOutcome.RECORDED);
+
+        assertThat(stored).isEmpty();
     }
 
     @Test
@@ -394,6 +437,20 @@ class SourceCatalogServiceTest {
         assertThat(daily.detailsRequests).containsExactly("one");
         // Still due: a 429 says nothing about the comic
         assertThat(repository.find("daily").orElseThrow().getEntries().get("one").getDetailsExpireAt()).isNull();
+    }
+
+    @Test
+    void fetchDueDetailsStopsTheSourceAfterThreeBlockedInARow() {
+        // The first 403 is followed by a success, so it doesn't count towards the three in a row
+        listWithoutDetails("a", "b", "c", "d", "e", "f");
+        daily.details.put("b", new CatalogDetails("B", List.of()));
+        for (String blocked : List.of("a", "c", "d", "e")) {
+            daily.detailsFailures.put(blocked, new HttpStatusException("HTTP error fetching URL", 403, "https://daily.example/" + blocked));
+        }
+
+        assertThat(service.fetchDueDetails(10)).isEqualTo(1);
+
+        assertThat(daily.detailsRequests).containsExactly("a", "b", "c", "d", "e");
     }
 
     @Test

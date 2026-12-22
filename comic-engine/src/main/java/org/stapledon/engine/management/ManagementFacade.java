@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicItem;
@@ -43,10 +44,11 @@ public interface ManagementFacade {
     Optional<ComicItem> createComic(ComicItem comicItem);
 
     /**
-     * Updates an existing comic with the provided details.
-     * Returns the updated comic if successful, empty otherwise.
+     * Changes a comic: {@code change} gets the comic as it is now and returns it changed, or the same instance to leave it alone. No other write can come
+     * between, so base every decision on the comic passed in, not on one read earlier. Keep {@code change} quick: other writes wait for it.
+     * Returns the comic as saved, or empty when it doesn't exist.
      */
-    Optional<ComicItem> updateComic(int comicId, ComicItem comicItem);
+    Optional<ComicItem> updateComic(int comicId, UnaryOperator<ComicItem> change);
 
     /**
      * Updates a specific comic by downloading its latest strip.
@@ -61,8 +63,8 @@ public interface ManagementFacade {
     boolean updateComic(String comicName);
 
     /**
-     * Deletes a comic by its ID.
-     * Returns true if the comic was successfully deleted, false otherwise.
+     * Deletes a comic and its strips.
+     * Returns false when the comic doesn't exist, or when its strips or its entry in comics.json couldn't be removed; it is then still listed.
      */
     boolean deleteComic(int comicId);
 

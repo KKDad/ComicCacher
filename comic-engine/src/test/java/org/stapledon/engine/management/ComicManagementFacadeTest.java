@@ -16,10 +16,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.cache.CacheManager;
@@ -27,6 +29,7 @@ import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,7 +81,7 @@ class ComicManagementFacadeTest {
     void setUp() {
         // Create test comic item
         testComic = ComicItem.builder().id(1).name("Test Comic").author("Test Author").description("Test Description")
-                .newest(LocalDate.now()).oldest(LocalDate.now().minusDays(30))
+                .newest(LocalDate.now().minusDays(1)).oldest(LocalDate.now().minusDays(30))
                 .enabled(true).avatarAvailable(true).source("gocomics").sourceIdentifier("testcomic").build();
 
         // Create test comic config
@@ -242,7 +245,7 @@ class ComicManagementFacadeTest {
         ComicItem updatedComic = ComicItem.builder().id(1).name("Updated Comic").build();
 
         // Act
-        Optional<ComicItem> updated = facade.updateComic(1, updatedComic);
+        Optional<ComicItem> updated = facade.updateComic(1, _ -> updatedComic);
 
         // Assert
         assertThat(updated.isPresent()).isTrue();
@@ -251,14 +254,50 @@ class ComicManagementFacadeTest {
     }
 
     @Test
-    void shouldDeleteComic() {
-        // Act
-        boolean deleted = facade.deleteComic(1);
+    void updateComicPassesTheCurrentComicAndSavesOnlyAChange() {
+        assertThat(facade.updateComic(1, current -> current)).contains(testComic);
+        verify(configFacade, never()).saveComicConfig(any());
 
-        // Assert
-        assertThat(deleted).isTrue();
-        verify(storageFacade).deleteComic(any(ComicIdentifier.class));
-        verify(configFacade).saveComicConfig(any());
+        facade.updateComic(1, current -> current.toBuilder().author("First").build());
+        facade.updateComic(1, current -> current.toBuilder().description("Second").build());
+
+        ComicItem saved = facade.getComic(1).orElseThrow();
+        assertThat(saved.getAuthor()).isEqualTo("First");
+        assertThat(saved.getDescription()).isEqualTo("Second");
+        assertThat(facade.updateComic(999, current -> current)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "true, true, true, false",
+        // The strips are still there: nothing may change
+        "false, true, false, true",
+        // comics.json still lists it, so memory must too, or it would come back after a restart
+        "true, false, false, true"
+    })
+    void deleteComicReportsTheRealOutcome(boolean filesDeleted, boolean configSaved, boolean expected, boolean stillListed) {
+        when(storageFacade.deleteComic(ComicIdentifier.from(testComic))).thenReturn(filesDeleted);
+        if (filesDeleted) {
+            when(configFacade.saveComicConfig(any())).thenReturn(configSaved);
+        }
+
+        assertThat(facade.deleteComic(1)).isEqualTo(expected);
+
+        assertThat(facade.getComic(1).isPresent()).isEqualTo(stillListed);
+        assertThat(configFacade.loadComicConfig().getItems().containsKey(1)).isEqualTo(stillListed);
+    }
+
+    @Test
+    void aFailedDeleteKeepsAnEditMadeMeanwhile() {
+        when(configFacade.saveComicConfig(any())).thenReturn(true).thenReturn(false);
+        when(storageFacade.deleteComic(any(ComicIdentifier.class))).thenAnswer(_ -> {
+            facade.updateComic(1, current -> current.toBuilder().author("Edited").build());
+            return true;
+        });
+
+        assertThat(facade.deleteComic(1)).isFalse();
+
+        assertThat(configFacade.loadComicConfig().getItems().get(1).getAuthor()).isEqualTo("Edited");
     }
 
     @Test
@@ -763,7 +802,7 @@ class ComicManagementFacadeTest {
                 beans.getBeanProvider(CacheManager.class));
 
         cacheManager.getCache("comicMetadata").put("allComics", List.of());
-        cached.updateComic(1, testComic.toBuilder().active(false).build());
+        cached.updateComic(1, _ -> testComic.toBuilder().active(false).build());
         assertThat(cacheManager.getCache("comicMetadata").get("allComics")).isNull();
 
         cacheManager.getCache("comicMetadata").put("allComics", List.of());
@@ -771,6 +810,8 @@ class ComicManagementFacadeTest {
         assertThat(cacheManager.getCache("comicMetadata").get("allComics")).isNull();
 
         cacheManager.getCache("comicMetadata").put("allComics", List.of());
+        when(storageFacade.deleteComic(any(ComicIdentifier.class))).thenReturn(true);
+        when(configFacade.saveComicConfig(any())).thenReturn(true);
         cached.deleteComic(1);
         assertThat(cacheManager.getCache("comicMetadata").get("allComics")).isNull();
     }
@@ -783,7 +824,7 @@ class ComicManagementFacadeTest {
                 .startSource(StartSource.MANUAL)
                 .build();
 
-        ComicItem saved = facade.updateComic(1, wrong).orElseThrow();
+        ComicItem saved = facade.updateComic(1, _ -> wrong).orElseThrow();
 
         assertThat(saved.getSourceStartDate()).isEqualTo(LocalDate.of(2020, 1, 1));
         assertThat(saved.getStartSource()).isEqualTo(StartSource.MANUAL);
@@ -793,7 +834,7 @@ class ComicManagementFacadeTest {
     void aStartDateBeforeEveryStoredStripIsKept() {
         ComicItem fine = testComic.toBuilder().sourceStartDate(LocalDate.of(1990, 1, 1)).build();
 
-        assertThat(facade.updateComic(1, fine).orElseThrow().getSourceStartDate()).isEqualTo(LocalDate.of(1990, 1, 1));
+        assertThat(facade.updateComic(1, _ -> fine).orElseThrow().getSourceStartDate()).isEqualTo(LocalDate.of(1990, 1, 1));
     }
 
     @Test
@@ -811,7 +852,7 @@ class ComicManagementFacadeTest {
     @Test
     void fetchAvatarSavesItAndMarksItAvailable() {
         ComicItem noAvatar = testComic.toBuilder().avatarAvailable(false).build();
-        facade.updateComic(1, noAvatar);
+        facade.updateComic(1, _ -> noAvatar);
         byte[] avatar = {1, 2, 3};
         when(downloaderFacade.downloadAvatar(1, "Test Comic", "gocomics", "testcomic")).thenReturn(Optional.of(avatar));
         when(storageFacade.saveAvatar(ComicIdentifier.from(noAvatar), avatar)).thenReturn(true);
@@ -864,7 +905,7 @@ class ComicManagementFacadeTest {
     })
     void downloadComicForDateOnlyWidensTheStoredRange(LocalDate date, LocalDate oldest, LocalDate newest) {
         ComicItem comic = testComic.toBuilder().oldest(LocalDate.of(2024, 3, 1)).newest(LocalDate.of(2024, 3, 10)).build();
-        facade.updateComic(1, comic);
+        facade.updateComic(1, _ -> comic);
         givenDownloadedStrip(comic, date, null);
 
         facade.downloadComicForDate(comic, date, true);
@@ -878,7 +919,7 @@ class ComicManagementFacadeTest {
     void downloadComicForDateWithAStaleArgumentKeepsNewerStoredValues() {
         ComicItem stale = testComic.toBuilder().oldest(LocalDate.of(2024, 3, 1)).newest(LocalDate.of(2024, 3, 10)).lastStripNumber(5).build();
         ComicItem stored = stale.toBuilder().oldest(LocalDate.of(2024, 1, 1)).newest(LocalDate.of(2024, 6, 1)).lastStripNumber(50).build();
-        facade.updateComic(1, stored);
+        facade.updateComic(1, _ -> stored);
         LocalDate date = LocalDate.of(2024, 2, 1);
         givenDownloadedStrip(stale, date, 10);
 
@@ -890,7 +931,7 @@ class ComicManagementFacadeTest {
     @Test
     void downloadComicForDateWritesAnIndexedResultOnce() {
         ComicItem comic = testComic.toBuilder().oldest(LocalDate.of(2024, 3, 1)).newest(LocalDate.of(2024, 3, 10)).lastStripNumber(5).build();
-        facade.updateComic(1, comic);
+        facade.updateComic(1, _ -> comic);
         Mockito.clearInvocations(configFacade);
         LocalDate date = LocalDate.of(2024, 3, 11);
         givenDownloadedStrip(comic, date, 6);
@@ -906,7 +947,7 @@ class ComicManagementFacadeTest {
     @Test
     void downloadComicForDateWritesNothingWhenNothingChanged() {
         ComicItem comic = testComic.toBuilder().oldest(LocalDate.of(2024, 3, 1)).newest(LocalDate.of(2024, 3, 10)).build();
-        facade.updateComic(1, comic);
+        facade.updateComic(1, _ -> comic);
         Mockito.clearInvocations(configFacade);
         LocalDate date = LocalDate.of(2024, 3, 5);
         givenDownloadedStrip(comic, date, null);
@@ -914,5 +955,127 @@ class ComicManagementFacadeTest {
         facade.downloadComicForDate(comic, date, true);
 
         verify(configFacade, never()).saveComicConfig(any());
+    }
+
+    /** The download paths, each given a snapshot of the comic taken before the download. */
+    enum DownloadPath {
+        DAILY_RUN,
+        INDEXED_DAILY_RUN,
+        LATEST_INDEXED,
+        INDEXED_STRIP,
+        ONE_DATE,
+        SINGLE_COMIC
+    }
+
+    /** Runs a download of a strip dated {@code date}, doing {@code meanwhile} while the source is answering. */
+    private void download(DownloadPath path, LocalDate date, SaveResult saveResult, Runnable meanwhile) {
+        facade = new ComicManagementFacade(storageFacade, configFacade, downloaderFacade, retrievalStatusService, Runnable::run,
+                Clock.fixed(date.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC), NO_CACHE);
+        ComicItem snapshot = facade.getComic(1).orElseThrow();
+        boolean indexed = path == DownloadPath.INDEXED_DAILY_RUN || path == DownloadPath.LATEST_INDEXED || path == DownloadPath.INDEXED_STRIP;
+        Answer<ComicDownloadResult> answer = _ -> {
+            meanwhile.run();
+            return ComicDownloadResult.builder().request(ComicDownloadRequest.builder().build()).successful(true).imageData(testImageData)
+                    .actualDate(date).stripNumber(indexed ? 7 : null).build();
+        };
+        when(storageFacade.saveComicStripWithResult(any(ComicIdentifier.class), eq(date), any(ComicSaveData.class))).thenReturn(saveResult);
+        switch (path) {
+            case DAILY_RUN -> {
+                when(downloaderFacade.downloadComic(any())).thenAnswer(answer);
+                facade.updateComicsForDate(date);
+            }
+            case INDEXED_DAILY_RUN -> {
+                when(downloaderFacade.isIndexedSource("gocomics")).thenReturn(true);
+                when(downloaderFacade.downloadLatestStrip(any())).thenAnswer(answer);
+                facade.updateComicsForDate(date);
+            }
+            case LATEST_INDEXED -> {
+                when(downloaderFacade.downloadLatestStrip(any())).thenAnswer(answer);
+                facade.downloadLatestIndexedComic(snapshot);
+            }
+            case INDEXED_STRIP -> {
+                when(downloaderFacade.downloadStrip(any(), eq(7))).thenAnswer(answer);
+                facade.downloadComicByStripNumber(snapshot, 7);
+            }
+            case ONE_DATE -> {
+                when(downloaderFacade.downloadComic(any())).thenAnswer(answer);
+                facade.downloadComicForDate(snapshot, date, true);
+            }
+            // SINGLE_COMIC
+            default -> {
+                when(downloaderFacade.downloadComic(any())).thenAnswer(answer);
+                facade.updateComic(1);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void anEditMadeDuringADownloadIsKept(DownloadPath path) {
+        LocalDate date = LocalDate.now().plusDays(1);
+
+        download(path, date, SaveResult.saved(), () -> facade.updateComic(1, current -> current.toBuilder()
+                .active(false).author("Edited").sourceStartDate(LocalDate.of(1990, 1, 1)).startSource(StartSource.MANUAL).build()));
+
+        ComicItem saved = facade.getComic(1).orElseThrow();
+        assertThat(saved.isActive()).isFalse();
+        assertThat(saved.getAuthor()).isEqualTo("Edited");
+        assertThat(saved.getSourceStartDate()).isEqualTo(LocalDate.of(1990, 1, 1));
+        assertThat(saved.getStartSource()).isEqualTo(StartSource.MANUAL);
+        assertThat(saved.getNewest()).isEqualTo(date);
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void anOlderStripKeepsNewestAndEdits(DownloadPath path) {
+        LocalDate date = testComic.getOldest().minusDays(5);
+
+        download(path, date, SaveResult.saved(), () -> facade.updateComic(1, current -> current.toBuilder().author("Edited").build()));
+
+        ComicItem saved = facade.getComic(1).orElseThrow();
+        assertThat(saved.getNewest()).isEqualTo(testComic.getNewest());
+        assertThat(saved.getOldest()).isEqualTo(date);
+        assertThat(saved.getAuthor()).isEqualTo("Edited");
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void aSkippedDuplicateIsNotRecordedAsAStrip(DownloadPath path) {
+        download(path, LocalDate.now().plusDays(1), SaveResult.duplicateSkipped(testComic.getNewest()), () -> { });
+
+        assertThat(facade.getComic(1).orElseThrow().getNewest()).isEqualTo(testComic.getNewest());
+        verify(configFacade, never()).saveComicConfig(any());
+    }
+
+    @Test
+    void aComicDeletedDuringItsDownloadStaysDeleted() {
+        ComicItem snapshot = testComic;
+        LocalDate date = LocalDate.now();
+        when(storageFacade.deleteComic(any(ComicIdentifier.class))).thenReturn(true);
+        when(configFacade.saveComicConfig(any())).thenReturn(true);
+        when(downloaderFacade.downloadComic(any())).thenAnswer(_ -> {
+            facade.deleteComic(1);
+            return ComicDownloadResult.success(ComicDownloadRequest.builder().build(), testImageData);
+        });
+
+        assertThat(facade.downloadComicForDate(snapshot, date, true)).isEmpty();
+
+        assertThat(facade.getComic(1)).isEmpty();
+        verify(storageFacade, never()).saveComicStripWithResult(any(ComicIdentifier.class), any(), any(ComicSaveData.class));
+    }
+
+    @Test
+    void anEditMadeDuringAFailedAvatarDownloadIsKept() {
+        when(downloaderFacade.downloadAvatar(1, "Test Comic", "gocomics", "testcomic")).thenAnswer(_ -> {
+            facade.updateComic(1, current -> current.toBuilder().author("Edited").build());
+            return Optional.empty();
+        });
+        when(storageFacade.avatarExists(ComicIdentifier.from(testComic))).thenReturn(false);
+
+        assertThat(facade.fetchAvatar(1)).isFalse();
+
+        ComicItem saved = facade.getComic(1).orElseThrow();
+        assertThat(saved.isAvatarAvailable()).isFalse();
+        assertThat(saved.getAuthor()).isEqualTo("Edited");
     }
 }

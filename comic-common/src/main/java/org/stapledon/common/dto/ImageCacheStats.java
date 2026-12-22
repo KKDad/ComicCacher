@@ -1,5 +1,6 @@
 package org.stapledon.common.dto;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -26,4 +27,7 @@ public class ImageCacheStats {
 
     private Map<String, Integer> imageCountByYear;
     private Map<String, Long> storageBytesByYear;
+
+    /** When the scan behind these numbers finished. */
+    private OffsetDateTime lastUpdated;
 }

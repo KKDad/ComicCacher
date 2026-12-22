@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -24,6 +25,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
+import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.common.util.LogContext;
@@ -163,10 +165,14 @@ public class SourceCatalogService {
         Map<String, Entry> entries = repository.find(source.id()).map(SourceEntries::getEntries).orElse(Map.of());
         for (ComicItem comic : comicsOf(source)) {
             Entry entry = entries.get(source.identifierFor(comic));
-            if (entry != null && entry.getStartDate() != null && comic.getStartSource() == null && comic.getSourceStartDate() == null && !source.indexed()) {
-                applyStart(comic, StartInfo.ofDate(entry.getStartDate()));
+            if (entry != null && entry.getStartDate() != null && lacksStart(comic) && !source.indexed()) {
+                comics.updateComic(comic.getId(), current -> lacksStart(current) ? withDetectedStart(current, StartInfo.ofDate(entry.getStartDate())) : current);
             }
         }
+    }
+
+    private static boolean lacksStart(ComicItem comic) {
+        return comic.getStartSource() == null && comic.getSourceStartDate() == null;
     }
 
     /**
@@ -178,16 +184,19 @@ public class SourceCatalogService {
         int filled = 0;
         for (ComicItem comic : comicsOf(source)) {
             Entry entry = entries.get(source.identifierFor(comic));
-            String author = comic.getAuthor();
-            boolean placeholder = author == null || author.isBlank() || sourceNames.contains(author);
-            if (placeholder && entry != null && entry.getAuthor() != null && !entry.getAuthor().isBlank()) {
-                comics.updateComic(comic.getId(), comic.toBuilder().author(entry.getAuthor()).build());
+            if (lacksAuthor(comic, sourceNames) && entry != null && entry.getAuthor() != null && !entry.getAuthor().isBlank()) {
+                comics.updateComic(comic.getId(), current -> lacksAuthor(current, sourceNames) ? current.toBuilder().author(entry.getAuthor()).build() : current);
                 filled++;
             }
         }
         if (filled > 0) {
             log.info("Catalog refresh {}: filled in the author of {} comics from the catalog", source.id(), filled);
         }
+    }
+
+    private static boolean lacksAuthor(ComicItem comic, Set<String> sourceNames) {
+        String author = comic.getAuthor();
+        return author == null || author.isBlank() || sourceNames.contains(author);
     }
 
     // =========================================================================
@@ -420,7 +429,7 @@ public class SourceCatalogService {
         RATE_LIMITED,
         /** HTTP 403: the source refused the request. */
         BLOCKED,
-        /** Recorded only: the comic has a value an admin set. */
+        /** Recorded only: the comic has a value an admin set, or was deleted meanwhile. */
         RECORDED
     }
 
@@ -440,12 +449,14 @@ public class SourceCatalogService {
                 return DetectionOutcome.NOT_FOUND;
             }
             repository.recordStart(source.get().id(), source.get().identifierFor(comic), start.get());
-            ComicItem current = comics.getComic(comic.getId()).orElse(comic);
-            if (current.getStartSource() == StartSource.MANUAL) {
-                log.info("Start of {} at {}: {} (kept the admin's value)", comic.getName(), source.get().displayName(), describe(start.get()));
+            // An admin may have set the start, or deleted the comic, while the source was asked
+            Optional<ComicItem> saved = comics.updateComic(comic.getId(),
+                    current -> current.getStartSource() == StartSource.MANUAL ? current : withDetectedStart(current, start.get()));
+            if (saved.isEmpty() || saved.get().getStartSource() == StartSource.MANUAL) {
+                log.info("Start of {} at {}: {} ({})", comic.getName(), source.get().displayName(), describe(start.get()),
+                        saved.isEmpty() ? "the comic was deleted" : "kept the admin's value");
                 return DetectionOutcome.RECORDED;
             }
-            applyStart(current, start.get());
             log.info("Start of {} detected at {}: {}", comic.getName(), source.get().displayName(), describe(start.get()));
             return DetectionOutcome.APPLIED;
         } catch (IOException | RuntimeException e) {
@@ -506,7 +517,8 @@ public class SourceCatalogService {
      * Reads due details (see {@link SourceCatalogRepository#isDetailsDue}) for up to {@code limit} listed comics of each source that has a
      * {@link DetailsFetcher}, on the calling thread, configured comics first. Each answer is kept for a random {@value #DETAILS_MIN_DAYS}–
      * {@value #DETAILS_MAX_DAYS} days so later reads spread out; a failure is retried the next day. An HTTP 429 stops that source for this run (the
-     * fetcher has already backed the source off). Returns how many were read.
+     * fetcher has already backed the source off), and so do {@link DownloaderConstants#BLOCKED_IN_A_ROW_TO_STOP_SOURCE} HTTP 403s in a row. Returns how
+     * many were read.
      */
     public int fetchDueDetails(int limit) {
         int read = 0;
@@ -525,11 +537,17 @@ public class SourceCatalogService {
                     .toList();
             int readHere = 0;
             int failed = 0;
+            int blockedInARow = 0;
             for (String identifier : due) {
+                if (blockedInARow >= DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE) {
+                    log.warn("Details for {} stopped after {} HTTP 403s in a row; the rest wait for the next run", source.id(), blockedInARow);
+                    break;
+                }
                 try (var _ = MDC.putCloseable(LogContext.COMIC, source.id() + "/" + identifier)) {
                     Optional<CatalogDetails> details = fetcher.get().fetch(identifier);
                     repository.recordDetails(source.id(), identifier, details.orElse(new CatalogDetails(null, List.of())), detailsExpiry());
                     readHere++;
+                    blockedInARow = 0;
                 } catch (RateLimitedException e) {
                     log.warn("Details for {} stopped after HTTP 429 ({}); the rest wait for the next run", source.id(), e.getMessage());
                     break;
@@ -537,6 +555,7 @@ public class SourceCatalogService {
                     log.warn("Could not read details of {}/{}: {}", source.id(), identifier, e.toString());
                     repository.recordDetails(source.id(), identifier, null, OffsetDateTime.now(clock).plusDays(1));
                     failed++;
+                    blockedInARow = DownloadFailure.of(e).kind() == FailureKind.BLOCKED ? blockedInARow + 1 : 0;
                 }
             }
             if (!due.isEmpty()) {
@@ -559,20 +578,14 @@ public class SourceCatalogService {
         return OffsetDateTime.now(clock).plusDays(ThreadLocalRandom.current().nextLong(DETAILS_MIN_DAYS, DETAILS_MAX_DAYS + 1));
     }
 
-    private void applyStart(ComicItem comic, StartInfo start) {
-        ComicItem.ComicItemBuilder builder = comic.toBuilder().startSource(StartSource.DETECTED);
-        boolean changed = false;
-        if (start.date() != null && !start.date().equals(comic.getSourceStartDate())) {
-            builder.sourceStartDate(start.date());
-            changed = true;
+    private static ComicItem withDetectedStart(ComicItem comic, StartInfo start) {
+        LocalDate date = Optional.ofNullable(start.date()).orElse(comic.getSourceStartDate());
+        Integer stripNumber = Optional.ofNullable(start.stripNumber()).orElse(comic.getFirstStripNumber());
+        boolean unchanged = Objects.equals(date, comic.getSourceStartDate()) && Objects.equals(stripNumber, comic.getFirstStripNumber());
+        if (unchanged && comic.getStartSource() != null) {
+            return comic;
         }
-        if (start.stripNumber() != null && !start.stripNumber().equals(comic.getFirstStripNumber())) {
-            builder.firstStripNumber(start.stripNumber());
-            changed = true;
-        }
-        if (changed || comic.getStartSource() == null) {
-            comics.updateComic(comic.getId(), builder.build());
-        }
+        return comic.toBuilder().sourceStartDate(date).firstStripNumber(stripNumber).startSource(StartSource.DETECTED).build();
     }
 
     private static String describe(StartInfo start) {

@@ -90,9 +90,9 @@ Nothing reads or deletes a file that was moved aside. No scan matches its name, 
 
 ## Non-Comic Directories
 
-`CacheLayout` (`comic-common`) lists the cache-root directories that aren't comics: `@eaDir`, `batch-logs`, `metrics-history` and `tmp`. `StorageMetricsCollector` skips them, and comic validation refuses a comic name whose directory would be one of them.
+`CacheLayout` (`comic-common`) lists the cache-root directories that aren't comics: `@eaDir`, `batch-logs`, `metrics-history` and `tmp`. `StorageMetricsCollector` and `ImageMetadataBackfillJob` skip them, and comic validation refuses a comic name whose directory would be one of them.
 
-`tmp/` holds files that can be rebuilt, such as the Sources page's catalog thumbnails. Delete it at any time.
+`tmp/` holds files that can be rebuilt, such as the Sources page's catalog thumbnails. Deleting a comic moves its directory here in one step (`deleted-comic-{id}-{uuid}`) before removing the files, so it is never left with only some of its strips; what the NAS won't let go of (`@eaDir`) stays behind. Delete `tmp/` at any time.
 
 ## `@eaDir` Exclusion
 

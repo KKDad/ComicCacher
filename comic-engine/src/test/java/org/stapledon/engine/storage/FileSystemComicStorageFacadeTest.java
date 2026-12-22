@@ -323,6 +323,29 @@ class FileSystemComicStorageFacadeTest {
 
         File comicDir = new File(cacheRoot, COMIC_NAME_PARSED);
         assertThat(comicDir).doesNotExist();
+        assertThat(new File(cacheRoot, "tmp")).isEmptyDirectory();
+        verify(comicIndexService).invalidateCache(COMIC_ID);
+        verify(duplicateHashCacheService).invalidateCache(COMIC_ID);
+    }
+
+    @Test
+    void deleteComic_withoutADirectoryStillDropsWhatIsInMemory() {
+        assertThat(storageFacade.deleteComic(new ComicIdentifier(7, "NeverDownloaded"))).isTrue();
+
+        verify(comicIndexService).invalidateCache(7);
+        verify(duplicateHashCacheService).invalidateCache(7);
+    }
+
+    @Test
+    void deleteComic_thatFailsLeavesEveryFile() throws IOException {
+        // A file where tmp/ belongs: the comic's directory can't be moved away
+        Files.writeString(tempDir.resolve("tmp"), "in the way");
+
+        assertThat(storageFacade.deleteComic(COMIC_IDENTIFIER)).isFalse();
+
+        assertThat(tempDir.resolve(COMIC_NAME_PARSED).resolve("avatar.png")).exists();
+        assertThat(tempDir.resolve(COMIC_NAME_PARSED).resolve(YEAR_2023).toFile().list((_, name) -> name.endsWith(".png"))).hasSize(3);
+        verify(comicIndexService, never()).invalidateCache(anyInt());
     }
 
     private ImageMetadata createTestMetadata() {

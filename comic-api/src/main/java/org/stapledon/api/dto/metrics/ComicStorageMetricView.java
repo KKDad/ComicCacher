@@ -1,5 +1,7 @@
 package org.stapledon.api.dto.metrics;
 
+import org.stapledon.metrics.dto.YearlyStorageMetrics;
+
 import java.util.Map;
 
 /**
@@ -11,5 +13,5 @@ public record ComicStorageMetricView(
         String comicName,
         double totalBytes,
         int imageCount,
-        Map<String, Long> storageByYear) {
+        Map<String, YearlyStorageMetrics> storageByYear) {
 }

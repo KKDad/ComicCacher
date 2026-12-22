@@ -16,7 +16,9 @@ import java.util.Optional;
  *
  * <p>History queries are delegated to {@link JsonBatchExecutionTracker} which
  * persists execution data to JSON on NFS. The H2 {@link JobRepository} is only
- * used for in-flight job lookup (e.g. immediately after triggering a job).
+ * used for runs since the last restart (e.g. immediately after triggering a job).
+ *
+ * <p>Execution IDs are the ones in that history unless a method says otherwise; Spring Batch's own IDs start again after a restart.
  */
 @Slf4j
 @Service
@@ -48,7 +50,22 @@ public class BatchJobMonitoringService {
     }
 
     /**
-     * Get a specific job execution by ID from H2 (for in-flight jobs).
+     * The execution ID to give out for a Spring Batch execution (see {@link JsonBatchExecutionTracker#stableExecutionId}).
+     */
+    public long getStableExecutionId(long springBatchId) {
+        return executionTracker.stableExecutionId(springBatchId);
+    }
+
+    /**
+     * Get a run since the last restart as Spring Batch has it, with the progress of its steps so far. Empty for an older run, which only the persisted
+     * history has.
+     */
+    public Optional<JobExecution> getLiveExecution(long executionId) {
+        return executionTracker.findSpringBatchId(executionId).map(this::getJobExecution);
+    }
+
+    /**
+     * Get a specific job execution by Spring Batch's own ID from H2, as returned by a trigger.
      */
     public JobExecution getJobExecution(Long executionId) {
         try {

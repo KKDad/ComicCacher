@@ -383,7 +383,42 @@ public class ComicResolver {
         ComicItem existing = comicManagementFacade.getComic(id)
                 .orElseThrow(() -> new ComicNotFoundException(id));
 
-        ComicItem.ComicItemBuilder builder = existing.toBuilder().id(id);
+        List<UserError> errors = toUserErrors(validator.validateUpdate(existing, withInput(existing, input)));
+        if (!errors.isEmpty()) {
+            return new UpdateComicPayload(null, errors);
+        }
+
+        ComicItem result = comicManagementFacade.updateComic(id, current -> withInput(current, input))
+                .orElseThrow(() -> ComicOperationException.updateFailed(id));
+        log.info("AUDIT comic updated: id={}, name={}, changed fields: {}", id, result.getName(), input.changedFields());
+        return new UpdateComicPayload(result, List.of());
+    }
+
+    /**
+     * Delete a comic and its strips. An unknown id and a failure to remove the files are reported as errors.
+     */
+    @MutationMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public DeleteComicPayload deleteComic(@Argument int id) {
+        if (comicManagementFacade.getComic(id).isEmpty()) {
+            return new DeleteComicPayload(false, List.of(new UserError("Comic " + id + " not found", "id", ErrorCode.COMIC_NOT_FOUND)));
+        }
+        boolean deleted = comicManagementFacade.deleteComic(id);
+        log.info("AUDIT comic delete: id={}, deleted={}", id, deleted);
+        List<UserError> errors = deleted ? List.of()
+                : List.of(new UserError("The comic could not be deleted from storage. It is still listed; try again.", "id", ErrorCode.INTERNAL_ERROR));
+        return new DeleteComicPayload(deleted, errors);
+    }
+
+    // =========================================================================
+    // Helper Methods
+    // =========================================================================
+
+    /**
+     * The comic with the fields the input gives.
+     */
+    private static ComicItem withInput(ComicItem comic, UpdateComicInput input) {
+        ComicItem.ComicItemBuilder builder = comic.toBuilder();
         Optional.ofNullable(input.name()).ifPresent(builder::name);
         Optional.ofNullable(input.author()).ifPresent(builder::author);
         Optional.ofNullable(input.description()).ifPresent(builder::description);
@@ -398,33 +433,8 @@ public class ComicResolver {
         if (input.sourceStartDate() != null || input.firstStripNumber() != null) {
             builder.startSource(StartSource.MANUAL);
         }
-        ComicItem updated = builder.build();
-
-        List<UserError> errors = toUserErrors(validator.validateUpdate(existing, updated));
-        if (!errors.isEmpty()) {
-            return new UpdateComicPayload(null, errors);
-        }
-
-        ComicItem result = comicManagementFacade.updateComic(id, updated)
-                .orElseThrow(() -> ComicOperationException.updateFailed(id));
-        log.info("AUDIT comic updated: id={}, name={}, changed fields: {}", id, result.getName(), input.changedFields());
-        return new UpdateComicPayload(result, List.of());
+        return builder.build();
     }
-
-    /**
-     * Delete a comic.
-     */
-    @MutationMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public DeleteComicPayload deleteComic(@Argument int id) {
-        boolean deleted = comicManagementFacade.deleteComic(id);
-        log.info("AUDIT comic delete: id={}, deleted={}", id, deleted);
-        return new DeleteComicPayload(deleted, List.of());
-    }
-
-    // =========================================================================
-    // Helper Methods
-    // =========================================================================
 
     private static List<UserError> toUserErrors(List<Problem> problems) {
         return problems.stream()

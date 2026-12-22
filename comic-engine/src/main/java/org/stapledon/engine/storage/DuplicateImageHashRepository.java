@@ -159,6 +159,13 @@ public class DuplicateImageHashRepository {
     }
 
     /**
+     * Drops the hashes held in memory for a comic, every year of them.
+     */
+    public void invalidateCache(int comicId) {
+        cache.keySet().removeIf(key -> key.startsWith(comicId + ":"));
+    }
+
+    /**
      * Clears the in-memory cache.
      * Useful for testing or when you want to force reload from disk.
      */

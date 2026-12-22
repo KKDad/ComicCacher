@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import org.stapledon.common.dto.ComicConfig;
@@ -160,9 +161,13 @@ public class ComicManagementFacade implements ManagementFacade {
     }
 
     @Override
-    public Optional<ComicItem> updateComic(int comicId, ComicItem comicItem) {
-        ComicItem toSave = comicItem.getId() == comicId ? comicItem : comicItem.toBuilder().id(comicId).build();
-        return Optional.of(persist(toSave));
+    public Optional<ComicItem> updateComic(int comicId, UnaryOperator<ComicItem> change) {
+        synchronized (configLock) {
+            return Optional.ofNullable(comics.get(comicId)).map(current -> {
+                ComicItem changed = change.apply(current);
+                return changed == current ? current : persist(changed);
+            });
+        }
     }
 
     @Override
@@ -189,12 +194,7 @@ public class ComicManagementFacade implements ManagementFacade {
                 log.debug("Failed to download comic {}: {}", comic.getName(), result.getErrorMessage());
                 return false;
             }
-            if (!saveDownloadResult(comic, request.getDate(), result)) {
-                return false;
-            }
-            ComicItem updated = comic.toBuilder().newest(request.getDate()).build();
-            updateComic(comic.getId(), updated);
-            return true;
+            return saveDownloadedStrip(comic, request.getDate(), result).isPresent();
         } catch (Exception e) {
             log.error("Error occurred while updating comic with ID {}", comicId, e);
             return false;
@@ -268,22 +268,29 @@ public class ComicManagementFacade implements ManagementFacade {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The strips go first: if they can't be removed nothing has changed, and if comics.json can't be written the comic stays listed without strips, so
+     * deleting it again finishes the job either way.
+     */
     @Override
     public boolean deleteComic(int comicId) {
-        ComicItem removed;
+        Optional<ComicItem> found = getComic(comicId);
+        if (found.isEmpty() || !storageFacade.deleteComic(ComicIdentifier.from(found.get()))) {
+            return false;
+        }
         synchronized (configLock) {
-            removed = comics.remove(comicId);
-            if (removed == null) {
+            ComicConfig config = configFacade.loadComicConfig();
+            // Not the comic found above: it may have been edited while its strips were moved
+            Optional<ComicItem> removed = Optional.ofNullable(config.getItems().remove(comicId));
+            if (!configFacade.saveComicConfig(config)) {
+                removed.ifPresent(comic -> config.getItems().put(comicId, comic));
                 return false;
             }
-            ComicConfig config = configFacade.loadComicConfig();
-            config.getItems().remove(comicId);
-            configFacade.saveComicConfig(config);
+            comics.remove(comicId);
         }
         evictComicList();
-
-        // Also remove from storage
-        storageFacade.deleteComic(ComicIdentifier.from(removed));
         return true;
     }
 
@@ -604,11 +611,7 @@ public class ComicManagementFacade implements ManagementFacade {
                     blockedInARow = result.isBlocked() ? blockedInARow + 1 : 0;
 
                     if (result.isSuccessful()) {
-                        if (!saveDownloadResult(comic, date, result)) {
-                            continue;
-                        }
-                        ComicItem updated = comic.toBuilder().newest(date).build();
-                        updateComic(comic.getId(), updated);
+                        saveDownloadedStrip(comic, date, result);
                     } else {
                         // The strategy already logged the cause at the right level
                         log.debug("Failed to download comic {}: {}", comic.getName(), result.getErrorMessage());
@@ -647,17 +650,7 @@ public class ComicManagementFacade implements ManagementFacade {
 
         if (result.isSuccessful()) {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : date;
-            SaveResult.Outcome outcome = saveDownloadResultWithOutcome(comic, saveDate, result);
-
-            if (outcome == null) {
-                return Optional.empty();
-            }
-            result = result.toBuilder().saveOutcome(outcome).build();
-            if (outcome == SaveResult.Outcome.DUPLICATE_SKIPPED) {
-                return Optional.of(result);
-            }
-
-            recordSavedStrip(comic, saveDate, result.getStripNumber());
+            return saveDownloadedStrip(comic, saveDate, result).map(outcome -> result.toBuilder().saveOutcome(outcome).build());
         }
 
         return Optional.of(result);
@@ -681,15 +674,9 @@ public class ComicManagementFacade implements ManagementFacade {
                 return Optional.empty();
             }
 
-            boolean saved = saveDownloadResult(comic, saveDate, result);
-            if (!saved) {
+            if (saveDownloadedStrip(comic, saveDate, result).isEmpty()) {
                 return Optional.empty();
             }
-
-            // Update newest date
-            ComicItem.ComicItemBuilder builder = comic.toBuilder().newest(saveDate);
-            updateStripNumberOnBuilder(builder, result);
-            updateComic(comic.getId(), correctFirstStripNumber(builder.build(), result.getStripNumber()));
         }
 
         return Optional.of(result);
@@ -713,19 +700,8 @@ public class ComicManagementFacade implements ManagementFacade {
                 return Optional.empty();
             }
 
-            boolean saved = saveDownloadResult(comic, saveDate, result);
-            if (!saved) {
+            if (saveDownloadedStrip(comic, saveDate, result).isEmpty()) {
                 return Optional.empty();
-            }
-
-            // Update oldest date if this is earlier than known (backfill goes backwards), and the first strip number if this strip is lower
-            LocalDate currentOldest = comic.getOldest();
-            ComicItem updated = correctFirstStripNumber(comic, result.getStripNumber());
-            if (currentOldest == null || saveDate.isBefore(currentOldest)) {
-                updated = updated.toBuilder().oldest(saveDate).build();
-            }
-            if (updated != comic) {
-                updateComic(comic.getId(), updated);
             }
         }
 
@@ -733,67 +709,56 @@ public class ComicManagementFacade implements ManagementFacade {
     }
 
     /**
-     * Saves a download result to storage via ComicSaveData DTO. The downloader has already
-     * recorded the retrieval as SUCCESS, so a failed save replaces that record with STORAGE_ERROR.
+     * Saves a downloaded strip and, when it was written, records it on the comic. Every download path ends here. Returns SAVED or DUPLICATE_SKIPPED, or
+     * empty when nothing could be saved. The downloader has already recorded the retrieval as SUCCESS, so a failed save replaces that record with
+     * STORAGE_ERROR.
      */
-    private boolean saveDownloadResult(ComicItem comic, LocalDate date, ComicDownloadResult result) {
-        return saveDownloadResultWithOutcome(comic, date, result) != null;
-    }
-
-    /**
-     * Saves a download result like {@link #saveDownloadResult}, returning the save outcome (SAVED or DUPLICATE_SKIPPED), or null when the save failed.
-     */
-    private SaveResult.Outcome saveDownloadResultWithOutcome(ComicItem comic, LocalDate date, ComicDownloadResult result) {
+    private Optional<SaveResult.Outcome> saveDownloadedStrip(ComicItem comic, LocalDate date, ComicDownloadResult result) {
+        Optional<ComicItem> current = getComic(comic.getId());
+        if (current.isEmpty()) {
+            // Saving would bring back the directory of a deleted comic, and fill the caches of an id that may be used again
+            log.info("Comic '{}' was deleted while its strip for {} downloaded; not saving it", comic.getName(), date);
+            return Optional.empty();
+        }
         ComicSaveData saveData = ComicSaveData.builder()
                 .imageData(result.getImageData())
                 .text(result.getText())
                 .stripNumber(result.getStripNumber())
                 .build();
 
-        SaveResult saveResult = storageFacade.saveComicStripWithResult(ComicIdentifier.from(comic), date, saveData);
+        SaveResult saveResult = storageFacade.saveComicStripWithResult(ComicIdentifier.from(current.get()), date, saveData);
+        if (saveResult.wasSaved()) {
+            recordSavedStrip(comic.getId(), date, result.getStripNumber());
+        }
         if (saveResult.isSuccess()) {
-            return saveResult.getOutcome();
+            return Optional.of(saveResult.getOutcome());
         }
 
         log.error("Failed to save comic {} for {} to storage: {}", comic.getName(), date, saveResult.getMessage());
         retrievalStatusService.recordRetrievalResult(ComicRetrievalRecord.failure(
                 comic.getId(), comic.getName(), date, comic.getSource(), ComicRetrievalStatus.STORAGE_ERROR,
                 "Save failed: " + saveResult.getMessage(), 0, null));
-        return null;
+        return Optional.empty();
     }
 
     /**
-     * Widens the comic's stored date range and last strip number to cover a newly saved strip, writing once and only if something changed. Starts from
-     * the current comic, not the argument: a caller such as the backfill passes one snapshot for many strips.
+     * Widens the comic's stored date range and strip numbers to cover a newly saved strip, writing once and only if something changed. Works on the
+     * current comic: the one the download started with may be minutes old, and an admin may have edited it since.
      */
-    private void recordSavedStrip(ComicItem comic, LocalDate date, Integer stripNumber) {
-        ComicItem current = getComic(comic.getId()).orElse(comic);
-        ComicItem.ComicItemBuilder builder = current.toBuilder();
-        boolean changed = false;
-        if (current.getOldest() == null || date.isBefore(current.getOldest())) {
-            builder.oldest(date);
-            changed = true;
-        }
-        if (current.getNewest() == null || date.isAfter(current.getNewest())) {
-            builder.newest(date);
-            changed = true;
-        }
-        if (stripNumber != null && (current.getLastStripNumber() == null || stripNumber > current.getLastStripNumber())) {
-            builder.lastStripNumber(stripNumber);
-            changed = true;
-        }
-        if (changed) {
-            updateComic(current.getId(), builder.build());
-        }
-    }
-
-    /**
-     * Updates strip number fields on a builder if the result contains strip number info.
-     */
-    private void updateStripNumberOnBuilder(ComicItem.ComicItemBuilder builder, ComicDownloadResult result) {
-        if (result.getStripNumber() != null) {
-            builder.lastStripNumber(result.getStripNumber());
-        }
+    private void recordSavedStrip(int comicId, LocalDate date, Integer stripNumber) {
+        updateComic(comicId, current -> {
+            ComicItem updated = correctFirstStripNumber(current, stripNumber);
+            if (updated.getOldest() == null || date.isBefore(updated.getOldest())) {
+                updated = updated.toBuilder().oldest(date).build();
+            }
+            if (updated.getNewest() == null || date.isAfter(updated.getNewest())) {
+                updated = updated.toBuilder().newest(date).build();
+            }
+            if (stripNumber != null && (updated.getLastStripNumber() == null || stripNumber > updated.getLastStripNumber())) {
+                updated = updated.toBuilder().lastStripNumber(stripNumber).build();
+            }
+            return updated;
+        });
     }
 
     @Override
@@ -999,9 +964,9 @@ public class ComicManagementFacade implements ManagementFacade {
         }
 
         // Download failed: make sure the flag reflects reality
-        if (comic.isAvatarAvailable() && storageFacade.getAvatar(ComicIdentifier.from(comic)).isEmpty()) {
-            persist(comic.toBuilder().avatarAvailable(false).build());
-        }
+        updateComic(comicId, current -> current.isAvatarAvailable() && !storageFacade.avatarExists(ComicIdentifier.from(current))
+                ? current.toBuilder().avatarAvailable(false).build()
+                : current);
         log.warn("Could not download avatar for '{}'", comic.getName());
         return false;
     }
@@ -1017,11 +982,7 @@ public class ComicManagementFacade implements ManagementFacade {
             log.error("Failed to save avatar for '{}'", comic.getName());
             return false;
         }
-        // Re-read: the comic may have changed while the avatar downloaded
-        ComicItem current = getComic(comicId).orElse(comic);
-        if (!current.isAvatarAvailable()) {
-            persist(current.toBuilder().avatarAvailable(true).build());
-        }
+        updateComic(comicId, current -> current.isAvatarAvailable() ? current : current.toBuilder().avatarAvailable(true).build());
         log.info("Saved avatar for '{}'", comic.getName());
         return true;
     }

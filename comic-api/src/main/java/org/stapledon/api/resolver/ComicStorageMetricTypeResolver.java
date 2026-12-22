@@ -3,6 +3,7 @@ package org.stapledon.api.resolver;
 import org.springframework.graphql.data.method.annotation.SchemaMapping;
 import org.springframework.stereotype.Controller;
 import org.stapledon.api.dto.metrics.ComicStorageMetricView;
+import org.stapledon.metrics.dto.YearlyStorageMetrics;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,12 +25,12 @@ public class ComicStorageMetricTypeResolver {
      */
     @SchemaMapping(typeName = "ComicStorageMetric", field = "yearlyBreakdown")
     public List<Map<String, Object>> yearlyBreakdown(ComicStorageMetricView comic) {
-        Map<String, Long> storageByYear = comic.storageByYear();
+        Map<String, YearlyStorageMetrics> storageByYear = comic.storageByYear();
         if (storageByYear == null) {
             return Collections.emptyList();
         }
         List<Map<String, Object>> result = new ArrayList<>(storageByYear.size());
-        for (Map.Entry<String, Long> entry : storageByYear.entrySet()) {
+        for (Map.Entry<String, YearlyStorageMetrics> entry : storageByYear.entrySet()) {
             Map<String, Object> yearly = new LinkedHashMap<>();
             try {
                 yearly.put("year", Integer.parseInt(entry.getKey()));
@@ -37,8 +38,8 @@ public class ComicStorageMetricTypeResolver {
                 log.debug("Storage metrics for comic {} have a non-numeric year key '{}'; reporting it as year 0", comic.comicName(), entry.getKey());
                 yearly.put("year", 0);
             }
-            yearly.put("bytes", (double) entry.getValue());
-            yearly.put("imageCount", 0);
+            yearly.put("bytes", (double) entry.getValue().getStorageBytes());
+            yearly.put("imageCount", entry.getValue().getImageCount());
             result.add(yearly);
         }
         return result;

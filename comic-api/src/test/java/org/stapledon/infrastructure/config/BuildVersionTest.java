@@ -13,7 +13,7 @@ class BuildVersionTest {
     void getBuildPropertyTest() {
         BuildVersion version = new BuildVersion();
 
-        var props = Arrays.asList("build.artifact", "build.group", "build.name", "build.time", "build.version");
+        var props = Arrays.asList("build.artifact", "build.git.branch", "build.git.commit", "build.group", "build.name", "build.time", "build.version");
 
         props.forEach(prop -> {
             String buildProperty = version.getBuildProperty(prop);

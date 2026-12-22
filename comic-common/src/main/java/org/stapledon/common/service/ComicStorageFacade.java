@@ -94,6 +94,10 @@ public interface ComicStorageFacade {
     // Management operations
     boolean comicStripExists(ComicIdentifier comic, LocalDate date);
 
+    /**
+     * Removes everything stored for a comic, and what is held in memory for its id. True when nothing is left, including when nothing was stored; false
+     * when the comic could not be removed, in which case all of it is still there.
+     */
     boolean deleteComic(ComicIdentifier comic);
 
     boolean purgeOldImages(ComicIdentifier comic, int daysToKeep);

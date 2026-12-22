@@ -20,6 +20,7 @@ import java.lang.reflect.Type;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -30,12 +31,14 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 import org.slf4j.MDC;
@@ -76,11 +79,12 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     private final Supplier<Set<String>> knownJobNames;
     private final ZoneId batchZone;
     private final Clock clock;
-    private final ConcurrentHashMap<Long, Long> h2ToStableId = new ConcurrentHashMap<>();
+    /** Spring Batch's id to ours, for every run since startup. Kept after a run ends: a trigger may ask for the id of a run that is already over. */
+    private final Map<Long, Long> stableIds = new ConcurrentHashMap<>();
 
     /** The file's content when it was last read or written. */
     private Map<String, List<BatchExecutionSummary>> lastKnown = Map.of();
-    /** Finished executions that aren't in the file yet, oldest first. One without an id gets it when it is added. */
+    /** Finished executions that aren't in the file yet, oldest first. */
     private final List<BatchExecutionSummary> unsaved = new ArrayList<>();
 
     private static final String BATCH_EXECUTIONS_FILENAME = "batch-executions.json";
@@ -135,10 +139,10 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
         try {
             Map<String, List<BatchExecutionSummary>> executions = readExecutions();
             if (executionsFile.isUnreadable()) {
-                // The next free id is unknown; afterJob records the execution without one
+                // afterJob records the whole execution
                 return;
             }
-            long stableId = nextStableId(executions);
+            long stableId = stableExecutionId(jobExecution.getId());
 
             BatchExecutionSummary summary = BatchExecutionSummary.builder()
                     .executionId(stableId)
@@ -151,7 +155,6 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
 
             executions.computeIfAbsent(jobName, k -> new ArrayList<>()).addFirst(summary);
             writeExecutions(executions);
-            h2ToStableId.put(jobExecution.getId(), stableId);
             log.info("Batch job started: {} - Stable execution ID: {}", jobName, stableId);
         } catch (Exception e) {
             log.error("Failed to write STARTED entry to JSON", e);
@@ -164,7 +167,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
             // Log end banner before MDC cleanup so it's captured in the per-execution log file
             super.afterJob(jobExecution);
 
-            Long stableId = h2ToStableId.remove(jobExecution.getId());
+            long stableId = stableExecutionId(jobExecution.getId());
             BatchExecutionSummary summary = createSummary(jobExecution, stableId);
             String logPath = MDC.get(MDC_LOG_PATH);
             if (logPath != null && logPath.contains("/")) {
@@ -211,15 +214,38 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * The lowest execution id above every one in {@code executions}.
+     * The id of a run in {@code batch-executions.json}, and the only one the API shows. Spring Batch's own ids live in an in-memory database and start again
+     * at 1 after a restart. Assigned when first asked for: by the trigger, or by the run itself if it starts first.
      */
-    private static long nextStableId(Map<String, List<BatchExecutionSummary>> executions) {
-        return executions.values().stream()
+    public synchronized long stableExecutionId(long springBatchId) {
+        return Optional.ofNullable(stableIds.get(springBatchId)).orElseGet(() -> {
+            long assigned = nextStableId(readExecutions());
+            stableIds.put(springBatchId, assigned);
+            return assigned;
+        });
+    }
+
+    /**
+     * Spring Batch's id for a run, or empty when it ran before the last restart.
+     */
+    public Optional<Long> findSpringBatchId(long stableId) {
+        return stableIds.entrySet().stream()
+                .filter(entry -> entry.getValue() == stableId)
+                .map(Map.Entry::getKey)
+                .findFirst();
+    }
+
+    /**
+     * One more than any id in {@code executions} or already assigned: an id given to a trigger is in the file only once its run starts.
+     * Must be called within a synchronized context.
+     */
+    private long nextStableId(Map<String, List<BatchExecutionSummary>> executions) {
+        LongStream stored = executions.values().stream()
                 .flatMap(List::stream)
                 .filter(s -> s.getExecutionId() != null)
-                .mapToLong(BatchExecutionSummary::getExecutionId)
-                .max()
-                .orElse(0L) + 1;
+                .mapToLong(BatchExecutionSummary::getExecutionId);
+        LongStream assigned = stableIds.values().stream().mapToLong(Long::longValue);
+        return LongStream.concat(stored, assigned).max().orElse(0L) + 1;
     }
 
     /**
@@ -239,9 +265,9 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Create execution summary from JobExecution. {@code stableId} is null when beforeJob recorded nothing.
+     * Create execution summary from JobExecution.
      */
-    private BatchExecutionSummary createSummary(JobExecution jobExecution, Long stableId) {
+    private BatchExecutionSummary createSummary(JobExecution jobExecution, long stableId) {
         String jobName = jobExecution.getJobInstance().getJobName();
 
         Map<String, Object> params = new LinkedHashMap<>();
@@ -298,15 +324,26 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Adds a finished execution: over the STARTED entry beforeJob wrote for it, or as the job's newest when there is none.
+     * Adds a finished execution: over the STARTED entry beforeJob wrote for it, or as the job's newest when there is none. Its id can belong to another run
+     * when it was assigned before the file could be read; it then gets the next free one.
      */
     private void record(Map<String, List<BatchExecutionSummary>> executions, BatchExecutionSummary summary) {
         List<BatchExecutionSummary> jobHistory = executions.computeIfAbsent(summary.getJobName(), k -> new ArrayList<>());
-        Optional<Long> stableId = Optional.ofNullable(summary.getExecutionId());
-        stableId.flatMap(id -> jobHistory.stream().filter(s -> id.equals(s.getExecutionId())).findFirst())
-                .ifPresentOrElse(started -> updateSummaryInPlace(started, summary),
-                        // A copy: the id could be taken in the file by the time it can be read, so it isn't kept
-                        () -> jobHistory.addFirst(summary.toBuilder().executionId(stableId.orElseGet(() -> nextStableId(executions))).build()));
+        Optional<BatchExecutionSummary> started = jobHistory.stream().filter(entry -> isSameRun(entry, summary)).findFirst();
+        if (started.isPresent()) {
+            updateSummaryInPlace(started.get(), summary);
+            return;
+        }
+        boolean idTaken = executions.values().stream().flatMap(List::stream).anyMatch(entry -> summary.getExecutionId().equals(entry.getExecutionId()));
+        jobHistory.addFirst(idTaken ? summary.toBuilder().executionId(nextStableId(executions)).build() : summary);
+    }
+
+    private static boolean isSameRun(BatchExecutionSummary entry, BatchExecutionSummary summary) {
+        return summary.getExecutionId().equals(entry.getExecutionId()) && Objects.equals(toInstant(entry.getStartTime()), toInstant(summary.getStartTime()));
+    }
+
+    private static Instant toInstant(OffsetDateTime time) {
+        return Optional.ofNullable(time).map(OffsetDateTime::toInstant).orElse(null);
     }
 
     /**
@@ -413,7 +450,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Gets a specific execution by ID, scanning all jobs. Returns the most recent match.
+     * Gets a specific execution by its stable ID, scanning all jobs.
      */
     public Optional<BatchExecutionSummary> getExecution(long executionId) {
         Map<String, List<BatchExecutionSummary>> executions = readExecutions();

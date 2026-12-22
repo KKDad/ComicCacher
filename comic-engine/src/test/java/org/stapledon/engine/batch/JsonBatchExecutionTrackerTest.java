@@ -493,6 +493,35 @@ class JsonBatchExecutionTrackerTest {
     }
 
     @Test
+    void theIdGivenToATriggerIsTheOneTheRunIsStoredUnder() {
+        tracker.afterJob(createJobExecution("Earlier", 1L, BatchStatus.COMPLETED));
+        tracker.afterJob(createJobExecution("Earlier", 2L, BatchStatus.COMPLETED));
+        // After a restart Spring Batch counts from 1 again
+        JsonBatchExecutionTracker restarted = trackerWith(Clock.system(TORONTO));
+
+        // Asked for before the run starts; another job starts in between
+        long triggered = restarted.stableExecutionId(1L);
+        restarted.afterJob(createJobExecution("Other", 2L, BatchStatus.COMPLETED));
+        assertThat(restarted.getExecution(triggered)).isEmpty();
+        assertThat(restarted.findSpringBatchId(triggered)).contains(1L);
+        try {
+            restarted.beforeJob(createJobExecution("Triggered", 1L, BatchStatus.STARTED));
+            restarted.afterJob(createJobExecution("Triggered", 1L, BatchStatus.COMPLETED));
+        } finally {
+            MDC.clear();
+        }
+
+        assertThat(triggered).isEqualTo(3L);
+        assertThat(restarted.getExecution(triggered).orElseThrow().getJobName()).isEqualTo("Triggered");
+        assertThat(restarted.getLastExecution("Other").orElseThrow().getExecutionId()).isEqualTo(4L);
+        // A short run may be over before the trigger asks
+        assertThat(restarted.stableExecutionId(1L)).isEqualTo(triggered);
+        // Ran before the restart, so only the history has it
+        assertThat(restarted.findSpringBatchId(2L)).isEmpty();
+        assertThat(restarted.getExecution(2L).orElseThrow().getJobName()).isEqualTo("Earlier");
+    }
+
+    @Test
     void concurrentJobsGetDistinctStableIds() {
         JobExecution execA = createJobExecution("JobA", 1L, BatchStatus.STARTED);
         JobExecution execB = createJobExecution("JobB", 2L, BatchStatus.STARTED);
@@ -591,6 +620,26 @@ class JsonBatchExecutionTrackerTest {
         JobExecution execution = createJobExecution(jobName, h2Id, BatchStatus.COMPLETED);
         tracker.beforeJob(execution);
         tracker.afterJob(execution);
+    }
+
+    @Test
+    void anIdGivenToATriggerDuringAnOutageNeverReplacesTheRunThatHasIt() throws Exception {
+        Path file = tempDir.resolve("batch-executions.json");
+        runJob("TestJob", 1L);
+        setReadable(file, false);
+        JsonBatchExecutionTracker restarted = trackerWith(Clock.system(TORONTO));
+        JobExecution execution = createJobExecution("TestJob", 1L, BatchStatus.FAILED);
+        execution.setStartTime(execution.getStartTime().plusHours(1));
+        // Nothing has been read since the restart, so this is an id the file already holds
+        assertThat(restarted.stableExecutionId(1L)).isEqualTo(1L);
+        restarted.beforeJob(execution);
+
+        setReadable(file, true);
+        restarted.afterJob(execution);
+
+        assertThat(trackerWith(Clock.system(TORONTO)).getExecutionHistory("TestJob", 10))
+                .extracting(BatchExecutionSummary::getExecutionId, BatchExecutionSummary::getStatus)
+                .containsExactly(tuple(2L, "FAILED"), tuple(1L, "COMPLETED"));
     }
 
     private static void setReadable(Path file, boolean readable) throws IOException {

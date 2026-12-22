@@ -118,6 +118,46 @@ class BatchJobResolverTest {
     }
 
     // =========================================================================
+    // batchJob
+    // =========================================================================
+
+    @Nested
+    @DisplayName("batchJob")
+    class BatchJobTests {
+
+        @Test
+        @DisplayName("should show a run since the last restart live, under the id asked for")
+        void shouldReturnLiveExecution() {
+            when(monitoringService.getLiveExecution(148)).thenReturn(Optional.of(createJobExecution(1L, "ComicDownloadJob", BatchStatus.STARTED)));
+            when(monitoringService.getStableExecutionId(1L)).thenReturn(148L);
+
+            var job = createResolver(List.of()).batchJob(148);
+
+            assertThat(job.executionId()).isEqualTo(148L);
+            assertThat(job.jobName()).isEqualTo("ComicDownloadJob");
+        }
+
+        @Test
+        @DisplayName("should find an older run in the history")
+        void shouldReturnStoredExecution() {
+            when(monitoringService.getLiveExecution(42)).thenReturn(Optional.empty());
+            when(monitoringService.getExecutionSummary(42))
+                    .thenReturn(Optional.of(BatchExecutionSummary.builder().executionId(42L).jobName("ComicBackfillJob").status("COMPLETED").build()));
+
+            var job = createResolver(List.of()).batchJob(42);
+
+            assertThat(job.executionId()).isEqualTo(42L);
+            assertThat(job.jobName()).isEqualTo("ComicBackfillJob");
+        }
+
+        @Test
+        @DisplayName("should return null for an unknown id")
+        void shouldReturnNullForUnknownId() {
+            assertThat(createResolver(List.of()).batchJob(999)).isNull();
+        }
+    }
+
+    // =========================================================================
     // batchJobLog
     // =========================================================================
 
@@ -174,13 +214,29 @@ class BatchJobResolverTest {
 
             JobExecution execution = createJobExecution(1L, "ComicDownloadJob", BatchStatus.STARTED);
             when(monitoringService.getJobExecution(1L)).thenReturn(execution);
+            when(monitoringService.getStableExecutionId(1L)).thenReturn(148L);
 
             var resolver = createResolver(List.of(comicDownloadScheduler));
             TriggerBatchJobPayload result = resolver.triggerJob("ComicDownloadJob", null);
 
             assertThat(result.errors()).isEmpty();
             assertThat(result.batchJob()).isNotNull();
+            assertThat(result.batchJob().executionId()).isEqualTo(148L);
             assertThat(result.batchJob().jobName()).isEqualTo("ComicDownloadJob");
+        }
+
+        @Test
+        @DisplayName("a run still waiting for its thread has a start time, which the schema requires")
+        void shouldGiveAQueuedRunAStartTime() {
+            when(comicDownloadScheduler.getJobName()).thenReturn("ComicDownloadJob");
+            when(comicDownloadScheduler.triggerManually(anyMap())).thenReturn(1L);
+            JobExecution execution = createJobExecution(1L, "ComicDownloadJob", BatchStatus.STARTING);
+            execution.setStartTime(null);
+            when(monitoringService.getJobExecution(1L)).thenReturn(execution);
+
+            TriggerBatchJobPayload result = createResolver(List.of(comicDownloadScheduler)).triggerJob("ComicDownloadJob", null);
+
+            assertThat(result.batchJob().startTime()).isNotNull();
         }
 
         @Test

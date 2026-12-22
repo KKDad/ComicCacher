@@ -33,6 +33,8 @@ class HealthResolverIT extends AbstractHttpGraphQlIntegrationTest {
                     uptime
                     buildInfo {
                         version
+                        gitCommit
+                        gitBranch
                     }
                     systemResources {
                         availableProcessors
@@ -72,6 +74,8 @@ class HealthResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .execute()
                 .errors().verify()
                 .path("health.status").entity(String.class).satisfies(status -> assertThat(status).isNotEmpty())
+                .path("health.buildInfo.gitCommit").entity(String.class).satisfies(commit -> assertThat(commit).isNotBlank())
+                .path("health.buildInfo.gitBranch").entity(String.class).satisfies(branch -> assertThat(branch).isNotBlank())
                 .path("health.systemResources.availableProcessors").entity(Integer.class).satisfies(p -> assertThat(p).isGreaterThan(0));
     }
 

@@ -13,6 +13,7 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.engine.management.ManagementFacade;
 import org.stapledon.metrics.dto.CombinedMetricsData;
 import org.stapledon.metrics.dto.CombinedMetricsData.ComicCombinedMetrics;
+import org.stapledon.metrics.dto.YearlyStorageMetrics;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,7 +37,8 @@ class CombinedMetricsTypeResolverTest {
 
         Map<String, ComicCombinedMetrics> perComic = new LinkedHashMap<>();
         perComic.put("MotherGoose&Grimm", ComicCombinedMetrics.builder().comicName("Mother Goose & Grimm").imageCount(149).accessCount(6).build());
-        perComic.put("Garfield", ComicCombinedMetrics.builder().comicName("Garfield").imageCount(3).build());
+        perComic.put("Garfield", ComicCombinedMetrics.builder().comicName("Garfield").imageCount(3)
+                .yearlyStorage(Map.of("2023", YearlyStorageMetrics.builder().storageBytes(500).imageCount(3).build())).build());
         // No configured comic: kept with a null id
         perComic.put("Retired Strip", ComicCombinedMetrics.builder().comicName("Retired Strip").accessCount(1).build());
         data = CombinedMetricsData.builder().perComicMetrics(perComic).build();
@@ -62,5 +64,12 @@ class CombinedMetricsTypeResolverTest {
                         tuple(7, "gocomics", "Mother Goose & Grimm", 6),
                         tuple(9, "comicskingdom", "Garfield", 0),
                         tuple(null, null, "Retired Strip", 1));
+    }
+
+    @Test
+    void yearlyBreakdownCarriesTheImageCountOfEachYear() {
+        ComicStorageMetricView garfield = resolver.storage(data).comics().get(1);
+
+        assertThat(new ComicStorageMetricTypeResolver().yearlyBreakdown(garfield)).containsExactly(Map.of("year", 2023, "bytes", 500.0, "imageCount", 3));
     }
 }

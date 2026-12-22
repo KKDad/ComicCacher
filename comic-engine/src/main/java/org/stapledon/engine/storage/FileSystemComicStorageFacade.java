@@ -7,13 +7,17 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
+import org.stapledon.common.config.CacheLayout;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicSaveData;
@@ -43,6 +47,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
 
     private static final String COMBINE_PATH = "%s/%s";
     private static final String AVATAR_FILE = "avatar.png";
+    private static final String DELETED_COMIC_PREFIX = "deleted-comic-";
     private static final int MIN_COMIC_WIDTH = 100;
     private static final int MIN_COMIC_HEIGHT = 50;
     private static final String EXCLUDED_SYNOLOGY_DIR = "@eaDir";
@@ -338,23 +343,32 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
         return file.exists();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The directory is first moved to {@code tmp/} in one step, so the comic is never left with only some of its strips. Files that then can't be deleted
+     * (the NAS owns its {@code @eaDir} folders) stay in {@code tmp/}, which nothing reads.
+     */
     @Override
     public boolean deleteComic(@lombok.NonNull ComicIdentifier comic) {
-
-        File directory = new File(String.format(COMBINE_PATH, getCacheRoot().toAbsolutePath(),
-                comic.getDirectoryName()));
-
-        if (!directory.exists()) {
-            log.warn("Comic directory does not exist for {}", comic.getName());
-            return false;
+        Path directory = getCacheRoot().resolve(comic.getDirectoryName());
+        if (Files.isDirectory(directory)) {
+            Path trash;
+            try {
+                Path tmp = Files.createDirectories(getCacheRoot().resolve(CacheLayout.TMP_DIRECTORY));
+                trash = Files.move(directory, tmp.resolve(DELETED_COMIC_PREFIX + comic.getId() + "-" + UUID.randomUUID()), StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException e) {
+                log.error("Failed to delete {}: its directory {} could not be moved", comic.getName(), directory, e);
+                return false;
+            }
+            if (!deleteDirectory(trash.toFile())) {
+                log.warn("Deleted {}, but some of its files could not be removed from {}; they are safe to delete by hand", comic.getName(), trash);
+            }
         }
-
-        boolean deleted = deleteDirectory(directory);
-        if (deleted) {
-            // Invalidate the in-memory index cache
-            comicIndexService.invalidateCache(comic.getId());
-        }
-        return deleted;
+        // Keyed by id, which a new comic may get again
+        comicIndexService.invalidateCache(comic.getId());
+        duplicateHashCacheService.invalidateCache(comic.getId());
+        return true;
     }
 
     private boolean deleteDirectory(File directory) {
@@ -363,14 +377,11 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
             for (File file : files) {
                 if (file.isDirectory()) {
                     deleteDirectory(file);
-                } else {
-                    if (!file.delete()) {
-                        log.error("Failed to delete file: {}", file.getAbsolutePath());
-                    }
+                } else if (!file.delete()) {
+                    log.debug("Could not delete {}", file.getAbsolutePath());
                 }
             }
         }
-
         return directory.delete();
     }
 

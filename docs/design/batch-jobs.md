@@ -49,6 +49,8 @@ Implements `JobExecutionListener`. Automatically captures execution data after e
 - Sets MDC context (`batchJobName`, `batchJobExecutionId`, `batchLogPath`) for structured logging
 - Provides query methods: `getLastExecution()`, `getExecutionHistory()`, `getExecutionHistoryForDateRange()`, `getExecution()`, `hasJobRunToday()`
 
+Execution IDs come from this file: one more than the highest so far. Spring Batch's own IDs live in an in-memory H2 database and start at 1 again after a restart, so the API never shows them; `stableExecutionId()` translates. Log lines tagged `job=` and `execution N` still carry Spring Batch's ID, and `Stable execution ID` in the first lines of a run links the two.
+
 Each execution is captured as a `BatchExecutionSummary` containing: execution ID, job name, status, exit code, start/end times, parameters, step summaries (`BatchStepSummary` with read/write/filter/skip/commit/rollback counts), and error messages.
 
 ### SchedulerStateService
@@ -177,17 +179,18 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 
 **Config class:** `ImageMetadataBackfillJobConfig`
 
-**Pattern:** Two tasklet steps: `imageBackfillStep` (streaming file walk) and `stripTextMigrationStep`.
+**Pattern:** Two tasklet steps: `imageBackfillStep` (file walk, comic by comic) and `stripTextMigrationStep`.
 
-- Walks the cache directory tree, filters for image files without metadata
+- Walks each configured comic's directory for image files without metadata. Skips the cache's own directories (`CacheLayout`) and `@eaDir` at any depth
+- Skips a directory that belongs to no configured comic, and logs its name. A sidecar is written only once, so one written without the comic would keep a wrong id after the comic is configured
 - Validates each image via `ImageValidationService`
 - Analyzes via `ImageAnalysisService` (color mode detection)
 - Saves metadata via `ImageMetadataRepository`
 - Processes up to `batchSize * 100` images per run (configurable via `batch.image-backfill.batch-size`, default 100)
-- Lazy-initializes a comic directory map from `ComicConfigurationService` for O(1) comic ID lookups
+- Reads the comics from `ComicConfigurationService` on every run, so comics added since startup are included
 - `stripTextMigrationStep` (`StripTextMigrationService`): for comics with source `xkcd`, a sidecar with a transcript and no alt text gets the text moved to `altText`. Local files only, and safe to repeat
 
-**Data source:** Filesystem walk of cache directory
+**Data source:** Filesystem walk of the comics' directories
 
 ### MetricsArchiveJob
 

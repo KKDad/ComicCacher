@@ -20,14 +20,19 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.HashMap;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.stapledon.common.config.CacheLayout;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicItem;
@@ -52,7 +57,7 @@ import org.stapledon.engine.storage.ImageMetadataRepository;
 @ConditionalOnProperty(name = "batch.image-backfill.enabled", havingValue = "true", matchIfMissing = true)
 public class ImageMetadataBackfillJobConfig {
 
-    private static final int UNKNOWN_COMIC_ID = 0;
+    private static final List<String> IMAGE_EXTENSIONS = List.of(".png", ".jpg", ".jpeg", ".gif", ".tif", ".tiff", ".bmp", ".webp");
 
     private final CacheProperties cacheProperties;
     private final ValidationService imageValidationService;
@@ -60,8 +65,6 @@ public class ImageMetadataBackfillJobConfig {
     private final ImageMetadataRepository imageMetadataRepository;
     private final ComicConfigurationService comicConfigurationService;
     private final StripTextMigrationService stripTextMigrationService;
-
-    private final Map<String, ComicItem> comicDirectoryMap = new HashMap<>();
 
     @Value("${batch.image-backfill.batch-size:100}")
     private int batchSize;
@@ -72,29 +75,9 @@ public class ImageMetadataBackfillJobConfig {
     @Value("${batch.timezone}")
     private String timezone;
 
-    private volatile boolean initialized;
-
     private static final List<JobParameterDefinition> IMAGE_BACKFILL_PARAMETERS = List.of(
             new JobParameterDefinition("batchSize", "Batch Size", "INTEGER", false, "100", null)
     );
-
-    /**
-     * Lazily initializes the comic directory map on first use. Avoids blocking application startup.
-     */
-    private void ensureInitialized() {
-        if (!initialized) {
-            synchronized (comicDirectoryMap) {
-                if (!initialized) {
-                    comicConfigurationService.loadComicConfig().getItems().values().forEach(comic -> {
-                        String dirName = ComicIdentifier.from(comic).getDirectoryName();
-                        comicDirectoryMap.put(dirName.toLowerCase(), comic);
-                    });
-                    initialized = true;
-                    log.info("Initialized comic directory map with {} entries", comicDirectoryMap.size());
-                }
-            }
-        }
-    }
 
     /**
      * Scheduler for ImageMetadataBackfillJob - runs daily at configured cron time. Triggered by SchedulerTriggers component.
@@ -143,8 +126,8 @@ public class ImageMetadataBackfillJobConfig {
     }
 
     /**
-     * Tasklet that performs the actual image metadata backfill. Uses streaming to avoid loading all file paths into memory. Accepts an optional "batchSize" job parameter to override the
-     * configured batch size.
+     * Tasklet that performs the actual image metadata backfill, comic by comic. A directory that belongs to no configured comic is skipped: its sidecars would be
+     * written with a wrong id, and never again once the comic is configured. Accepts an optional "batchSize" job parameter to override the configured batch size.
      */
     @Bean
     @StepScope
@@ -164,35 +147,29 @@ public class ImageMetadataBackfillJobConfig {
                 log.warn("Cache directory does not exist or is not a directory: {}", cacheRoot.getAbsolutePath());
                 return RepeatStatus.FINISHED;
             }
-            int[] counters = {0, 0, 0}; // processed, successful, failed
-
-            try (Stream<Path> paths = Files.walk(cacheRoot.toPath())) {
-                paths.filter(Files::isRegularFile).filter(this::isImageFile).filter(path -> !"avatar.png".equals(path.getFileName().toString()))
-                        .filter(path -> !imageMetadataRepository.metadataExists(path.toString())).limit(maxToProcess).forEach(path -> {
-                            try {
-                                backfillImageMetadata(path.toFile());
-                                counters[1]++;
-                            } catch (Exception e) {
-                                counters[2]++;
-                                log.error("Failed to backfill metadata for {}", path.toAbsolutePath(), e);
-                            }
-
-                            counters[0]++;
-
-                            // Log progress every batch
-                            if (counters[0] % effectiveBatchSize == 0) {
-                                log.info("Progress: {} images processed ({} successful, {} failed)", counters[0], counters[1], counters[2]);
-                            }
-                        });
+            Progress progress = new Progress(effectiveBatchSize, maxToProcess);
+            Map<String, ComicItem> comicsByDirectory = comicsByDirectory();
+            List<String> unmatched = new ArrayList<>();
+            for (Path directory : comicDirectories(cacheRoot.toPath())) {
+                String name = directory.getFileName().toString();
+                ComicItem comic = comicsByDirectory.get(name.toLowerCase());
+                if (comic == null) {
+                    unmatched.add(name);
+                } else if (!progress.limitReached()) {
+                    backfillComic(directory, comic, progress);
+                }
+            }
+            if (!unmatched.isEmpty()) {
+                log.info("Skipped {} directories that belong to no configured comic: {}", unmatched.size(), unmatched);
             }
 
-            if (counters[0] == 0) {
+            if (progress.processed == 0) {
                 log.info("Image metadata backfill: no images without metadata found");
             } else {
                 long duration = System.currentTimeMillis() - startTime;
-                log.info("Image metadata backfill complete. Processed {} images in {}ms ({} successful, {} failed)", counters[0], duration, counters[1], counters[2]);
+                log.info("Image metadata backfill complete. Processed {} images in {}ms ({} successful, {} failed)", progress.processed, duration, progress.successful, progress.failed);
 
-                if (counters[0] >= maxToProcess) {
+                if (progress.limitReached()) {
                     log.info("Reached max limit of {} images per run. More images may need processing.", maxToProcess);
                 }
             }
@@ -202,72 +179,99 @@ public class ImageMetadataBackfillJobConfig {
     }
 
     /**
-     * Checks if a path is an image file based on extension.
+     * The configured comics by directory name in lower case. Read on every run, so a comic added since startup is found.
      */
-    private boolean isImageFile(Path path) {
+    private Map<String, ComicItem> comicsByDirectory() {
+        return comicConfigurationService.loadComicConfig().getItems().values().stream()
+                .collect(Collectors.toMap(comic -> ComicIdentifier.from(comic).getDirectoryName().toLowerCase(), Function.identity(), (first, _) -> first));
+    }
+
+    private static List<Path> comicDirectories(Path cacheRoot) throws IOException {
+        try (Stream<Path> entries = Files.list(cacheRoot)) {
+            return entries.filter(entry -> CacheLayout.isComicDirectory(entry.getFileName().toString())).filter(Files::isDirectory).sorted().toList();
+        }
+    }
+
+    /**
+     * Writes the missing sidecars of one comic, until the run's limit is reached. The NAS keeps its own thumbnails in an {@code @eaDir} at every level.
+     */
+    private void backfillComic(Path directory, ComicItem comic, Progress progress) throws IOException {
+        Files.walkFileTree(directory, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attributes) {
+                return CacheLayout.SYNOLOGY_INDEX_DIRECTORY.equals(dir.getFileName().toString()) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+                if (isStripImage(file) && !imageMetadataRepository.metadataExists(file.toString())) {
+                    try {
+                        backfillImageMetadata(file, comic);
+                        progress.add(true);
+                    } catch (Exception e) {
+                        log.error("Failed to backfill metadata for {}", file.toAbsolutePath(), e);
+                        progress.add(false);
+                    }
+                }
+                return progress.limitReached() ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    /** How far a run has come. */
+    @RequiredArgsConstructor
+    private static final class Progress {
+        private final int batchSize;
+        private final int limit;
+        private int processed;
+        private int successful;
+        private int failed;
+
+        private void add(boolean success) {
+            processed++;
+            if (success) {
+                successful++;
+            } else {
+                failed++;
+            }
+            if (processed % batchSize == 0) {
+                log.info("Progress: {} images processed ({} successful, {} failed)", processed, successful, failed);
+            }
+        }
+
+        private boolean limitReached() {
+            return processed >= limit;
+        }
+    }
+
+    /**
+     * True for an image that isn't the comic's avatar.
+     */
+    private static boolean isStripImage(Path path) {
         String fileName = path.getFileName().toString().toLowerCase();
-        return fileName.endsWith(".png") || fileName.endsWith(".jpg") || fileName.endsWith(".jpeg") || fileName.endsWith(".gif") || fileName.endsWith(".tif") || fileName.endsWith(".tiff")
-                || fileName.endsWith(".bmp") || fileName.endsWith(".webp");
+        return !"avatar.png".equals(fileName) && IMAGE_EXTENSIONS.stream().anyMatch(fileName::endsWith);
     }
 
     /**
      * Backfills metadata for a single image file.
      */
-    private void backfillImageMetadata(File imageFile) throws IOException {
-        // Read the image file
-        byte[] imageData = Files.readAllBytes(imageFile.toPath());
+    private void backfillImageMetadata(Path imageFile, ComicItem comic) throws IOException {
+        byte[] imageData = Files.readAllBytes(imageFile);
 
-        // Validate the image
         ImageValidationResult validation = imageValidationService.validate(imageData);
         if (!validation.isValid()) {
-            log.warn("Skipping invalid image during backfill: {} - {}", imageFile.getAbsolutePath(), validation.getErrorMessage());
+            log.warn("Skipping invalid image during backfill: {} - {}", imageFile.toAbsolutePath(), validation.getErrorMessage());
             return;
         }
 
-        // Normalize paths to absolute for comparison
-        Path rootPath = Paths.get(cacheProperties.getLocation()).toAbsolutePath().normalize();
-        Path filePath = imageFile.toPath().toAbsolutePath().normalize();
+        String path = imageFile.toAbsolutePath().toString();
+        ImageMetadata metadata = imageAnalysisService.analyzeImage(comic.getId(), comic.getName(), imageData, path, validation, null);
 
-        if (!filePath.startsWith(rootPath)) {
-            log.warn("Image file {} is not under cache root {}", filePath, rootPath);
-            return;
+        // Returns false if the metadata is invalid (UNKNOWN format, 0 dimensions, etc.)
+        if (!imageMetadataRepository.saveMetadata(metadata)) {
+            throw new IOException(String.format("Metadata validation failed for %s: format=%s, dimensions=%dx%d, size=%d", imageFile.getFileName(), metadata.getFormat(),
+                    metadata.getWidth(), metadata.getHeight(), metadata.getSizeInBytes()));
         }
-
-        // Identify comic from path using NIO
-        Path relativePath = rootPath.relativize(filePath);
-
-        // Expected format: ComicName/Year/Date.png
-        if (relativePath.getNameCount() < 1) {
-            log.warn("Cannot determine comic name from path: {}", relativePath);
-            return;
-        }
-
-        String comicDirName = relativePath.getName(0).toString();
-
-        int comicId = UNKNOWN_COMIC_ID;
-        String comicName = comicDirName;
-
-        // O(1) Lookup after lazy init
-        ensureInitialized();
-        ComicItem comicItem = comicDirectoryMap.get(comicDirName.toLowerCase());
-        if (comicItem != null) {
-            comicId = comicItem.getId();
-            comicName = comicItem.getName();
-        }
-
-        // Analyze and create metadata
-        ImageMetadata metadata = imageAnalysisService.analyzeImage(comicId, comicName, imageData, imageFile.getAbsolutePath(), validation, null);
-
-        // Save metadata - will return false if metadata is invalid
-        boolean saved = imageMetadataRepository.saveMetadata(metadata);
-        if (saved) {
-            log.debug("Backfilled metadata for: {}", imageFile.getAbsolutePath());
-        } else {
-            // Metadata was invalid (UNKNOWN format, 0 dimensions, etc.)
-            String error = String.format("Metadata validation failed for %s: format=%s, dimensions=%dx%d, size=%d", imageFile.getName(), metadata.getFormat(), metadata.getWidth(),
-                    metadata.getHeight(), metadata.getSizeInBytes());
-            log.error("Backfill failed for {}: {}", imageFile.getAbsolutePath(), error);
-            throw new IOException(error);
-        }
+        log.debug("Backfilled metadata for: {}", path);
     }
 }
