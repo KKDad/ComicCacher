@@ -16,7 +16,10 @@ import { ComicRetrievalPanel } from '@/components/retrieval-status/comic-retriev
 import { useResponsiveNav } from '@/hooks/use-responsive-nav';
 import { RetrievalFilters, type Filters } from '@/components/retrieval-status/retrieval-filters';
 import { compareNames } from '@/lib/sort';
-import { MAX_WINDOW, WINDOWS, bySeverity, needsAttention, type ComicHealth } from '@/components/retrieval-status/health';
+import { MAX_WINDOW, WINDOWS, bySeverity, isRunInProgress, needsAttention, type ComicHealth } from '@/components/retrieval-status/health';
+
+/** How often to reload while the daily download runs. Slower than the log: this reads every comic's results. */
+const RUNNING_POLL_MS = 15_000;
 
 /** Every comic by name, with the inactive ones (rows of blanks) at the end. */
 function byActiveThenName(a: ComicHealth, b: ComicHealth): number {
@@ -56,7 +59,11 @@ function RetrievalStatus() {
   const { layout } = useResponsiveNav();
   const mobile = layout === 'mobile';
 
-  const { data, isLoading, error } = useGetRetrievalHealthQuery({ days: MAX_WINDOW });
+  const { data, isLoading, error } = useGetRetrievalHealthQuery(
+    { days: MAX_WINDOW },
+    // Follows a run in progress, so the banner and an open log see it finish
+    { refetchInterval: (query) => (isRunInProgress(query.state.data?.retrievalHealth.lastRun) ? RUNNING_POLL_MS : false) },
+  );
   const health = data?.retrievalHealth;
 
   const sources = useMemo(() => health?.sources.map((s) => s.source) ?? [], [health]);

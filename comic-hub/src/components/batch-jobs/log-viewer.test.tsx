@@ -20,7 +20,20 @@ describe('LogViewer', () => {
     executionId: 42,
     jobName: 'ComicDownloadJob',
     jobLabel: 'Comic Download',
+    running: false,
   };
+
+  function mockLog(batchJobLog: string | null, refetch = vi.fn()) {
+    vi.mocked(useGetBatchJobLogQuery).mockReturnValue(mockQueryResult({ data: { batchJobLog }, isLoading: false, refetch }));
+  }
+
+  /** jsdom has no layout, so give the log block its sizes */
+  function sizeLog(scrollHeight: number, clientHeight: number) {
+    const pre = document.querySelector('pre')!;
+    Object.defineProperty(pre, 'scrollHeight', { configurable: true, value: scrollHeight });
+    Object.defineProperty(pre, 'clientHeight', { configurable: true, value: clientHeight });
+    return pre;
+  }
 
   it('renders title with job label and execution ID', () => {
     vi.mocked(useGetBatchJobLogQuery).mockReturnValue(mockQueryResult({ data: undefined, isLoading: false }));
@@ -55,8 +68,105 @@ describe('LogViewer', () => {
     renderWithProviders(<LogViewer {...defaultProps} open={false} />);
     expect(useGetBatchJobLogQuery).toHaveBeenCalledWith(
       { executionId: 42, jobName: 'ComicDownloadJob' },
-      { enabled: false },
+      { enabled: false, staleTime: 0, refetchInterval: false },
     );
+  });
+
+  it.each([
+    { running: true, search: '', refetchInterval: 3000 },
+    { running: true, search: 'INFO', refetchInterval: false },
+    { running: false, search: '', refetchInterval: false },
+  ])('polls every $refetchInterval when running=$running and searching for "$search"', async ({ running, search, refetchInterval }) => {
+    mockLog('INFO line');
+    renderWithProviders(<LogViewer {...defaultProps} running={running} />);
+    if (search) {
+      await userEvent.type(screen.getByLabelText('Search logs'), search);
+    }
+
+    expect(useGetBatchJobLogQuery).toHaveBeenLastCalledWith(
+      { executionId: 42, jobName: 'ComicDownloadJob' },
+      { enabled: true, staleTime: 0, refetchInterval },
+    );
+  });
+
+  it('fetches once more when the run finishes', () => {
+    const refetch = vi.fn();
+    mockLog('INFO line', refetch);
+    const { rerender } = renderWithProviders(<LogViewer {...defaultProps} running />);
+    expect(refetch).not.toHaveBeenCalled();
+
+    rerender(<LogViewer {...defaultProps} running={false} />);
+    rerender(<LogViewer {...defaultProps} running={false} />);
+
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refetch a finished log', () => {
+    const refetch = vi.fn();
+    mockLog('INFO line', refetch);
+    const { rerender, unmount } = renderWithProviders(<LogViewer {...defaultProps} />);
+    rerender(<LogViewer {...defaultProps} />);
+    unmount();
+
+    expect(refetch).not.toHaveBeenCalled();
+  });
+
+  it('follows the tail of a running log until the user scrolls up', () => {
+    mockLog('line 1');
+    const { rerender } = renderWithProviders(<LogViewer {...defaultProps} running />);
+    const pre = sizeLog(1000, 200);
+    const update = (content: string, running = true) => {
+      mockLog(content);
+      rerender(<LogViewer {...defaultProps} running={running} />);
+    };
+
+    update('line 1\nline 2');
+    expect(pre.scrollTop).toBe(1000);
+
+    pre.scrollTop = 300;
+    fireEvent.scroll(pre);
+    update('line 1\nline 2\nline 3');
+    expect(pre.scrollTop).toBe(300);
+
+    // Back within reach of the bottom: following again, including the final fetch after the run ends
+    pre.scrollTop = 780;
+    fireEvent.scroll(pre);
+    update('line 1\nline 2\nline 3\nline 4', false);
+    expect(pre.scrollTop).toBe(1000);
+  });
+
+  it('leaves a finished log at the top', () => {
+    mockLog('line 1');
+    const { rerender } = renderWithProviders(<LogViewer {...defaultProps} />);
+    const pre = sizeLog(1000, 200);
+
+    mockLog('line 1\nline 2');
+    rerender(<LogViewer {...defaultProps} />);
+
+    expect(pre.scrollTop).toBe(0);
+  });
+
+  it('marks a running log, and says updates pause while searching', async () => {
+    mockLog('INFO line');
+    renderWithProviders(<LogViewer {...defaultProps} running />);
+    expect(screen.getByText('Running…')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Search logs'), 'INFO');
+
+    expect(screen.getByText('Running… (updates paused while searching)')).toBeInTheDocument();
+  });
+
+  it('has no running marker on a finished log', () => {
+    mockLog('INFO line');
+    renderWithProviders(<LogViewer {...defaultProps} />);
+    expect(screen.queryByText(/Running…/)).not.toBeInTheDocument();
+  });
+
+  it('waits for output while a running job has written nothing', () => {
+    mockLog(null);
+    renderWithProviders(<LogViewer {...defaultProps} running />);
+    expect(screen.getByText('Waiting for log output…')).toBeInTheDocument();
+    expect(screen.queryByText('No logs available for this execution')).not.toBeInTheDocument();
   });
 
   it('shows search bar when log content is present', () => {

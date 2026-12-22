@@ -1,14 +1,5 @@
 # ComicCacher TODO
 
-## Show a batch job's log while it's running
-
-- "View Logs" on a RUNNING execution says "No logs available for this execution". The per-execution file (`batch-logs/{jobName}/{jobName}-{date}-{hash}.log`) is written from the start banner on, but `JsonBatchExecutionTracker` only records `logFileName` in `afterJob`. Until the job ends, `batchJobLog` finds no file name and returns null
-- Record `logFileName` in the STARTED entry `beforeJob` writes (the name is already chosen there for the `batchLogPath` MDC key), and keep it when `afterJob` updates the entry in place
-- `LogViewer` fetches once when it opens. While the execution is `STARTED`/`STARTING`, poll `GetBatchJobLog` (3s, like the batch-jobs page's `refetchInterval`), stop once it finishes, follow the tail unless the user has scrolled up or is searching, and show a "Running…" marker in the header
-- `batchJobLog` returns the whole file each time. Fine for today's sizes; if a long backfill log makes polling heavy, add an offset argument and return only the new bytes
-- Check that lines from the per-source download pool and the manual-launch executor (both use `MdcTaskDecorator`) reach the file mid-run, not only the job thread's. Add tests: tracker writes `logFileName` on start, resolver returns a partial log, viewer polls only while running
-- Priority: Medium-High. Today the only way to watch a long run (backfill, a manual retrieval) is `utils/logs.sh` on the host, and the data is already on disk
-
 ## Fetch page data on the server instead of after hydration
 
 - Most signed-in pages are `'use client'` and fetch through TanStack Query after the JavaScript loads: `comics`, `comics/[id]`, `metrics`, `retrieval-status`, `batch-jobs`, `preferences`, `sources`, `read` and `comics/[id]/read` (the dashboard home is a server page that renders only `DashboardClient`). A first load goes HTML with skeleton → JS → `/api/graphql` → backend, one step after another, and `loading.tsx` only covers `getSession()`

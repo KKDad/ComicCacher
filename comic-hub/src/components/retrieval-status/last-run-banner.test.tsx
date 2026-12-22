@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DayOutcome } from '@/generated/graphql';
+import { DayOutcome, type BatchStatusEnum } from '@/generated/graphql';
 import { comic, days, health, TARGET_DATE } from '@/test/retrieval-health';
 import { LastRunBanner } from './last-run-banner';
 
 vi.mock('@/components/batch-jobs/log-viewer', () => ({
-  LogViewer: ({ open, executionId }: { open: boolean; executionId: number }) =>
-    open ? <div>log for {executionId}</div> : null,
+  LogViewer: ({ open, executionId, running }: { open: boolean; executionId: number; running: boolean }) =>
+    open ? <div>log for {executionId}{running && ', still running'}</div> : null,
 }));
 
 describe('LastRunBanner', () => {
@@ -32,6 +32,19 @@ describe('LastRunBanner', () => {
     await userEvent.click(screen.getByRole('button', { name: /view log/i }));
 
     expect(screen.getByText('log for 42')).toBeInTheDocument();
+  });
+
+  it.each([
+    { status: 'STARTING', text: 'log for 42, still running' },
+    { status: 'STARTED', text: 'log for 42, still running' },
+    { status: 'FAILED', text: 'log for 42' },
+  ])('tells the log viewer whether a $status run is going', async ({ status, text }) => {
+    const lastRun = { ...health().lastRun!, status: status as BatchStatusEnum };
+    render(<LastRunBanner targetDate={TARGET_DATE} lastRun={lastRun} comics={comics} />);
+
+    await userEvent.click(screen.getByRole('button', { name: /view log/i }));
+
+    expect(screen.getByText(text)).toBeInTheDocument();
   });
 
   it('says when the daily download has never run', () => {

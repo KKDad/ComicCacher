@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
@@ -271,6 +272,30 @@ class JsonBatchExecutionTrackerTest {
             torontoTracker.beforeJob(createJobExecution("TestJob", 1L, BatchStatus.STARTED));
 
             assertThat(MDC.get("batchLogPath")).startsWith("TestJob/TestJob-20260928-");
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void theLogFileNameIsStoredAtStartAndKeptAtTheEnd(boolean logPathLost) {
+        JobExecution execution = createJobExecution("TestJob", 1L, BatchStatus.STARTED);
+        try {
+            tracker.beforeJob(execution);
+            String started = tracker.getLastExecution("TestJob").orElseThrow().getLogFileName();
+            assertThat(started).isEqualTo(MDC.get("batchLogPath").substring("TestJob/".length()) + ".log");
+
+            if (logPathLost) {
+                MDC.remove("batchLogPath");
+            }
+            execution.setStatus(BatchStatus.COMPLETED);
+            execution.setEndTime(LocalDateTime.now());
+            tracker.afterJob(execution);
+
+            assertThat(tracker.getExecutionHistory("TestJob", 10)).singleElement()
+                    .extracting(BatchExecutionSummary::getStatus, BatchExecutionSummary::getLogFileName)
+                    .containsExactly("COMPLETED", started);
         } finally {
             MDC.clear();
         }
