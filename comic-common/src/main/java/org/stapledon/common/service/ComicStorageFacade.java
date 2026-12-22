@@ -2,6 +2,7 @@ package org.stapledon.common.service;
 
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicSaveData;
+import org.stapledon.common.dto.FolderMoveResult;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.SaveResult;
 
@@ -68,6 +69,12 @@ public interface ComicStorageFacade {
      * when the comic could not be removed, in which case all of it is still there.
      */
     boolean deleteComic(ComicIdentifier comic);
+
+    /**
+     * Moves a renamed comic's folder, strips and all, from the name it had to the name it has now. The caller holds off writes to the folder meanwhile.
+     * A folder already under the new name is left alone: with one under the old name too, nothing is moved.
+     */
+    FolderMoveResult moveComicFolder(ComicIdentifier from, ComicIdentifier to);
 
     Path getCacheRoot();
 

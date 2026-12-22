@@ -8,8 +8,10 @@ import org.springframework.stereotype.Component;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -20,6 +22,7 @@ import org.stapledon.common.config.CacheLayout;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicSaveData;
+import org.stapledon.common.dto.FolderMoveResult;
 import org.stapledon.common.dto.DuplicateValidationResult;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.ImageMetadata;
@@ -368,6 +371,37 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
         stripNumberIndexService.invalidateCache(comic.getId());
         duplicateHashCacheService.invalidateCache(comic.getId());
         return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public FolderMoveResult moveComicFolder(@lombok.NonNull ComicIdentifier from, @lombok.NonNull ComicIdentifier to) {
+        Path source = getCacheRoot().resolve(from.getDirectoryName());
+        Path target = getCacheRoot().resolve(to.getDirectoryName());
+        FolderMoveResult result = FolderMoveResult.NO_FOLDER;
+        try {
+            // Not Files.isDirectory: a folder that can't be looked at must not pass for a missing one
+            if (Files.readAttributes(source, BasicFileAttributes.class).isDirectory()) {
+                // The same file when only the capitals differ on a file system that ignores them
+                if (Files.exists(target) && !Files.isSameFile(source, target)) {
+                    return FolderMoveResult.TARGET_TAKEN;
+                }
+                Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+                log.info("Moved the folder of renamed comic {} from {} to {}", to.getName(), source, target);
+                result = FolderMoveResult.MOVED;
+            }
+        } catch (NoSuchFileException _) {
+            log.debug("No folder {} to move for {}", source, to.getName());
+        } catch (IOException e) {
+            log.error("Failed to move the folder of {} from {} to {}", from.getName(), source, target, e);
+            return FolderMoveResult.FAILED;
+        }
+        comicIndexService.invalidateCache(from.getId());
+        stripNumberIndexService.invalidateCache(from.getId());
+        duplicateHashCacheService.invalidateCache(from.getId());
+        return result;
     }
 
     private boolean deleteDirectory(File directory) {

@@ -37,7 +37,11 @@ public class StripNumberIndexService {
     private final Gson gson;
     private final CacheProperties cacheProperties;
 
-    private final Map<Integer, Set<Integer>> cache = new ConcurrentHashMap<>();
+    // Keyed by index file as well as id: whatever still asks under a renamed comic's old name then can't leave an empty set for the new one
+    private record CacheKey(int comicId, Path file) {
+    }
+
+    private final Map<CacheKey, Set<Integer>> cache = new ConcurrentHashMap<>();
     private final Map<Path, JsonStateFile<int[]>> indexFiles = new ConcurrentHashMap<>();
     private final Map<Integer, ReentrantLock> comicLocks = new ConcurrentHashMap<>();
 
@@ -52,7 +56,7 @@ public class StripNumberIndexService {
      */
     public Set<Integer> getDownloadedStripNumbers(int comicId, String comicName) {
         JsonStateFile<int[]> indexFile = getIndexFile(comicId, comicName);
-        return cache.compute(comicId, (id, cached) -> {
+        return cache.compute(new CacheKey(comicId, getIndexPath(comicId, comicName)), (_, cached) -> {
             if (cached != null && !indexFile.isUnreadable()) {
                 return cached;
             }
@@ -102,8 +106,11 @@ public class StripNumberIndexService {
     }
 
     private JsonStateFile<int[]> getIndexFile(int comicId, String comicName) {
-        Path path = NfsFileOperations.resolvePath(cacheProperties.getLocation(), new ComicIdentifier(comicId, comicName).getDirectoryName(), INDEX_FILENAME);
-        return indexFiles.computeIfAbsent(path, file -> new JsonStateFile<>(file, json -> gson.fromJson(json, int[].class)));
+        return indexFiles.computeIfAbsent(getIndexPath(comicId, comicName), file -> new JsonStateFile<>(file, json -> gson.fromJson(json, int[].class)));
+    }
+
+    private Path getIndexPath(int comicId, String comicName) {
+        return NfsFileOperations.resolvePath(cacheProperties.getLocation(), new ComicIdentifier(comicId, comicName).getDirectoryName(), INDEX_FILENAME);
     }
 
     /**
@@ -113,7 +120,7 @@ public class StripNumberIndexService {
         ReentrantLock lock = getLock(comicId);
         lock.lock();
         try {
-            cache.remove(comicId);
+            cache.keySet().removeIf(key -> key.comicId() == comicId);
         } finally {
             lock.unlock();
         }
