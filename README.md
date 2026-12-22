@@ -61,6 +61,7 @@ Reading a four-panel strip online usually means autoplay video, cookie banners, 
 | [Freefall](https://freefall.purrsia.com) | 1 |
 | [xkcd](https://xkcd.com) | 1 |
 | [Kevin and Kell](https://www.kevinandkell.com) | 1 |
+| [Questionable Content](https://www.questionablecontent.net) | 1 |
 
 Adding a source means writing a downloader strategy; see [downloader strategies](docs/design/downloader-strategies.md).
 

@@ -106,14 +106,14 @@ Date-based comics publish one strip per calendar date. The download request carr
 Strip-number-based comics are addressed by a sequential integer. The actual publication date is discovered from the page content after fetching. Backfill walks a strip-number range.
 
 **Interface:** `IndexedComicDownloaderStrategy`
-**Sources:** Freefall, xkcd
+**Sources:** Freefall, Questionable Content, xkcd
 
 Key differences from daily comics:
 
 | Concern | Daily | Indexed |
 |---------|-------|---------|
 | Addressing | `LocalDate` | Strip number (`int`) |
-| Date discovery | Known before download | Parsed from page after download |
+| Date discovery | Known before download | Read from the page or image response after download |
 | Backfill iteration | Date range | Strip-number range |
 | Download method | `downloadComic(request)` | `downloadLatestStrip(comic)` / `downloadStrip(comic, stripNumber)` |
 | Result metadata | Date from request, plus any strip text | Date and strip number from page, plus any strip text |
@@ -127,6 +127,7 @@ The root abstract class providing shared infrastructure for all strategies:
 - **`downloadAvatar()`** — Template method: calls the abstract `downloadAvatarImage()`, validates the result, returns `Optional<byte[]>`.
 - **`validateImage()`** — Delegates to `ValidationService` for null/empty/decode/dimension checks.
 - **`downloadImageData(url)`** — HTTP GET with the timeout from `DownloaderConstants` and the source's User-Agent from `UserAgentService`. Throws `RateLimitedException` on HTTP 429.
+- **`downloadImage(url)`** — the same GET, also returning the response's `Last-Modified` time, for a source whose pages carry no date.
 - **`DownloadedStrip`** — what every strategy returns for a strip: the image bytes and a `StripText` (comic-common) holding the transcript and alt (hover) text the source gave with it. `DownloadedStrip.imageOnly(bytes)` is a strip with no text.
 
 #### Strip text
@@ -139,6 +140,7 @@ The root abstract class providing shared infrastructure for all strategies:
 | Comics Kingdom | — | — (the page has none) |
 | Freefall | From the page | — |
 | Kevin and Kell | — | — (only the image is fetched) |
+| Questionable Content | — | — |
 | xkcd | The JSON's `transcript`, which only older strips fill | The JSON's `alt` |
 
 ### AbstractDailyDownloaderStrategy
@@ -228,6 +230,7 @@ Additional facade methods for indexed comics:
 | `freefall` | `FreefallDownloaderStrategy` | Indexed | Jsoup | `<img>` tag matching strip number |
 | `xkcd` | `XkcdDownloaderStrategy` | Indexed | JSON API (via Jsoup) | `img` in `info.0.json` |
 | `kevinandkell` | `KevinAndKellDownloaderStrategy` | Daily | Plain HTTP | Image URL built from the date |
+| `questionablecontent` | `QuestionableContentDownloaderStrategy` | Indexed | Jsoup | `img#strip` on the strip's page |
 
 ### FreefallDownloaderStrategy Details
 
@@ -245,6 +248,13 @@ Freefall is the first indexed comic source. Notable implementation details:
 - **Gaps:** a date with no strip answers HTTP 404, so `UNAVAILABLE`.
 - **Pacing:** 10–12 s, for the `Crawl-delay: 10` in the site's robots.txt.
 - **Avatar:** the site's 32×32 icon (`/images/favicon.png`); it has no larger square art.
+
+### QuestionableContentDownloaderStrategy Details
+
+- **Pages:** the front page for the latest strip, `/view.php?comic={n}` for strip `n`. `img#strip` gives the image (`/comics/{n}.png`, sometimes `.jpg`), and the file name the strip number.
+- **Date:** no page carries one, so it is the image's `Last-Modified` time in `batch.timezone`. A response without the header is an error, never dated today. A strip the site uploads again gets the later date; if that day already has a strip, it isn't stored.
+- **First strip:** #79. Strips #1–78 were uploaded together and all carry 2004-01-30.
+- **Avatar:** the site's 180×180 touch icon.
 
 ### XkcdDownloaderStrategy Details
 

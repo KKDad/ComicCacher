@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.time.Instant;
 import java.util.Optional;
 
 import org.stapledon.common.dto.ImageValidationResult;
@@ -164,6 +165,19 @@ public abstract class AbstractComicDownloaderStrategy implements ComicDownloader
      * @throws HttpStatusException for any other non-2xx answer, so callers can see the status
      */
     protected byte[] downloadImageData(String imageUrl) throws IOException {
+        return downloadImage(imageUrl).data();
+    }
+
+    /**
+     * An image and when the server says its file was last changed (its {@code Last-Modified} header), if it says.
+     */
+    protected record FetchedImage(byte[] data, Optional<Instant> lastModified) {
+    }
+
+    /**
+     * Downloads an image like {@link #downloadImageData}, also returning its {@code Last-Modified} time, for sources whose pages carry no date.
+     */
+    protected FetchedImage downloadImage(String imageUrl) throws IOException {
         long start = System.nanoTime();
         HttpURLConnection conn = (HttpURLConnection) URI.create(imageUrl).toURL().openConnection();
         conn.setRequestProperty("User-Agent", userAgentService.getUserAgent(source));
@@ -188,7 +202,8 @@ public abstract class AbstractComicDownloaderStrategy implements ComicDownloader
             try (InputStream in = conn.getInputStream()) {
                 byte[] data = in.readAllBytes();
                 bytes = data.length;
-                return data;
+                long modified = conn.getLastModified();
+                return new FetchedImage(data, modified > 0 ? Optional.of(Instant.ofEpochMilli(modified)) : Optional.empty());
             }
         } finally {
             conn.disconnect();
