@@ -115,6 +115,12 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class SchlockMercenaryDownloaderStrategy {
+        +fetchLatestStrip(comic) IndexedStripData
+        +fetchStrip(comic, stripNumber) IndexedStripData
+        +downloadAvatarImage(...) byte[]
+    }
+
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
     ComicDownloaderStrategy <|.. AbstractComicDownloaderStrategy
@@ -134,6 +140,7 @@ classDiagram
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- WildeLifeDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- GirlsWithSlingshotsDownloaderStrategy
+    AbstractIndexedDownloaderStrategy <|-- SchlockMercenaryDownloaderStrategy
 ```
 
 ## Two Comic Models
@@ -152,7 +159,7 @@ Date-based comics publish one strip per calendar date. The download request carr
 Strip-number-based comics are addressed by a sequential integer. The actual publication date is discovered from the source's response after fetching. Backfill walks a strip-number range.
 
 **Interface:** `IndexedComicDownloaderStrategy`
-**Sources:** Freefall, Questionable Content, xkcd, Wilde Life, Girls with Slingshots
+**Sources:** Freefall, Questionable Content, xkcd, Wilde Life, Girls with Slingshots, Schlock Mercenary
 
 Key differences from daily comics:
 
@@ -205,6 +212,7 @@ A strip with no image, or an invalid one, is `UNAVAILABLE` too. A failed result 
 | Kevin and Kell | — | — (only the image is fetched) |
 | Penny Arcade | — | — (the page has none) |
 | Questionable Content | — | — |
+| Schlock Mercenary | From the page | — |
 | SMBC | — | The image's title |
 | Wilde Life | — | The image's title |
 | xkcd | The JSON's `transcript`, which only older strips fill | The JSON's `alt` |
@@ -306,6 +314,7 @@ Additional facade methods for indexed comics:
 | `wildelife` | `WildeLifeDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the page the archive names |
 | `girlswithslingshots` | `GirlsWithSlingshotsDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the strip's page |
 | `ctrlaltdel` | `CtrlAltDelDownloaderStrategy` | Daily | Jsoup | The page's `/comic-image/` image |
+| `schlockmercenary` | `SchlockMercenaryDownloaderStrategy` | Indexed | Jsoup | The images in the date page's strip block, stacked |
 
 ### FreefallDownloaderStrategy Details
 
@@ -386,6 +395,14 @@ Both sites run on the ComicControl CMS, and `ComicControlPages` reads their page
 - **Image:** the page's `/comic-image/` image. The page's shown date must be the requested one.
 - **Schedule:** Monday, Wednesday and Friday, from 2002-10-23. Strips on other days (some Saturdays in the early years) are skipped.
 - **Avatar:** the site's touch icon.
+
+### SchlockMercenaryDownloaderStrategy Details
+
+- **Numbering:** the comic ran every day from 2000-06-12 to 2020-07-24, so strip `n` is the `n`th day (1 to 7348). It is indexed rather than dated because it has ended: a dated comic's backfill reaches back from today and would take the years since 2020 for a history horizon. The site's own `/strip/{n}/` image paths drift from the day count and aren't used.
+- **Page:** `https://www.schlockmercenary.com/{yyyy-MM-dd}`; only the images in `#strip-{date}` are taken, so a page showing another day is `UNAVAILABLE`.
+- **Images:** a day is one to four images (mostly Sundays), stacked top to bottom into one PNG by `VerticalImageStack`.
+- **Transcript:** the page's `.transcript` paragraphs, one per line.
+- **Avatar:** the 180×180 touch icon named by the home page.
 
 ### XkcdDownloaderStrategy Details
 

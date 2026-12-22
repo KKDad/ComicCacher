@@ -22,6 +22,7 @@ import org.stapledon.engine.downloader.GirlsWithSlingshotsDownloaderStrategy;
 import org.stapledon.engine.downloader.KevinAndKellDownloaderStrategy;
 import org.stapledon.engine.downloader.PennyArcadeDownloaderStrategy;
 import org.stapledon.engine.downloader.QuestionableContentDownloaderStrategy;
+import org.stapledon.engine.downloader.SchlockMercenaryDownloaderStrategy;
 import org.stapledon.engine.downloader.SmbcDownloaderStrategy;
 import org.stapledon.engine.downloader.WildeLifeDownloaderStrategy;
 import org.stapledon.engine.downloader.XkcdDownloaderStrategy;
@@ -37,6 +38,8 @@ class SingleComicSourceTest {
         LocalDate smbcStart = LocalDate.of(2002, 9, 5);
         LocalDate ctrlAltDelStart = LocalDate.of(2002, 10, 23);
         return Stream.of(
+                arguments(new SchlockMercenarySource(mock(SchlockMercenaryDownloaderStrategy.class)), true, "https://www.schlockmercenary.com/", List.of(),
+                        new SourceCatalogEntry("schlockmercenary", "Schlock Mercenary", "Howard Tayler", null, null), StartInfo.ofStripNumber(1)),
                 arguments(new CtrlAltDelSource(mock(CtrlAltDelDownloaderStrategy.class)), false, "https://cad-comic.com/comic/", MON_WED_FRI,
                         new SourceCatalogEntry("ctrlaltdel", "Ctrl+Alt+Del", "Tim Buckley", null, ctrlAltDelStart), StartInfo.ofDate(ctrlAltDelStart)),
                 arguments(new WildeLifeSource(mock(WildeLifeDownloaderStrategy.class)), true, "https://www.wildelifecomic.com/", List.of(),

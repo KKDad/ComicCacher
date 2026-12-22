@@ -116,8 +116,6 @@
 - **Sinfest** — https://www.sinfest.net (redirects to `sinfest.xyz`). **On hold:** its recent content isn't something we want to carry. The old strips were good, so an archive that stops at a cutoff date is an option
   - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell (`KevinAndKellDownloaderStrategy`)
   - robots.txt: `Crawl-delay: 10`
-- **Schlock Mercenary** — https://www.schlockmercenary.com. Science fiction, daily from 2000-06-12 until it ended in July 2020
-  - One page per date (`/{yyyy-MM-dd}`). The archive never grows, so it needs one full backfill and no daily download (see "Backfill single-comic sources quickly, then stop")
 - **ArcaMax** — https://www.arcamax.com/comics. A syndicate site with about 95 comics, including Garfield, Beetle Bailey and The Family Circus. Can be a 3rd source for as backup for images from oComics or Comics Kingdom.
 - **Oglaf** — https://www.oglaf.com. Fantasy comedy, mostly adults only. 
   - Pages are at a title (`/society/`), with a list at `/archive/`. 
