@@ -55,7 +55,6 @@ export function health(extra: Partial<RetrievalHealth> = {}): RetrievalHealth {
       jobName: 'ComicDownloadJob',
       status: 'COMPLETED',
       startTime: '2026-10-08T11:00:00Z',
-      endTime: '2026-10-08T11:05:00Z',
       durationMs: 300000,
     },
     sources: [{ source: 'gocomics', success: 2, unavailable: 0, rateLimited: 1, failed: 0 }],

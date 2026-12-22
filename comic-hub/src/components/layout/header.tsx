@@ -18,6 +18,7 @@ import {
 import { useUser } from '@/contexts/user-context';
 import { useLogout } from '@/hooks/use-auth';
 import { getGravatarUrl } from '@/lib/gravatar';
+import { initials } from '@/lib/initials';
 import { isOperator } from '@/lib/roles';
 import { Logo } from './logo';
 import { operationsNavItems } from './nav-items';
@@ -104,10 +105,6 @@ export function Header() {
     return () => { cancelled = true; };
   }, [user?.email]);
 
-  const initials = user?.displayName
-    ? user.displayName.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)
-    : 'U';
-
   return (
     <header className="fixed top-0 left-0 right-0 z-sticky bg-chrome border-b border-border">
       <div className="flex items-center justify-between gap-4 h-[var(--header-height)] px-4 lg:px-6">
@@ -146,7 +143,7 @@ export function Header() {
                 <Avatar className="h-8 w-8">
                   {gravatarUrl && <AvatarImage src={gravatarUrl} alt="" />}
                   <AvatarFallback className="bg-primary text-primary-foreground">
-                    {initials}
+                    {user?.displayName ? initials(user.displayName) : 'U'}
                   </AvatarFallback>
                 </Avatar>
               </Button>

@@ -3,7 +3,6 @@
 fragment SourceComicFields on Comic {
   id
   name
-  source
   sourceIdentifier
   enabled
   active
@@ -11,9 +10,7 @@ fragment SourceComicFields on Comic {
   avatarAvailable
   avatarPending
   oldest
-  newest
   firstStripNumber
-  lastStripNumber
   sourceStartDate
   startSource
   startPending
@@ -27,13 +24,10 @@ query GetSources {
     displayName
     kind
     hasCatalog
-    catalogUrl
-    canDetectStart
     catalogCount
     configuredCount
     activeCount
     lastRefreshed
-    lastRefreshAttempt
     lastRefreshError
     refreshing
     settings {
@@ -67,7 +61,6 @@ query GetSourceCatalog($id: String!, $first: Int, $after: String) {
     lastRefreshError
     refreshing
     catalog(first: $first, after: $after) {
-      totalCount
       pageInfo {
         hasNextPage
         endCursor

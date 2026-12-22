@@ -1,6 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { SourceCatalogView, PAGE_SIZE } from './source-catalog-view';
+import { SourceCatalogView } from './source-catalog-view';
+import { PAGE_SIZE } from '@/hooks/use-catalog-filter';
 import { createMockUser, renderWithProviders } from '@/test/test-utils';
 import { mockCatalogSource, mockEntry, mockSourceComic } from '@/test/source-fixtures';
 import { useSourceCatalog } from '@/hooks/use-source-catalog';

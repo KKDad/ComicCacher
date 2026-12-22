@@ -9,9 +9,9 @@ import { Lightbox } from './lightbox';
 import { TodayEmptyState } from './today-empty-state';
 import { StripSkeleton } from '@/components/reader/strip-skeleton';
 import { useLightbox } from '@/hooks/use-lightbox';
+import { useReaderKeys } from '@/hooks/use-reader-keys';
 import { hasStripImage, toLightboxItems, type useGridReader } from '@/hooks/use-grid-reader';
 import { useGoBack } from '@/lib/navigation-history';
-import { isKeyHandledElsewhere } from '@/lib/reader-keys';
 import { READER_BAR_CLEARANCE } from '@/components/reader/reader-bar';
 
 const HEADER_HEIGHT = 56;
@@ -30,7 +30,6 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
   // The full-screen view steps through the comics that have an image
   const viewable = useMemo(() => comics.filter(hasStripImage), [comics]);
   const lightbox = useLightbox(viewable.length);
-  const isLightboxOpen = lightbox.isOpen;
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -54,44 +53,20 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
     scrollPaddingStart: HEADER_HEIGHT,
   });
 
-  // Keyboard navigation (bubble phase — lightbox captures first if open)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // The lightbox handles its own keys while it's open
-      if (isLightboxOpen || isKeyHandledElsewhere(e)) return;
-
-      switch (e.key) {
-        case 'ArrowLeft':
-          e.preventDefault();
-          goToPreviousDate();
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          goToNextDate();
-          break;
-        case 'Home':
-          e.preventDefault();
-          goToOldest();
-          break;
-        case 'End':
-          e.preventDefault();
-          goToToday();
-          break;
-        case 'r':
-        case 'R':
-          e.preventDefault();
-          goToRandom();
-          break;
-        case 'Escape':
-          e.preventDefault();
-          goBack();
-          break;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToPreviousDate, goToNextDate, goToToday, goToOldest, goToRandom, goBack, isLightboxOpen]);
+  // Keyboard navigation
+  const keys = useMemo(
+    () => ({
+      ArrowLeft: goToPreviousDate,
+      ArrowRight: goToNextDate,
+      Home: goToOldest,
+      End: goToToday,
+      r: goToRandom,
+      Escape: goBack,
+    }),
+    [goToPreviousDate, goToNextDate, goToOldest, goToToday, goToRandom, goBack],
+  );
+  // The lightbox handles its own keys while it's open
+  useReaderKeys(keys, !lightbox.isOpen);
 
   // Scroll to top when date changes
   useEffect(() => {

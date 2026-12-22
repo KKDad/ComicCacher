@@ -6,14 +6,25 @@ import {
   useAddComicFromCatalogMutation,
   useDetectComicStartMutation,
   useFetchComicAvatarMutation,
+  useGetComicQuery,
+  useGetComicsQuery,
+  useGetSourceCatalogQuery,
+  useGetSourcesQuery,
   useRefreshSourceCatalogMutation,
+  useSearchComicsQuery,
   useTriggerJobMutation,
   useUpdateSourceComicMutation,
   type UpdateComicInput,
 } from '@/generated/graphql';
 
-/** Query keys whose data a change to a source or comic makes stale. */
-const STALE_PREFIXES = ['GetSources', 'GetSourceCatalog', 'GetComics', 'GetComic', 'SearchComics'];
+/** Operations whose data a change to a source or comic makes stale: the first part of their keys, whatever the variables. */
+const STALE_PREFIXES = [
+  useGetSourcesQuery.getKey(),
+  useGetSourceCatalogQuery.getKey({ id: '' }),
+  useGetComicsQuery.getKey(),
+  useGetComicQuery.getKey({ id: 0 }),
+  useSearchComicsQuery.getKey({ query: '' }),
+].map(([operation]) => String(operation));
 
 /**
  * The Sources page's changes, each with its toast and a refresh of the source,

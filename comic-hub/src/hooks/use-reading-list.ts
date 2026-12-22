@@ -19,13 +19,11 @@ interface ReadingListComic {
 
 interface UseReadingListReturn {
   comics: ReadingListComic[];
-  previousComic: ReadingListComic | null;
-  nextComic: ReadingListComic | null;
   navigateToComic: (comicId: number) => void;
   isLoading: boolean;
 }
 
-export function useReadingList(currentComicId: number): UseReadingListReturn {
+export function useReadingList(): UseReadingListReturn {
   const router = useRouter();
   const navMode = usePreferencesStore((s) => s.settings.readerNavMode);
 
@@ -65,10 +63,6 @@ export function useReadingList(currentComicId: number): UseReadingListReturn {
     return list;
   }, [allComics, comicsLoading, prefsData, navMode]);
 
-  const currentIdx = comics.findIndex((c) => c.id === currentComicId);
-  const previousComic = currentIdx > 0 ? comics[currentIdx - 1] : null;
-  const nextComic = currentIdx >= 0 && currentIdx < comics.length - 1 ? comics[currentIdx + 1] : null;
-
   const navigateToComic = (comicId: number) => {
     const comic = comics.find((c) => c.id === comicId);
     const dateParam = comic?.lastReadDate ? `?date=${comic.lastReadDate}` : '';
@@ -77,8 +71,6 @@ export function useReadingList(currentComicId: number): UseReadingListReturn {
 
   return {
     comics,
-    previousComic,
-    nextComic,
     navigateToComic,
     isLoading: comicsLoading || prefsLoading,
   };

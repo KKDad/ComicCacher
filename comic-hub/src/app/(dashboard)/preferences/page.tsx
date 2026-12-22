@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useCallback } from 'react';
-import { useUpdateDisplaySettingsMutation } from '@/generated/graphql';
+import { useGetUserPreferencesQuery, useUpdateDisplaySettingsMutation } from '@/generated/graphql';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePreferencesStore } from '@/stores/preferences-store';
 import { type DisplaySettings, type Theme, type ReaderNavMode, type ReaderScrollOrder } from '@/lib/preferences-defaults';
@@ -28,7 +28,7 @@ export default function PreferencesPage() {
         toast.error('Failed to save preferences');
       } else {
         toast.success('Preferences saved');
-        queryClient.invalidateQueries({ queryKey: ['GetUserPreferences'] });
+        queryClient.invalidateQueries({ queryKey: useGetUserPreferencesQuery.getKey() });
       }
     },
     onError: () => {
