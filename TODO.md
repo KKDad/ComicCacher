@@ -118,13 +118,6 @@
 - **Sinfest** — https://www.sinfest.net (redirects to `sinfest.xyz`). **On hold:** its recent content isn't something we want to carry. The old strips were good, so an archive that stops at a cutoff date is an option
   - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell (`KevinAndKellDownloaderStrategy`)
   - robots.txt: `Crawl-delay: 10`
-
-## More sources to consider
-
-Home pages and robots.txt were checked on 2026-12-22. Before adding any of these, read its terms of use, and check its image URLs, publication days and first strip. Don't add one whose terms or robots.txt rule it out.
-
-**Closest to the sources we have**
-
 - **Saturday Morning Breakfast Cereal (SMBC)** — https://www.smbc-comics.com. Daily humor about science and philosophy
   - Newer strips are at a title (`/comic/math-6`), older ones at a date (`/comic/2002-09-05`). Follow the previous/next links or `/comic/archive`, as a date alone doesn't give the URL
 - **Schlock Mercenary** — https://www.schlockmercenary.com. Science fiction, daily from 2000-06-12 until it ended in July 2020
@@ -134,20 +127,11 @@ Home pages and robots.txt were checked on 2026-12-22. Before adding any of these
 - **Girls with Slingshots** — https://www.girlswithslingshots.com. Slice of life. The story ended in 2015, and the site is posting it again with new comments
   - Pages are at a title that includes the number (`/comic/gws-chaser-1061`). Decide whether to take the original run, the repeats or both
 - **Cyanide & Happiness** — https://explosm.net. Dark humor
-  - Pages are at a title (`/comics/hows-your-day`), and `/comics/latest` is the newest. It has no robots.txt
-
-SMBC, Wilde Life and Girls with Slingshots have the same robots.txt and URL layout, so one shared downloader may cover all three.
-
-**Needs a decision first**
-
+  - Pages are at a title (`/comics/hows-your-day`), and `/comics/latest` is the newest. 
 - **ArcaMax** — https://www.arcamax.com/comics. A syndicate site with about 95 comics, including Garfield, Beetle Bailey and The Family Circus. Dilbert isn't listed
   - Many of them are on GoComics or Comics Kingdom already. Compare its list with our catalogs, and add it only if it has comics we can't get there
 - **Sarah's Scribbles** — https://sarahcandersen.com. Its robots.txt forbids all crawling, so don't download from its own site. Look for it in the GoComics catalog on the Sources page instead. ArcaMax lists it too
 - **Oglaf** — https://www.oglaf.com. Fantasy comedy, mostly adults only. Decide who should be able to see it first: every enabled comic is shown to everyone
-  - Pages are at a title (`/society/`), with a list at `/archive/`. It has no robots.txt
+  - Pages are at a title (`/society/`), with a list at `/archive/`. 
 - **The Oatmeal** — https://theoatmeal.com. Long comics and infographics with no fixed schedule. Many are several images on one page, and we store one image per date
 
-**Poor fit for how strips are stored**
-
-- **The Nib** — https://thenib.com. Political cartoons and nonfiction by many creators. It stopped publishing in September 2023, and the site is now an archive. It's a magazine of separate articles rather than one comic with a strip per date
-- **Webtoon** — https://www.webtoons.com, and **Tapas** — https://tapas.io. Long vertical episodes made of many images, by many creators, some behind a login or payment. They need multi-image episodes in storage and in the readers, so look at them only if we want that
