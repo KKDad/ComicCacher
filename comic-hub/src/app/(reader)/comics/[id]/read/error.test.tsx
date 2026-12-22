@@ -29,4 +29,12 @@ describe('ReaderError', () => {
     await userEvent.click(screen.getByRole('button', { name: /try again/i }));
     expect(resetFn).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ['1234567', 'Error reference: 1234567'],
+    [undefined, null],
+  ])('shows the error reference for digest %s', (digest, expected) => {
+    render(<ReaderError error={Object.assign(new Error('boom'), { digest })} reset={() => {}} />);
+    expect(screen.queryByText(/error reference/i)?.textContent ?? null).toBe(expected);
+  });
 });

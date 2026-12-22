@@ -47,6 +47,9 @@ The App Router requires explicit error and not-found handlers. The repo standard
 - `src/app/not-found.tsx` — friendly 404
 - `loading.tsx` per route segment that does server-side data fetching (already present for `(dashboard)` and `(reader)/comics/[id]/read`)
 
+`src/instrumentation.ts` (`onRequestError`) logs one line per server render or route handler error, with the digest and request id, and never the query string (it can carry a reset token).
+`ErrorReference` (`components/error-reference.tsx`) shows that digest on the error pages; `global-error.tsx` replaces the root layout, so it writes the line with inline styles.
+
 When you add a new route segment that fetches on the server, add a sibling `loading.tsx` for the streaming skeleton.
 
 ## Images

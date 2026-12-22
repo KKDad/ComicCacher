@@ -22,6 +22,11 @@ describe('RootLayout', () => {
     ]);
   });
 
+  it('keeps the site out of search engines', async () => {
+    const { metadata } = await import('./layout');
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+
   it('sets up the iOS home-screen app', async () => {
     const { metadata } = await import('./layout');
     expect(metadata.appleWebApp).toEqual({ capable: true, title: 'Comics', statusBarStyle: 'default' });
