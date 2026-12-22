@@ -282,9 +282,10 @@ public class ComicManagementFacade implements ManagementFacade {
         }
         synchronized (configLock) {
             ComicConfig config = configFacade.loadComicConfig();
-            config.getItems().remove(comicId);
+            // Not the comic found above: it may have been edited while its strips were moved
+            Optional<ComicItem> removed = Optional.ofNullable(config.getItems().remove(comicId));
             if (!configFacade.saveComicConfig(config)) {
-                config.getItems().put(comicId, found.get());
+                removed.ifPresent(comic -> config.getItems().put(comicId, comic));
                 return false;
             }
             comics.remove(comicId);

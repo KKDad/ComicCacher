@@ -288,6 +288,19 @@ class ComicManagementFacadeTest {
     }
 
     @Test
+    void aFailedDeleteKeepsAnEditMadeMeanwhile() {
+        when(configFacade.saveComicConfig(any())).thenReturn(true).thenReturn(false);
+        when(storageFacade.deleteComic(any(ComicIdentifier.class))).thenAnswer(_ -> {
+            facade.updateComic(1, current -> current.toBuilder().author("Edited").build());
+            return true;
+        });
+
+        assertThat(facade.deleteComic(1)).isFalse();
+
+        assertThat(configFacade.loadComicConfig().getItems().get(1).getAuthor()).isEqualTo("Edited");
+    }
+
+    @Test
     void shouldNotDeleteComicIfNotFound() {
         // Act
         boolean deleted = facade.deleteComic(999);
