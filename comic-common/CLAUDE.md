@@ -12,7 +12,7 @@ Shared types and contracts. Sits at the bottom of the dependency graph — every
 | `common.config` | Shared config types and base configuration |
 | `common.infrastructure` | Cross-cutting infrastructure types |
 | `common.model` | Domain model types |
-| `common.util` | Utilities — notably `GsonUtils` |
+| `common.util` | Utilities — notably `GsonUtils`, `NfsFileOperations` (atomic writes) and `JsonStateFile` (safe reads of JSON state) |
 
 ## What Does NOT Live Here
 

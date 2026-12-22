@@ -19,6 +19,7 @@ import org.stapledon.metrics.dto.AccessMetricsData;
 import org.stapledon.metrics.repository.AccessMetricsRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,7 +37,7 @@ class AccessMetricsCollectorTest {
 
     @BeforeEach
     void setUp() {
-        when(accessMetricsRepository.get()).thenReturn(AccessMetricsData.builder().build());
+        when(accessMetricsRepository.read()).thenReturn(Optional.of(AccessMetricsData.builder().build()));
         collector = new AccessMetricsCollector(accessMetricsRepository, 5);
         collector.init();
     }

@@ -16,6 +16,7 @@ import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Paths;
 import java.util.function.Supplier;
 import lombok.ToString;
@@ -129,10 +130,6 @@ public class ApplicationConfigurationFacade implements ConfigurationFacade {
      */
     private <T> T readConfig(String configName, Class<T> type, Supplier<T> empty, String what) {
         File configFile = getConfigFile(configName);
-        if (!configFile.exists()) {
-            log.warn("{} does not exist, creating new {} configuration", configFile, what);
-            return empty.get();
-        }
         try (Reader reader = Files.newBufferedReader(configFile.toPath(), StandardCharsets.UTF_8)) {
             T loaded = gson.fromJson(reader, type);
             if (loaded == null) {
@@ -140,6 +137,10 @@ public class ApplicationConfigurationFacade implements ConfigurationFacade {
                 return empty.get();
             }
             return loaded;
+        } catch (NoSuchFileException _) {
+            // Asking whether the file exists first would report an unreachable file as missing
+            log.warn("{} does not exist, creating new {} configuration", configFile, what);
+            return empty.get();
         } catch (JsonParseException e) {
             log.error("Malformed JSON in {} configuration {}; refusing to continue with an empty one", what, configFile, e);
             throw e;

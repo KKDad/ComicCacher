@@ -50,6 +50,7 @@ See [@~/docs/design/image-validation.md](../docs/design/image-validation.md).
 ## Storage
 
 - All persistence goes through `FileSystemComicStorageFacade`. Atomic writes (write-temp-then-move). Never write directly with `Files.write` for JSON metadata.
+- Read JSON state through `JsonStateFile` (`comic-common`), never with an `exists()` check and a catch that starts empty: the next save would wipe a file that merely couldn't be read. See [@~/docs/storage/overview.md](../docs/storage/overview.md#reading-state-files).
 - Layout: `${comics.cache.location}/<ComicDirName>/<yyyy>/<yyyy-MM-dd>.png` with a `.json` metadata sidecar beside each strip, plus per-comic `avatar.png` and index files; `ComicIdentifier.getDirectoryName()` gives the directory name. See [@~/docs/storage/comic-data.md](../docs/storage/comic-data.md).
 
 ## Caching
