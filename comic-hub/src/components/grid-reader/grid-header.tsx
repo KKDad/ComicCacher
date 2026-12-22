@@ -1,73 +1,57 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
-import { DatePickerPopover } from '@/components/reader/date-picker-popover';
-import { formatFullDate, todayIsoDate } from '@/lib/date-utils';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ArrowLeft, LibraryBig } from 'lucide-react';
+import { useGoBack } from '@/lib/navigation-history';
 
 interface GridHeaderProps {
-  date: string;
-  onPreviousDate: () => void;
-  onNextDate: () => void;
-  onSelectDate: (date: string) => void;
-  onToday: () => void;
+  /** The comics on the page, in order. */
+  comics: { id: number; name: string }[];
+  onJumpToComic: (comicId: number) => void;
 }
 
-export function GridHeader({ date, onPreviousDate, onNextDate, onSelectDate, onToday }: GridHeaderProps) {
-  const router = useRouter();
+export function GridHeader({ comics, onJumpToComic }: GridHeaderProps) {
+  const goBack = useGoBack('/');
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-sticky h-14 bg-canvas/90 backdrop-blur-sm border-b border-border flex items-center px-4 gap-2">
+    <header className="fixed top-0 left-0 right-0 z-sticky h-14 bg-canvas/90 backdrop-blur-sm border-b border-border flex items-center px-4 gap-3">
       <Button
         variant="ghost"
         size="icon"
-        onClick={() => router.back()}
+        onClick={goBack}
         aria-label="Go back"
-        className="text-ink-subtle hover:text-ink hover:bg-muted"
+        className="h-11 w-11 text-ink-subtle hover:text-ink hover:bg-muted"
       >
         <ArrowLeft className="h-5 w-5" />
       </Button>
 
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={onPreviousDate}
-        aria-label="Previous date"
-        className="text-ink-subtle hover:text-ink hover:bg-muted"
-      >
-        <ChevronLeft className="h-5 w-5" />
-      </Button>
+      <h1 className="font-heading text-lg font-bold text-ink truncate flex-1">Daily Reader</h1>
 
-      <h1 className="text-sm font-medium text-ink truncate flex-1 text-center">
-        {formatFullDate(date)}
-      </h1>
-
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={onNextDate}
-        aria-label="Next date"
-        className="text-ink-subtle hover:text-ink hover:bg-muted"
-      >
-        <ChevronRight className="h-5 w-5" />
-      </Button>
-
-      <DatePickerPopover
-        oldest={null}
-        newest={todayIsoDate()}
-        currentDate={date}
-        onSelectDate={onSelectDate}
-      />
-
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onToday}
-        className="text-xs text-ink-subtle hover:text-ink hover:bg-muted"
-      >
-        Today
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            disabled={comics.length === 0}
+            className="h-11 gap-2 rounded-full text-ink"
+          >
+            <LibraryBig className="h-5 w-5" />
+            Comics
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="max-w-[calc(100vw-2rem)] min-w-56">
+          {comics.map((comic) => (
+            <DropdownMenuItem key={comic.id} onSelect={() => onJumpToComic(comic.id)} className="h-11">
+              <span className="truncate">{comic.name}</span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </header>
   );
 }

@@ -80,8 +80,7 @@ describe('useSwipe', () => {
     });
   });
 
-  it('does not fire when prefers-reduced-motion is set', () => {
-    // Mock matchMedia to return prefers-reduced-motion: true
+  it('still swipes with reduced motion, which limits animation rather than gestures', () => {
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query === '(prefers-reduced-motion: reduce)',
@@ -101,7 +100,7 @@ describe('useSwipe', () => {
       result.current.onTouchEnd(createEmptyTouchEvent());
     });
 
-    expect(onSwipeUp).not.toHaveBeenCalled();
+    expect(onSwipeUp).toHaveBeenCalledOnce();
     window.matchMedia = originalMatchMedia;
   });
 

@@ -1,57 +1,42 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { GridHeader } from './grid-header';
 
-const mockBack = vi.fn();
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ back: mockBack }),
+const mockGoBack = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/navigation-history', () => ({
+  useGoBack: (fallback: string) => () => mockGoBack(fallback),
 }));
 
-describe('GridHeader', () => {
-  const defaultProps = {
-    date: '2026-03-29',
-    onPreviousDate: vi.fn(),
-    onNextDate: vi.fn(),
-    onSelectDate: vi.fn(),
-    onToday: vi.fn(),
-  };
+const comics = [{ id: 1, name: 'Garfield' }, { id: 2, name: 'Zits' }];
 
+describe('GridHeader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('renders formatted date', () => {
-    render(<GridHeader {...defaultProps} />);
-    // formatFullDate output varies by locale in test environments
-    // Just verify the heading element exists and contains the year
-    expect(screen.getByRole('heading')).toBeInTheDocument();
+  it('is titled Daily Reader', () => {
+    render(<GridHeader comics={comics} onJumpToComic={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Daily Reader' })).toBeInTheDocument();
   });
 
-  it('calls onPreviousDate when left arrow clicked', () => {
-    render(<GridHeader {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /previous date/i }));
-    expect(defaultProps.onPreviousDate).toHaveBeenCalledOnce();
+  it('goes back, falling back to the dashboard', async () => {
+    render(<GridHeader comics={comics} onJumpToComic={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(mockGoBack).toHaveBeenCalledWith('/');
   });
 
-  it('calls onNextDate when right arrow clicked', () => {
-    render(<GridHeader {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /next date/i }));
-    expect(defaultProps.onNextDate).toHaveBeenCalledOnce();
+  it('jumps to the comic picked from the Comics menu', async () => {
+    const onJumpToComic = vi.fn();
+    render(<GridHeader comics={comics} onJumpToComic={onJumpToComic} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Comics' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Zits' }));
+
+    expect(onJumpToComic).toHaveBeenCalledWith(2);
   });
 
-  it('calls onToday when Today button clicked', () => {
-    render(<GridHeader {...defaultProps} />);
-    fireEvent.click(screen.getByText('Today'));
-    expect(defaultProps.onToday).toHaveBeenCalledOnce();
-  });
-
-  it('calls router.back when back button clicked', () => {
-    render(<GridHeader {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /go back/i }));
-    expect(mockBack).toHaveBeenCalledOnce();
-  });
-
-  it('renders date picker button', () => {
-    render(<GridHeader {...defaultProps} />);
-    expect(screen.getByRole('button', { name: /pick a date/i })).toBeInTheDocument();
+  it('has nothing to jump to until comics load', () => {
+    render(<GridHeader comics={[]} onJumpToComic={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Comics' })).toBeDisabled();
   });
 });

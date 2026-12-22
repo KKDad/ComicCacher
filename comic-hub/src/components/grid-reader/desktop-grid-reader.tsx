@@ -1,16 +1,18 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { GridHeader } from './grid-header';
+import { GridReaderBar } from './grid-reader-bar';
 import { GridStripCard } from './grid-strip-card';
 import { Lightbox } from './lightbox';
 import { TodayEmptyState } from './today-empty-state';
 import { StripSkeleton } from '@/components/reader/strip-skeleton';
 import { useLightbox } from '@/hooks/use-lightbox';
-import { useRandomStrip } from '@/hooks/use-random-strip';
-import { toLightboxItems, type useGridReader } from '@/hooks/use-grid-reader';
+import { hasStripImage, toLightboxItems, type useGridReader } from '@/hooks/use-grid-reader';
+import { useGoBack } from '@/lib/navigation-history';
+import { isKeyHandledElsewhere } from '@/lib/reader-keys';
+import { READER_BAR_CLEARANCE } from '@/components/reader/reader-bar';
 
 const HEADER_HEIGHT = 56;
 const CARD_PADDING = 80; // avatar row + transcript toggle + card margins
@@ -22,11 +24,13 @@ interface DesktopGridReaderProps {
 }
 
 export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
-  const { date, comics, isLoading, goToDate, goToNextDate, goToPreviousDate, goToToday, goToOldest } = reader;
-  const router = useRouter();
-  const lightbox = useLightbox(comics.length);
-
-  const { goToRandom: handleRandom } = useRandomStrip(goToDate);
+  const { date, comics, isLoading, goToNextDate, goToPreviousDate, goToToday, goToOldest, goToRandom, goToRandomOfComic } =
+    reader;
+  const goBack = useGoBack('/');
+  // The full-screen view steps through the comics that have an image
+  const viewable = useMemo(() => comics.filter(hasStripImage), [comics]);
+  const lightbox = useLightbox(viewable.length);
+  const isLightboxOpen = lightbox.isOpen;
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -45,16 +49,16 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
     },
     overscan: 3,
     paddingStart: HEADER_HEIGHT,
-    paddingEnd: 32,
+    paddingEnd: READER_BAR_CLEARANCE,
+    // Jumping to a comic stops below the fixed header
+    scrollPaddingStart: HEADER_HEIGHT,
   });
 
   // Keyboard navigation (bubble phase — lightbox captures first if open)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Popovers, menus and the calendar mark the keys they handle (e.g. the
-      // Escape that closes them); modifier combos belong to the browser.
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // The lightbox handles its own keys while it's open
+      if (isLightboxOpen || isKeyHandledElsewhere(e)) return;
 
       switch (e.key) {
         case 'ArrowLeft':
@@ -73,16 +77,21 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
           e.preventDefault();
           goToToday();
           break;
+        case 'r':
+        case 'R':
+          e.preventDefault();
+          goToRandom();
+          break;
         case 'Escape':
           e.preventDefault();
-          router.back();
+          goBack();
           break;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToPreviousDate, goToNextDate, goToToday, goToOldest, router]);
+  }, [goToPreviousDate, goToNextDate, goToToday, goToOldest, goToRandom, goBack, isLightboxOpen]);
 
   // Scroll to top when date changes
   useEffect(() => {
@@ -92,11 +101,8 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
   return (
     <div ref={scrollContainerRef} className="h-dvh overflow-y-auto bg-canvas">
       <GridHeader
-        date={date}
-        onPreviousDate={goToPreviousDate}
-        onNextDate={goToNextDate}
-        onSelectDate={goToDate}
-        onToday={goToToday}
+        comics={comics}
+        onJumpToComic={(id) => virtualizer.scrollToIndex(comics.findIndex((c) => c.id === id), { align: 'start' })}
       />
 
       <main className="px-4">
@@ -136,8 +142,8 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
                     <GridStripCard
                       comic={comic}
                       date={date}
-                      onImageClick={() => lightbox.open(virtualItem.index)}
-                      onRandom={handleRandom}
+                      onImageClick={() => lightbox.open(viewable.indexOf(comic))}
+                      onRandom={goToRandomOfComic}
                     />
                   </div>
                 );
@@ -147,9 +153,11 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
         </div>
       </main>
 
+      <GridReaderBar reader={reader} />
+
       {lightbox.isOpen && (
         <Lightbox
-          items={toLightboxItems(comics)}
+          items={toLightboxItems(viewable)}
           currentIndex={lightbox.currentIndex}
           onClose={lightbox.close}
           onNext={lightbox.next}

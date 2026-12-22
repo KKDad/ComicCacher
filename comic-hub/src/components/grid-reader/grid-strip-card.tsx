@@ -28,9 +28,43 @@ interface GridStripCardProps {
   onRandom?: (comicId: number) => void;
 }
 
-export function GridStripCard({ comic, date, onImageClick, onRandom }: GridStripCardProps) {
+interface StripImageProps {
+  src: string;
+  alt: string;
+  width: number | null;
+  height: number | null;
+}
+
+function StripImage({ src, alt, width, height }: StripImageProps) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
+
+  return (
+    <div className="relative overflow-hidden" style={{ aspectRatio: width && height ? `${width}/${height}` : '3/1' }}>
+      <div className={`absolute inset-0 transition-opacity duration-300 ${imageLoaded ? 'opacity-0' : 'opacity-100'}`}>
+        <StripSkeleton />
+      </div>
+      {imageError ? (
+        <div className="absolute inset-0 bg-card flex flex-col items-center justify-center gap-1 p-2">
+          <BrokenIllustration className="h-3/5 max-h-28 w-auto" />
+          <p className="text-sm text-ink-subtle">This strip didn&rsquo;t load</p>
+        </div>
+      ) : (
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          sizes={STRIP_SIZES}
+          className={`strip-image object-contain transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+          onLoad={() => setImageLoaded(true)}
+          onError={() => setImageError(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function GridStripCard({ comic, date, onImageClick, onRandom }: GridStripCardProps) {
   const user = useUser();
   const admin = user ? isAdmin(user.roles) : false;
 
@@ -102,36 +136,14 @@ export function GridStripCard({ comic, date, onImageClick, onRandom }: GridStrip
           onClick={onImageClick}
           aria-label={`View ${comic.name} fullscreen`}
         >
-          <div
-            className="relative overflow-hidden"
-            style={
-              strip.width && strip.height
-                ? { aspectRatio: `${strip.width}/${strip.height}` }
-                : { aspectRatio: '3/1' }
-            }
-          >
-            <div
-              className={`absolute inset-0 transition-opacity duration-300 ${imageLoaded ? 'opacity-0' : 'opacity-100'}`}
-            >
-              <StripSkeleton />
-            </div>
-            {imageError ? (
-              <div className="absolute inset-0 bg-card flex flex-col items-center justify-center gap-1 p-2">
-                <BrokenIllustration className="h-3/5 max-h-28 w-auto" />
-                <p className="text-sm text-ink-subtle">This strip didn&rsquo;t load</p>
-              </div>
-            ) : (
-              <Image
-                src={strip.imageUrl!}
-                alt={stripAlt(comic.name, formattedDate, strip.altText)}
-                fill
-                sizes={STRIP_SIZES}
-                className={`strip-image object-contain transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-                onLoad={() => setImageLoaded(true)}
-                onError={() => setImageError(true)}
-              />
-            )}
-          </div>
+          {/* Keyed by image, so one date's load state or failure doesn't carry to the next */}
+          <StripImage
+            key={strip.imageUrl}
+            src={strip.imageUrl!}
+            alt={stripAlt(comic.name, formattedDate, strip.altText)}
+            width={strip.width}
+            height={strip.height}
+          />
         </button>
       ) : (
         <div className="flex items-center justify-center py-8 text-sm text-ink-subtle">

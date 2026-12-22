@@ -1,6 +1,6 @@
 # Comic Sources and Their Catalogs
 
-The **Sources** page in Comics Hub lists each place comics come from (GoComics, Comics Kingdom, Freefall, xkcd). For each one it shows:
+The **Sources** page in Comics Hub lists each place comics come from (GoComics, Comics Kingdom, Freefall, xkcd, Kevin and Kell, Questionable Content). For each one it shows:
 - how many of the source's comics are configured;
 - the source's settings, read-only;
 - a catalog of every comic the source offers.
@@ -30,6 +30,8 @@ Every source is one Spring bean implementing `ComicSource` (`comic-engine`, `org
 | Comics Kingdom | The public WordPress API behind the site (`wp.comicskingdom.com/wp-json/wp/v2/ck_feature`), 100 per page, with each feature's byline, featured image and oldest strip | `ck_oldest_comic.date`, which comes with the catalog | `excerpt` and the `ck_genre-*` entries of `class_list`, which come with the catalog |
 | Freefall | One fixed entry, no request | Strip 1 | None |
 | xkcd | One fixed entry, no request | Strip 1 | None |
+| Kevin and Kell | One fixed entry, no request | 1995-09-03, fixed | None |
+| Questionable Content | One fixed entry, no request | Strip 79, fixed | None |
 
 Every catalog and start request goes through `SourceThrottleService.withRetries`, under the source's own throttle and 429 back-off. Details and thumbnails, which the job reads many of, fail fast instead: the first 429 backs the source off once and stops that source's work for the run (see [SourceCatalogJob](#sourcecatalogjob)). GoComics pages are fetched with `BrowserFetcher`, which sends the desktop Chrome headers Cloudflare expects. A catalog page that parses to nothing is treated as a failure (the layout probably changed), and the stored catalog is kept.
 
@@ -112,7 +114,7 @@ Strip images are fetched without credentials, so the REST endpoint can't tell an
 |------|---------|
 | `comic-engine/.../engine/source/ComicSource.java` | The source contract |
 | `comic-engine/.../engine/source/SourceRegistry.java` | Collects sources, registers downloaders |
-| `comic-engine/.../engine/source/GoComicsSource.java`, `ComicsKingdomSource.java`, `FreefallSource.java`, `XkcdSource.java` | The four sources |
+| `comic-engine/.../engine/source/GoComicsSource.java`, `ComicsKingdomSource.java`, `FreefallSource.java`, `XkcdSource.java`, `KevinAndKellSource.java`, `QuestionableContentSource.java` | The six sources |
 | `comic-engine/.../engine/source/SourceCatalogService.java` | Refresh, join, add from catalog, start detection, details |
 | `comic-engine/.../engine/source/CatalogThumbnailService.java` | Catalog thumbnails: download, prefetch, purge |
 | `comic-engine/.../engine/source/SourceCatalogRepository.java` | `source-catalog.json` |
