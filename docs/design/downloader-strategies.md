@@ -71,6 +71,11 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class KevinAndKellDownloaderStrategy {
+        +downloadStrip(request) DownloadedStrip
+        +downloadAvatarImage(...) byte[]
+    }
+
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
     ComicDownloaderStrategy <|.. AbstractComicDownloaderStrategy
@@ -80,6 +85,7 @@ classDiagram
     IndexedComicDownloaderStrategy <|.. AbstractIndexedDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- GoComicsDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- ComicsKingdomDownloaderStrategy
+    AbstractDailyDownloaderStrategy <|-- KevinAndKellDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- FreefallDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
 ```
@@ -93,7 +99,7 @@ Comics fall into two categories based on how they are addressed:
 Date-based comics publish one strip per calendar date. The download request carries a `LocalDate` and the strategy builds a URL from it (e.g., `gocomics.com/{slug}/2026/03/22/`). Backfill walks a date range.
 
 **Interface:** `DailyComicDownloaderStrategy`
-**Sources:** GoComics, Comics Kingdom
+**Sources:** GoComics, Comics Kingdom, Kevin and Kell
 
 ### Indexed Comics
 
@@ -132,6 +138,7 @@ The root abstract class providing shared infrastructure for all strategies:
 | GoComics | — | — (the page data has none) |
 | Comics Kingdom | — | — (the page has none) |
 | Freefall | From the page | — |
+| Kevin and Kell | — | — (only the image is fetched) |
 | xkcd | The JSON's `transcript`, which only older strips fill | The JSON's `alt` |
 
 ### AbstractDailyDownloaderStrategy
@@ -220,6 +227,7 @@ Additional facade methods for indexed comics:
 | `comicskingdom` | `ComicsKingdomDownloaderStrategy` | Daily | Jsoup | `og:image` meta tags (2nd for hi-res) |
 | `freefall` | `FreefallDownloaderStrategy` | Indexed | Jsoup | `<img>` tag matching strip number |
 | `xkcd` | `XkcdDownloaderStrategy` | Indexed | JSON API (via Jsoup) | `img` in `info.0.json` |
+| `kevinandkell` | `KevinAndKellDownloaderStrategy` | Daily | Plain HTTP | Image URL built from the date |
 
 ### FreefallDownloaderStrategy Details
 
@@ -230,6 +238,13 @@ Freefall is the first indexed comic source. Notable implementation details:
 - **Color preference:** Reads from `BackfillConfigurationService` to determine whether to fetch color (`fc`) or grayscale (`fv`) strips. Falls back to the alternate format on HTTP error.
 - **Date discovery:** Parsed from the `<title>` tag (`"Freefall NNNN Month DD, YYYY"`) or from HTML comment nodes for older strips.
 - **Transcript extraction:** Parses text after a `"TRANSCRIPT"` heading in the page, if present.
+
+### KevinAndKellDownloaderStrategy Details
+
+- **Image URL:** `https://www.kevinandkell.com/{yyyy}/strips/kk{yyyyMMdd}.jpg`. No page is read, so a strip costs one request.
+- **Gaps:** a date with no strip answers HTTP 404, so `UNAVAILABLE`.
+- **Pacing:** 10–12 s, for the `Crawl-delay: 10` in the site's robots.txt.
+- **Avatar:** the site's 32×32 icon (`/images/favicon.png`); it has no larger square art.
 
 ### XkcdDownloaderStrategy Details
 

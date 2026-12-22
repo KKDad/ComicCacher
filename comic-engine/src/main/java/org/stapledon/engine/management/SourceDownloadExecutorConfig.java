@@ -12,7 +12,7 @@ import org.stapledon.common.util.MdcTaskDecorator;
 
 /**
  * Provides the {@code sourceDownloadExecutor} bean used by {@link ComicManagementFacade} to run per-source download work in parallel. Pool sized for the known set of comic sources
- * (currently 4: gocomics, comicskingdom, freefall, xkcd) plus headroom.
+ * (currently 5: gocomics, comicskingdom, freefall, xkcd, kevinandkell) plus headroom.
  */
 @Slf4j
 @Configuration(proxyBeanMethods = false)
