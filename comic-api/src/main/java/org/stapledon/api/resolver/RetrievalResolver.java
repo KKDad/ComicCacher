@@ -17,7 +17,7 @@ import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.core.comic.service.RetrievalHealthService;
 import org.stapledon.core.comic.service.RetrievalHealthService.RetrievalHealth;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripRetryService;
 
 import java.time.LocalDate;
@@ -40,7 +40,7 @@ public class RetrievalResolver {
     private final RetrievalStatusService retrievalStatusService;
     private final RetrievalHealthService retrievalHealthService;
     private final StripRetryService stripRetryService;
-    private final ManagementFacade managementFacade;
+    private final ComicRecordService comicRecords;
 
     // =========================================================================
     // Queries
@@ -163,7 +163,7 @@ public class RetrievalResolver {
     @PreAuthorize("hasRole('ADMIN')")
     public QueueComicTaskPayload retryComicRetrieval(@Argument int comicId, @Argument LocalDate date) {
         StripRetryService.Outcome outcome = stripRetryService.request(comicId, date);
-        ComicItem comic = managementFacade.getComic(comicId).orElse(null);
+        ComicItem comic = comicRecords.getComic(comicId).orElse(null);
         log.info("AUDIT strip retry requested: id={}, name={}, date={}, outcome={}", comicId, comic != null ? comic.getName() : null, date, outcome);
         List<UserError> errors = switch (outcome) {
             case ALREADY_ON_DISK -> List.of(new UserError("That strip is already on disk", "date", ErrorCode.VALIDATION_ERROR));

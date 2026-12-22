@@ -14,7 +14,7 @@ import java.util.Set;
 import org.stapledon.common.config.CacheLayout;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicItem;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 
 /**
  * Checks a comic before it is created or saved: the rules the API and the Sources page share. Returns every problem found, each tied to the input field
@@ -24,10 +24,10 @@ import org.stapledon.engine.management.ManagementFacade;
 public class ComicValidator {
 
     private final SourceRegistry sources;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
     private final Clock clock;
 
-    public ComicValidator(SourceRegistry sources, ManagementFacade comics, Clock clock) {
+    public ComicValidator(SourceRegistry sources, ComicRecordService comics, Clock clock) {
         this.sources = sources;
         this.comics = comics;
         this.clock = clock;

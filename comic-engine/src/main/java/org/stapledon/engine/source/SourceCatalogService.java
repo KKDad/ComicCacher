@@ -32,7 +32,8 @@ import org.stapledon.common.util.LogContext;
 import org.stapledon.engine.downloader.DownloadFailure;
 import org.stapledon.engine.downloader.DownloaderConstants;
 import org.stapledon.engine.downloader.RateLimitedException;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicAvatarService;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.ComicValidator.Problem;
 import org.stapledon.engine.source.SourceCatalogRepository.MergeResult;
 import org.stapledon.engine.source.SourceCatalogState.Entry;
@@ -49,7 +50,8 @@ public class SourceCatalogService {
 
     private final SourceRegistry sources;
     private final SourceCatalogRepository repository;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
+    private final ComicAvatarService comicAvatars;
     private final ComicValidator validator;
     private final CatalogThumbnailService thumbnails;
     private final Executor executor;
@@ -63,16 +65,17 @@ public class SourceCatalogService {
     private final Set<Integer> pendingStarts = ConcurrentHashMap.newKeySet();
 
     @Autowired
-    public SourceCatalogService(SourceRegistry sources, SourceCatalogRepository repository, ManagementFacade comics, ComicValidator validator,
+    public SourceCatalogService(SourceRegistry sources, SourceCatalogRepository repository, ComicRecordService comics, ComicAvatarService comicAvatars, ComicValidator validator,
             CatalogThumbnailService thumbnails, @Qualifier("catalogTaskExecutor") Executor executor) {
-        this(sources, repository, comics, validator, thumbnails, executor, Clock.systemUTC());
+        this(sources, repository, comics, comicAvatars, validator, thumbnails, executor, Clock.systemUTC());
     }
 
-    SourceCatalogService(SourceRegistry sources, SourceCatalogRepository repository, ManagementFacade comics, ComicValidator validator,
+    SourceCatalogService(SourceRegistry sources, SourceCatalogRepository repository, ComicRecordService comics, ComicAvatarService comicAvatars, ComicValidator validator,
             CatalogThumbnailService thumbnails, Executor executor, Clock clock) {
         this.sources = sources;
         this.repository = repository;
         this.comics = comics;
+        this.comicAvatars = comicAvatars;
         this.validator = validator;
         this.thumbnails = thumbnails;
         this.executor = executor;
@@ -408,11 +411,11 @@ public class SourceCatalogService {
         }
         Optional<ComicSource> source = sources.find(comic.get().getSource());
         Optional<CatalogThumbnailService.Thumbnail> thumbnail = source.flatMap(s -> thumbnails.load(s.id(), s.identifierFor(comic.get())));
-        if (thumbnail.isPresent() && comics.saveAvatar(comicId, thumbnail.get().data())) {
+        if (thumbnail.isPresent() && comicAvatars.saveAvatar(comicId, thumbnail.get().data())) {
             log.info("Avatar for {} copied from its catalog thumbnail", comic.get().getName());
             return;
         }
-        comics.fetchAvatar(comicId);
+        comicAvatars.fetchAvatar(comicId);
     }
 
     /**

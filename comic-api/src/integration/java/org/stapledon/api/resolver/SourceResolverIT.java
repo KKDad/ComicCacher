@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.CatalogDetails;
 import org.stapledon.engine.source.SourceCatalogEntry;
 import org.stapledon.engine.source.SourceCatalogRepository;
@@ -73,7 +73,7 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
     private SourceCatalogRepository catalogRepository;
 
     @Autowired
-    private ManagementFacade comics;
+    private ComicRecordService comics;
 
     @LocalServerPort
     private int port;

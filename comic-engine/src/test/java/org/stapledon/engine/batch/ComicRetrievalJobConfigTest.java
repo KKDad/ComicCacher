@@ -28,13 +28,13 @@ import java.util.List;
 
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.engine.batch.config.ComicRetrievalJobConfig;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripDownloadService;
 
 @ExtendWith(MockitoExtension.class)
 class ComicRetrievalJobConfigTest {
 
     @Mock
-    private ManagementFacade managementFacade;
+    private StripDownloadService stripDownloads;
 
     @Mock
     private JobRepository jobRepository;
@@ -46,7 +46,7 @@ class ComicRetrievalJobConfigTest {
 
     @BeforeEach
     void setUp() {
-        config = new ComicRetrievalJobConfig(managementFacade, Clock.systemDefaultZone());
+        config = new ComicRetrievalJobConfig(stripDownloads, Clock.systemDefaultZone());
     }
 
     @Test
@@ -64,33 +64,33 @@ class ComicRetrievalJobConfigTest {
     @ValueSource(strings = {"ALL"})
     void comicProcessor_withNoSourceFilter_downloadsAllSources(String sourceFilter) throws Exception {
         LocalDate date = LocalDate.of(2026, 3, 23);
-        when(managementFacade.updateComicsForDate(date, sourceFilter)).thenReturn(List.of());
+        when(stripDownloads.updateComicsForDate(date, sourceFilter)).thenReturn(List.of());
 
         ItemProcessor<LocalDate, List<ComicDownloadResult>> processor = config.comicProcessor(sourceFilter);
         List<ComicDownloadResult> results = processor.process(date);
 
         assertThat(results).isEmpty();
-        verify(managementFacade).updateComicsForDate(date, sourceFilter);
+        verify(stripDownloads).updateComicsForDate(date, sourceFilter);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"gocomics", "comicskingdom", "freefall"})
     void comicProcessor_withSourceFilter_passesFilterToFacade(String sourceFilter) throws Exception {
         LocalDate date = LocalDate.of(2026, 3, 23);
-        when(managementFacade.updateComicsForDate(date, sourceFilter)).thenReturn(List.of());
+        when(stripDownloads.updateComicsForDate(date, sourceFilter)).thenReturn(List.of());
 
         ItemProcessor<LocalDate, List<ComicDownloadResult>> processor = config.comicProcessor(sourceFilter);
         List<ComicDownloadResult> results = processor.process(date);
 
         assertThat(results).isEmpty();
-        verify(managementFacade).updateComicsForDate(date, sourceFilter);
+        verify(stripDownloads).updateComicsForDate(date, sourceFilter);
     }
 
     @Test
     void dateReader_readsTodayInTheBatchTimezone() throws Exception {
         // 22:00 in Toronto on the 28th is already the 29th in UTC
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T02:00:00Z"), ZoneId.of("America/Toronto"));
-        ComicRetrievalJobConfig torontoConfig = new ComicRetrievalJobConfig(managementFacade, clock);
+        ComicRetrievalJobConfig torontoConfig = new ComicRetrievalJobConfig(stripDownloads, clock);
 
         assertThat(torontoConfig.dateReader().read()).isEqualTo(LocalDate.of(2026, 9, 28));
     }

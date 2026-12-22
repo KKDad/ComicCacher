@@ -22,11 +22,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.logging.BatchJobLogService;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
-import org.stapledon.engine.management.ManagementFacade;
 
 /**
  * Spring Batch configuration for retrieval record purge job. Purges old retrieval records and batch log files to prevent unbounded growth.
@@ -38,7 +38,7 @@ import org.stapledon.engine.management.ManagementFacade;
 public class RetrievalRecordPurgeJobConfig {
 
     private final BatchJobLogService batchJobLogService;
-    private final ManagementFacade comicManagementFacade;
+    private final RetrievalStatusService retrievalStatusService;
     private final Clock clock;
 
     @Value("${batch.record-purge.days-to-keep:30}")
@@ -100,7 +100,7 @@ public class RetrievalRecordPurgeJobConfig {
             log.info("Starting retrieval record purge (keeping last {} days, cutoff date: {})", effectiveDays, cutoffDate);
 
             long startTime = System.currentTimeMillis();
-            int purgedCount = comicManagementFacade.purgeOldRetrievalRecords(effectiveDays);
+            int purgedCount = retrievalStatusService.purgeOldRecords(effectiveDays);
             long duration = System.currentTimeMillis() - startTime;
 
             if (purgedCount > 0) {

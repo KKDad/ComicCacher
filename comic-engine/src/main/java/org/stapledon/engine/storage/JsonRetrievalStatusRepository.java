@@ -136,7 +136,7 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
     private static ComicRetrievalRecord withHistory(ComicRetrievalRecord record, Optional<ComicRetrievalRecord> previous) {
         int attempts = previous.map(p -> {
             int earlier = Optional.ofNullable(p.getAttempts()).orElse(1);
-            // ComicManagementFacade records a failed save over the SUCCESS the downloader has just recorded: one attempt, not two
+            // StripDownloadService records a failed save over the SUCCESS the downloader has just recorded: one attempt, not two
             boolean sameAttempt = record.getStatus() == ComicRetrievalStatus.STORAGE_ERROR && p.getStatus() == ComicRetrievalStatus.SUCCESS;
             return sameAttempt ? earlier : earlier + 1;
         }).orElse(1);

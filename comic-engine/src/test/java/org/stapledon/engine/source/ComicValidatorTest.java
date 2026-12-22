@@ -19,12 +19,12 @@ import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.downloader.FreefallDownloaderStrategy;
 import org.stapledon.engine.downloader.GoComicsDownloaderStrategy;
 import org.stapledon.engine.downloader.SourceThrottleService;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.ComicValidator.Problem;
 
 class ComicValidatorTest {
 
-    private ManagementFacade comics;
+    private ComicRecordService comics;
     private ComicValidator validator;
 
     private final ComicItem peanuts = ComicItem.builder().id(1).name("Peanuts").source("gocomics").sourceIdentifier("peanuts").build();
@@ -32,7 +32,7 @@ class ComicValidatorTest {
 
     @BeforeEach
     void setUp() {
-        comics = mock(ManagementFacade.class);
+        comics = mock(ComicRecordService.class);
         when(comics.getAllComics()).thenReturn(List.of(peanuts, beetle));
         SourceThrottleService throttle = mock(SourceThrottleService.class);
         SourceRegistry registry = new SourceRegistry(List.of(

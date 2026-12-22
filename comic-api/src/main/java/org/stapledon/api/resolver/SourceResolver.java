@@ -19,7 +19,7 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.engine.batch.BackfillConfigurationService;
 import org.stapledon.engine.batch.config.SourceCatalogJobConfig;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.CatalogThumbnailService;
 import org.stapledon.engine.source.CatalogThumbnailService.RequestOutcome;
 import org.stapledon.engine.source.ComicSource;
@@ -55,7 +55,7 @@ public class SourceResolver {
     private final SourceRegistry sources;
     private final SourceCatalogService catalogService;
     private final CatalogThumbnailService thumbnails;
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
     private final BatchJobResolver batchJobResolver;
     private final DownloaderProperties downloaderProperties;
     private final UserAgentService userAgentService;
@@ -65,7 +65,7 @@ public class SourceResolver {
     /**
      * Constructs the resolver.
      */
-    public SourceResolver(SourceRegistry sources, SourceCatalogService catalogService, CatalogThumbnailService thumbnails, ManagementFacade comics,
+    public SourceResolver(SourceRegistry sources, SourceCatalogService catalogService, CatalogThumbnailService thumbnails, ComicRecordService comics,
             BatchJobResolver batchJobResolver, DownloaderProperties downloaderProperties, UserAgentService userAgentService,
             BackfillConfigurationService backfillConfig, @Value("${app.external-base-url:}") String externalBaseUrl) {
         this.sources = sources;

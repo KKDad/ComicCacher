@@ -42,7 +42,8 @@ import org.stapledon.common.util.GsonUtils;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.downloader.IndexedComicDownloaderStrategy;
 import org.stapledon.engine.downloader.RateLimitedException;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicAvatarService;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.SourceCatalogService.AddResult;
 import org.stapledon.engine.source.SourceCatalogService.CatalogRow;
 import org.stapledon.engine.source.SourceCatalogService.DetectionOutcome;
@@ -61,14 +62,16 @@ class SourceCatalogServiceTest {
     private final Map<Integer, ComicItem> stored = new ConcurrentHashMap<>();
     /** An edit by someone else, landing after the service read the comic and before its own update. */
     private Runnable duringTheNextUpdate = () -> { };
-    private ManagementFacade comics;
+    private ComicRecordService comics;
+    private ComicAvatarService comicAvatars;
     private CatalogThumbnailService thumbnails;
     private SourceCatalogRepository repository;
     private SourceCatalogService service;
 
     @BeforeEach
     void setUp() {
-        comics = mock(ManagementFacade.class);
+        comics = mock(ComicRecordService.class);
+        comicAvatars = mock(ComicAvatarService.class);
         when(comics.getAllComics()).thenAnswer(_ -> new ArrayList<>(stored.values()));
         when(comics.getComic(anyInt())).thenAnswer(inv -> Optional.ofNullable(stored.get(inv.<Integer>getArgument(0))));
         when(comics.createComic(any())).thenAnswer(inv -> {
@@ -87,7 +90,7 @@ class SourceCatalogServiceTest {
                 Clock.fixed(NOW, ZoneOffset.UTC));
         thumbnails = mock(CatalogThumbnailService.class);
         ComicValidator validator = new ComicValidator(registry, comics, Clock.fixed(NOW, ZoneOffset.UTC));
-        service = new SourceCatalogService(registry, repository, comics, validator, thumbnails, Runnable::run, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new SourceCatalogService(registry, repository, comics, comicAvatars, validator, thumbnails, Runnable::run, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private void listInCatalog(String identifier, String name, LocalDate start) {
@@ -160,7 +163,7 @@ class SourceCatalogServiceTest {
         assertThat(comic.isEnabled()).isFalse();
         assertThat(comic.getSourceStartDate()).isEqualTo(LocalDate.of(2001, 2, 3));
         assertThat(comic.getStartSource()).isEqualTo(StartSource.DETECTED);
-        verify(comics).fetchAvatar(comic.getId());
+        verify(comicAvatars).fetchAvatar(comic.getId());
         // Null, not empty, for a source that names no schedule
         assertThat(comic.getPublicationDays()).isNull();
     }
@@ -216,12 +219,12 @@ class SourceCatalogServiceTest {
         service.refresh("daily");
         byte[] image = {1, 2, 3};
         when(thumbnails.load("daily", "one")).thenReturn(Optional.of(new CatalogThumbnailService.Thumbnail(image, "image/png")));
-        when(comics.saveAvatar(anyInt(), eq(image))).thenReturn(true);
+        when(comicAvatars.saveAvatar(anyInt(), eq(image))).thenReturn(true);
 
         ComicItem comic = service.addFromCatalog("daily", "one", true, true).comic();
 
-        verify(comics).saveAvatar(comic.getId(), image);
-        verify(comics, never()).fetchAvatar(anyInt());
+        verify(comicAvatars).saveAvatar(comic.getId(), image);
+        verify(comicAvatars, never()).fetchAvatar(anyInt());
     }
 
     @Test
@@ -330,7 +333,7 @@ class SourceCatalogServiceTest {
         };
         SourceRegistry registry = new SourceRegistry(List.of(source), mock(DownloaderFacade.class));
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        SourceCatalogService failingService = new SourceCatalogService(registry, repository, comics, new ComicValidator(registry, comics, clock), thumbnails,
+        SourceCatalogService failingService = new SourceCatalogService(registry, repository, comics, comicAvatars, new ComicValidator(registry, comics, clock), thumbnails,
                 Runnable::run, clock);
 
         assertThat(failingService.detectStart(ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build())).isEqualTo(expected);
@@ -358,7 +361,7 @@ class SourceCatalogServiceTest {
             }
         };
         SourceRegistry registry = new SourceRegistry(List.of(rateLimited), mock(DownloaderFacade.class));
-        SourceCatalogService limitedService = new SourceCatalogService(registry, repository, comics, new ComicValidator(registry, comics, Clock.fixed(NOW,
+        SourceCatalogService limitedService = new SourceCatalogService(registry, repository, comics, comicAvatars, new ComicValidator(registry, comics, Clock.fixed(NOW,
                 ZoneOffset.UTC)), thumbnails, Runnable::run, Clock.fixed(NOW, ZoneOffset.UTC));
         stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
         stored.put(2, ComicItem.builder().id(2).name("Two").source("daily").sourceIdentifier("two").build());
@@ -379,7 +382,7 @@ class SourceCatalogServiceTest {
             }
         };
         SourceRegistry registry = new SourceRegistry(List.of(blocking), mock(DownloaderFacade.class));
-        SourceCatalogService blockedService = new SourceCatalogService(registry, repository, comics, new ComicValidator(registry, comics, Clock.fixed(NOW,
+        SourceCatalogService blockedService = new SourceCatalogService(registry, repository, comics, comicAvatars, new ComicValidator(registry, comics, Clock.fixed(NOW,
                 ZoneOffset.UTC)), thumbnails, Runnable::run, Clock.fixed(NOW, ZoneOffset.UTC));
         for (int i = 1; i <= 5; i++) {
             stored.put(i, ComicItem.builder().id(i).name("C" + i).source("daily").sourceIdentifier("c" + i).build());

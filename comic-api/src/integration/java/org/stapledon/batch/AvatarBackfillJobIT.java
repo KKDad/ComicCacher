@@ -15,7 +15,7 @@ import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.service.ComicConfigurationService;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -37,7 +37,7 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
     @Autowired
     @Qualifier("avatarBackfillJob")
     private Job avatarBackfillJob;
-    @Autowired private ManagementFacade managementFacade;
+    @Autowired private ComicRecordService comicRecords;
     @Autowired private ComicConfigurationService comicConfigurationService;
 
     private static final int TEST_COMIC_ID = 99999;
@@ -81,7 +81,7 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
 
         config.getItems().put(TEST_COMIC_ID, testComic);
         comicConfigurationService.saveComicConfig(config);
-        managementFacade.refreshComicList();
+        comicRecords.refreshComicList();
     }
 
     /**
@@ -117,7 +117,7 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
         log.info("TEST: refreshComicList syncs avatarAvailable flag");
 
         // Verify comic starts with avatarAvailable=false
-        var comicBefore = managementFacade.getComic(TEST_COMIC_ID);
+        var comicBefore = comicRecords.getComic(TEST_COMIC_ID);
         assertThat(comicBefore).isPresent();
         assertThat(comicBefore.get().isAvatarAvailable())
                 .as("avatarAvailable should start as false")
@@ -131,10 +131,10 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
         assertThat(avatarFile.exists()).as("Avatar file should exist on disk").isTrue();
 
         // Refresh comic list — should detect the avatar and update the flag
-        managementFacade.refreshComicList();
+        comicRecords.refreshComicList();
 
         // Verify avatarAvailable is now true
-        var comicAfter = managementFacade.getComic(TEST_COMIC_ID);
+        var comicAfter = comicRecords.getComic(TEST_COMIC_ID);
         assertThat(comicAfter).isPresent();
         assertThat(comicAfter.get().isAvatarAvailable())
                 .as("avatarAvailable should be synced to true after refresh")
@@ -155,7 +155,7 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
         createTestImage(comicDirName + "/avatar.png", 100, 100, ImageFormat.PNG);
 
         // Refresh to sync the flag
-        managementFacade.refreshComicList();
+        comicRecords.refreshComicList();
 
         // Run the job — should skip this comic since avatar exists
         JobExecution jobExecution = runJob();
@@ -165,7 +165,7 @@ class AvatarBackfillJobIT extends AbstractBatchJobIntegrationTest {
                 .isEqualTo(BatchStatus.COMPLETED);
 
         // Avatar should still exist and flag should still be true
-        var comic = managementFacade.getComic(TEST_COMIC_ID);
+        var comic = comicRecords.getComic(TEST_COMIC_ID);
         assertThat(comic).isPresent();
         assertThat(comic.get().isAvatarAvailable())
                 .as("avatarAvailable should remain true")

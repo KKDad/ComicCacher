@@ -16,7 +16,7 @@ import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.engine.downloader.DownloaderFacade;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 
 import java.io.IOException;
 import java.net.URI;
@@ -58,7 +58,7 @@ public class DevPromotionService {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
-    private final ManagementFacade managementFacade;
+    private final ComicRecordService comicRecords;
     private final ComicStorageFacade storageFacade;
     private final DownloaderFacade downloaderFacade;
     private final RetrievalStatusService retrievalStatusService;
@@ -70,18 +70,18 @@ public class DevPromotionService {
     private final int maxDays;
 
     @Autowired
-    public DevPromotionService(ManagementFacade managementFacade, ComicStorageFacade storageFacade, DownloaderFacade downloaderFacade,
+    public DevPromotionService(ComicRecordService comicRecords, ComicStorageFacade storageFacade, DownloaderFacade downloaderFacade,
             RetrievalStatusService retrievalStatusService, @Qualifier("gsonWithLocalDate") Gson gson, Clock clock,
             @Value("${comics.promotion.source-url:}") String sourceUrl,
             @Value("${comics.promotion.token:}") String token,
             @Value("${comics.promotion.max-days:7}") int maxDays) {
-        this(managementFacade, storageFacade, downloaderFacade, retrievalStatusService, gson, clock,
+        this(comicRecords, storageFacade, downloaderFacade, retrievalStatusService, gson, clock,
                 HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(TIMEOUT).build(), sourceUrl, token, maxDays);
     }
 
-    DevPromotionService(ManagementFacade managementFacade, ComicStorageFacade storageFacade, DownloaderFacade downloaderFacade,
+    DevPromotionService(ComicRecordService comicRecords, ComicStorageFacade storageFacade, DownloaderFacade downloaderFacade,
             RetrievalStatusService retrievalStatusService, Gson gson, Clock clock, HttpClient http, String sourceUrl, String token, int maxDays) {
-        this.managementFacade = managementFacade;
+        this.comicRecords = comicRecords;
         this.storageFacade = storageFacade;
         this.downloaderFacade = downloaderFacade;
         this.retrievalStatusService = retrievalStatusService;
@@ -139,7 +139,7 @@ public class DevPromotionService {
         boolean allSources = sourceFilter == null || sourceFilter.isBlank() || "ALL".equalsIgnoreCase(sourceFilter);
 
         Map<String, ComicItem> candidates = new HashMap<>();
-        for (ComicItem comic : managementFacade.getAllComics()) {
+        for (ComicItem comic : comicRecords.getAllComics()) {
             if (comic.isEnabled() && comic.getSource() != null && comic.getSourceIdentifier() != null
                     && (allSources || sourceFilter.equals(comic.getSource()))
                     && (comicId == null || comicId == comic.getId())
@@ -226,7 +226,7 @@ public class DevPromotionService {
      * Widens the comic's oldest and newest dates to cover the promoted strips.
      */
     private void updateDateRange(int comicId, LocalDate oldestSaved, LocalDate newestSaved) {
-        managementFacade.updateComic(comicId, current -> {
+        comicRecords.updateComic(comicId, current -> {
             LocalDate oldest = current.getOldest() == null || oldestSaved.isBefore(current.getOldest()) ? oldestSaved : current.getOldest();
             LocalDate newest = current.getNewest() == null || newestSaved.isAfter(current.getNewest()) ? newestSaved : current.getNewest();
             boolean unchanged = oldest.equals(current.getOldest()) && newest.equals(current.getNewest());

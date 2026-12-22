@@ -19,7 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicAvatarService;
 
 /**
  * Spring Batch configuration for avatar backfill job.
@@ -34,7 +34,7 @@ import org.stapledon.engine.management.ManagementFacade;
 @ConditionalOnProperty(name = "batch.avatar-backfill.enabled", havingValue = "true", matchIfMissing = false)
 public class AvatarBackfillJobConfig {
 
-    private final ManagementFacade managementFacade;
+    private final ComicAvatarService comicAvatars;
 
     @Value("${batch.avatar-backfill.cron}")
     private String cronExpression;
@@ -82,7 +82,7 @@ public class AvatarBackfillJobConfig {
     }
 
     /**
-     * Tasklet that delegates to ManagementFacade.downloadMissingAvatars().
+     * Tasklet that delegates to ComicAvatarService.downloadMissingAvatars().
      */
     @Bean
     public Tasklet avatarBackfillTasklet() {
@@ -90,7 +90,7 @@ public class AvatarBackfillJobConfig {
             log.info("Starting avatar backfill job");
 
             long startTime = System.currentTimeMillis();
-            int downloaded = managementFacade.downloadMissingAvatars();
+            int downloaded = comicAvatars.downloadMissingAvatars();
             long duration = System.currentTimeMillis() - startTime;
 
             // downloadMissingAvatars logs the skipped and failed counts; zero downloads can mean every download failed

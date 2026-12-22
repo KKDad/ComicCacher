@@ -32,7 +32,8 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicNavigationResult;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.StartSource;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
+import org.stapledon.engine.management.StripQueryService;
 import org.stapledon.engine.source.ComicValidator;
 import org.stapledon.engine.source.ComicValidator.Problem;
 import org.stapledon.metrics.collector.AccessMetricsCollector;
@@ -51,7 +52,9 @@ import java.util.stream.IntStream;
 class ComicResolverTest {
 
     @Mock
-    private ManagementFacade managementFacade;
+    private ComicRecordService comicRecords;
+    @Mock
+    private StripQueryService stripQueries;
 
     @Mock
     private AccessMetricsCollector accessMetricsCollector;
@@ -66,7 +69,7 @@ class ComicResolverTest {
 
     @BeforeEach
     void setUp() {
-        resolver = new ComicResolver(managementFacade, accessMetricsCollector, new ComicVisibility(), validator, "http://localhost:8087");
+        resolver = new ComicResolver(comicRecords, stripQueries, accessMetricsCollector, new ComicVisibility(), validator, "http://localhost:8087");
         testComic = ComicItem.builder()
                 .id(1)
                 .name("Test Comic")
@@ -103,9 +106,9 @@ class ComicResolverTest {
 
         @Test
         void returnsStripFromSpecificComic() {
-            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic));
-            when(managementFacade.getRandomDate(1)).thenReturn(Optional.of(testDate));
-            when(managementFacade.getComicStripWithNavigation(1, testDate))
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic));
+            when(stripQueries.getRandomDate(1)).thenReturn(Optional.of(testDate));
+            when(stripQueries.getComicStripWithNavigation(1, testDate))
                     .thenReturn(ComicNavigationResult.found(
                             ImageDto.builder().mimeType("image/png").imageDate(testDate).build(),
                             testDate.minusDays(1), testDate.plusDays(1)));
@@ -120,8 +123,8 @@ class ComicResolverTest {
 
         @Test
         void returnsNullWhenComicHasNoDates() {
-            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic));
-            when(managementFacade.getRandomDate(1)).thenReturn(Optional.empty());
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic));
+            when(stripQueries.getRandomDate(1)).thenReturn(Optional.empty());
 
             ComicResolver.ComicStrip result = resolver.randomStrip(1);
 
@@ -138,25 +141,25 @@ class ComicResolverTest {
         @Test
         void returnsNullForHiddenComicWhenNotAdmin() {
             signInAs("USER");
-            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic.toBuilder().enabled(false).build()));
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic.toBuilder().enabled(false).build()));
 
             assertThat(resolver.randomStrip(1)).isNull();
-            verify(managementFacade, never()).getRandomDate(anyInt());
+            verify(stripQueries, never()).getRandomDate(anyInt());
         }
 
         @Test
         void neverPicksHiddenComicAtRandom() {
             signInAs("USER");
-            when(managementFacade.getAllComics()).thenReturn(List.of(testComic.toBuilder().enabled(false).build()));
+            when(comicRecords.getAllComics()).thenReturn(List.of(testComic.toBuilder().enabled(false).build()));
 
             assertThat(resolver.randomStrip(null)).isNull();
         }
 
         @Test
         void picksRandomComicWhenNoComicIdProvided() {
-            when(managementFacade.getAllComics()).thenReturn(List.of(testComic));
-            when(managementFacade.getRandomDate(1)).thenReturn(Optional.of(testDate));
-            when(managementFacade.getComicStripWithNavigation(1, testDate))
+            when(comicRecords.getAllComics()).thenReturn(List.of(testComic));
+            when(stripQueries.getRandomDate(1)).thenReturn(Optional.of(testDate));
+            when(stripQueries.getComicStripWithNavigation(1, testDate))
                     .thenReturn(ComicNavigationResult.found(
                             ImageDto.builder().mimeType("image/png").imageDate(testDate).build(),
                             testDate.minusDays(1), null));
@@ -169,7 +172,7 @@ class ComicResolverTest {
 
         @Test
         void returnsNullWhenNoComicsExist() {
-            when(managementFacade.getAllComics()).thenReturn(List.of());
+            when(comicRecords.getAllComics()).thenReturn(List.of());
 
             ComicResolver.ComicStrip result = resolver.randomStrip(null);
 
@@ -187,9 +190,9 @@ class ComicResolverTest {
         @Test
         void fallsBackToRequestedDateWhenCurrentDateIsNull() {
             LocalDate requestedDate = testDate.plusDays(5);
-            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic));
-            when(managementFacade.getRandomDate(1)).thenReturn(Optional.of(requestedDate));
-            when(managementFacade.getComicStripWithNavigation(1, requestedDate))
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic));
+            when(stripQueries.getRandomDate(1)).thenReturn(Optional.of(requestedDate));
+            when(stripQueries.getComicStripWithNavigation(1, requestedDate))
                     .thenReturn(ComicNavigationResult.notFound("NOT_AVAILABLE", requestedDate,
                             testDate.plusDays(4), testDate.plusDays(6)));
 
@@ -217,7 +220,7 @@ class ComicResolverTest {
             LocalDate day3 = testDate.plusDays(1);
 
             ImageDto img = ImageDto.builder().mimeType("image/png").build();
-            when(managementFacade.getStripWindow(1, testDate, 1, 1))
+            when(stripQueries.getStripWindow(1, testDate, 1, 1))
                     .thenReturn(List.of(
                             ComicNavigationResult.found(img, null, day2),
                             ComicNavigationResult.found(img, day1, day3),
@@ -232,7 +235,7 @@ class ComicResolverTest {
         @ParameterizedTest
         @CsvSource({"0, 0", "10, 10", "20, 20", "25, 20", "50, 20"})
         void capsBeforeAndAfterValues(int requested, int expected) {
-            when(managementFacade.getStripWindow(1, testDate, expected, expected))
+            when(stripQueries.getStripWindow(1, testDate, expected, expected))
                     .thenReturn(List.of());
 
             List<ComicResolver.ComicStrip> result = resolver.stripWindow(testComic, testDate, requested, requested);
@@ -243,7 +246,7 @@ class ComicResolverTest {
         @Test
         void returnsCenterOnlyWhenBeforeAndAfterAreZero() {
             ImageDto img = ImageDto.builder().mimeType("image/png").build();
-            when(managementFacade.getStripWindow(1, testDate, 0, 0))
+            when(stripQueries.getStripWindow(1, testDate, 0, 0))
                     .thenReturn(List.of(ComicNavigationResult.found(img, testDate.minusDays(1), testDate.plusDays(1))));
 
             List<ComicResolver.ComicStrip> result = resolver.stripWindow(testComic, testDate, 0, 0);
@@ -256,7 +259,7 @@ class ComicResolverTest {
         void returnFewerStripsAtBoundary() {
             ImageDto img = ImageDto.builder().mimeType("image/png").build();
             // Only center + 1 after (no before available)
-            when(managementFacade.getStripWindow(1, testDate, 5, 5))
+            when(stripQueries.getStripWindow(1, testDate, 5, 5))
                     .thenReturn(List.of(
                             ComicNavigationResult.found(img, null, testDate.plusDays(1)),
                             ComicNavigationResult.found(img, testDate, null)));
@@ -280,9 +283,9 @@ class ComicResolverTest {
             LocalDate date2 = testDate.plusDays(1);
             ImageDto img = ImageDto.builder().mimeType("image/png").build();
 
-            when(managementFacade.getComicStripWithNavigation(1, date1))
+            when(stripQueries.getComicStripWithNavigation(1, date1))
                     .thenReturn(ComicNavigationResult.found(img, null, date2));
-            when(managementFacade.getComicStripWithNavigation(1, date2))
+            when(stripQueries.getComicStripWithNavigation(1, date2))
                     .thenReturn(ComicNavigationResult.found(img, date1, null));
 
             List<ComicResolver.ComicStrip> result = resolver.strips(testComic, List.of(date1, date2));
@@ -301,7 +304,7 @@ class ComicResolverTest {
         @Test
         void handlesDuplicateDates() {
             ImageDto img = ImageDto.builder().mimeType("image/png").build();
-            when(managementFacade.getComicStripWithNavigation(1, testDate))
+            when(stripQueries.getComicStripWithNavigation(1, testDate))
                     .thenReturn(ComicNavigationResult.found(img, null, null));
 
             List<ComicResolver.ComicStrip> result = resolver.strips(testComic, List.of(testDate, testDate));
@@ -316,7 +319,7 @@ class ComicResolverTest {
                     .mapToObj(testDate::plusDays)
                     .toList();
 
-            when(managementFacade.getComicStripWithNavigation(anyInt(), org.mockito.ArgumentMatchers.any(LocalDate.class)))
+            when(stripQueries.getComicStripWithNavigation(anyInt(), org.mockito.ArgumentMatchers.any(LocalDate.class)))
                     .thenReturn(ComicNavigationResult.found(
                             ImageDto.builder().mimeType("image/png").build(), null, null));
 
@@ -327,7 +330,7 @@ class ComicResolverTest {
 
         @Test
         void handlesUnavailableDates() {
-            when(managementFacade.getComicStripWithNavigation(1, testDate))
+            when(stripQueries.getComicStripWithNavigation(1, testDate))
                     .thenReturn(ComicNavigationResult.notFound("NOT_AVAILABLE", testDate, null, null));
 
             List<ComicResolver.ComicStrip> result = resolver.strips(testComic, List.of(testDate));
@@ -350,7 +353,7 @@ class ComicResolverTest {
         @Test
         void comicsLeavesOutHiddenComicsForReaders() {
             signInAs("USER");
-            when(managementFacade.getAllComics()).thenReturn(List.of(testComic, hidden));
+            when(comicRecords.getAllComics()).thenReturn(List.of(testComic, hidden));
 
             ComicResolver.ComicConnection result = resolver.comics(null, null, null, true, 20, null);
 
@@ -360,7 +363,7 @@ class ComicResolverTest {
         @Test
         void comicsIncludesHiddenComicsForAdminsWhoAsk() {
             signInAs("ADMIN");
-            when(managementFacade.getAllComics()).thenReturn(List.of(testComic, hidden));
+            when(comicRecords.getAllComics()).thenReturn(List.of(testComic, hidden));
 
             assertThat(resolver.comics(null, null, null, true, 20, null).totalCount()).isEqualTo(2);
             assertThat(resolver.comics(null, null, null, false, 20, null).totalCount()).isEqualTo(1);
@@ -368,7 +371,7 @@ class ComicResolverTest {
 
         @Test
         void comicsFiltersOnActive() {
-            when(managementFacade.getAllComics()).thenReturn(List.of(testComic, inactive));
+            when(comicRecords.getAllComics()).thenReturn(List.of(testComic, inactive));
 
             assertThat(resolver.comics(null, false, null, null, 20, null).edges())
                     .extracting(edge -> edge.node().getId()).containsExactly(3);
@@ -378,7 +381,7 @@ class ComicResolverTest {
 
         @Test
         void comicReturnsNullForHiddenComicUnlessAdmin() {
-            when(managementFacade.getComic(2)).thenReturn(Optional.of(hidden));
+            when(comicRecords.getComic(2)).thenReturn(Optional.of(hidden));
 
             signInAs("OPERATOR");
             assertThat(resolver.comic(2)).isNull();
@@ -390,7 +393,7 @@ class ComicResolverTest {
         @Test
         void searchLeavesOutHiddenComics() {
             signInAs("USER");
-            when(managementFacade.getAllComics()).thenReturn(List.of(testComic, hidden));
+            when(comicRecords.getAllComics()).thenReturn(List.of(testComic, hidden));
 
             assertThat(resolver.search("comic", 20).comics()).containsExactly(testComic);
         }
@@ -406,14 +409,14 @@ class ComicResolverTest {
         @Test
         void createComicPassesEveryInputField() {
             when(validator.validateNew(any())).thenReturn(List.of());
-            when(managementFacade.createComic(any())).thenAnswer(inv -> Optional.of(((ComicItem) inv.getArgument(0)).toBuilder().id(7).build()));
+            when(comicRecords.createComic(any())).thenAnswer(inv -> Optional.of(((ComicItem) inv.getArgument(0)).toBuilder().id(7).build()));
             CreateComicInput input = new CreateComicInput("Freefall", "Mark Stanley", "Space", false, false, "freefall", "freefall",
                     List.of(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), 1, 4000, null);
 
             CreateComicPayload payload = resolver.createComic(input);
 
             ArgumentCaptor<ComicItem> saved = ArgumentCaptor.forClass(ComicItem.class);
-            verify(managementFacade).createComic(saved.capture());
+            verify(comicRecords).createComic(saved.capture());
             ComicItem comic = saved.getValue();
             assertThat(comic.getId()).isZero();
             assertThat(comic.getName()).isEqualTo("Freefall");
@@ -434,7 +437,7 @@ class ComicResolverTest {
         @Test
         void createComicDefaultsToEnabledActiveAndNoStart() {
             when(validator.validateNew(any())).thenReturn(List.of());
-            when(managementFacade.createComic(any())).thenAnswer(inv -> Optional.of(inv.getArgument(0)));
+            when(comicRecords.createComic(any())).thenAnswer(inv -> Optional.of(inv.getArgument(0)));
 
             ComicItem comic = resolver.createComic(createInput("New Comic")).comic();
 
@@ -454,11 +457,11 @@ class ComicResolverTest {
                 assertThat(error.field()).isEqualTo("input.sourceIdentifier");
                 assertThat(error.code()).isEqualTo(ErrorCode.VALIDATION_ERROR);
             });
-            verify(managementFacade, never()).createComic(any());
+            verify(comicRecords, never()).createComic(any());
         }
 
         private void givenUpdatesApplyTo(ComicItem current) {
-            when(managementFacade.updateComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.<UnaryOperator<ComicItem>>getArgument(1).apply(current)));
+            when(comicRecords.updateComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.<UnaryOperator<ComicItem>>getArgument(1).apply(current)));
         }
 
         @ParameterizedTest
@@ -468,9 +471,9 @@ class ComicResolverTest {
             "false, false, COMIC_NOT_FOUND"
         })
         void deleteComicReportsWhyItFailed(boolean exists, boolean deleted, ErrorCode code) {
-            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic).filter(_ -> exists));
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic).filter(_ -> exists));
             if (exists) {
-                when(managementFacade.deleteComic(1)).thenReturn(deleted);
+                when(comicRecords.deleteComic(1)).thenReturn(deleted);
             }
 
             DeleteComicPayload payload = resolver.deleteComic(1);
@@ -481,7 +484,7 @@ class ComicResolverTest {
 
         @Test
         void updateComicAppliesOnlyGivenFields() {
-            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic.toBuilder().author("Kept").build()));
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic.toBuilder().author("Kept").build()));
             when(validator.validateUpdate(any(), any())).thenReturn(List.of());
             givenUpdatesApplyTo(testComic.toBuilder().author("Kept").newest(LocalDate.of(2026, 9, 28)).build());
             UpdateComicInput input = new UpdateComicInput(null, null, null, false, false, null, null, List.of(DayOfWeek.SUNDAY), null, null,
@@ -503,7 +506,7 @@ class ComicResolverTest {
 
         @Test
         void updateComicWithoutStartKeepsItsOrigin() {
-            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic.toBuilder().startSource(StartSource.DETECTED).build()));
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic.toBuilder().startSource(StartSource.DETECTED).build()));
             when(validator.validateUpdate(any(), any())).thenReturn(List.of());
             givenUpdatesApplyTo(testComic.toBuilder().startSource(StartSource.DETECTED).build());
 
@@ -514,14 +517,14 @@ class ComicResolverTest {
 
         @Test
         void updateComicReportsValidationProblemsWithoutSaving() {
-            when(managementFacade.getComic(1)).thenReturn(Optional.of(testComic));
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic));
             when(validator.validateUpdate(any(), any())).thenReturn(List.of(new Problem("name", "taken")));
 
             UpdateComicPayload payload = resolver.updateComic(1, emptyUpdate());
 
             assertThat(payload.comic()).isNull();
             assertThat(payload.errors()).extracting(error -> error.field()).containsExactly("input.name");
-            verify(managementFacade, never()).updateComic(anyInt(), any());
+            verify(comicRecords, never()).updateComic(anyInt(), any());
         }
     }
 }

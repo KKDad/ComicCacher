@@ -5,7 +5,7 @@ import org.springframework.graphql.execution.BatchLoaderRegistry;
 import org.springframework.stereotype.Component;
 import org.stapledon.common.dto.ComicNavigationResult;
 import org.stapledon.common.dto.StripLoaderKey;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripQueryService;
 
 import java.util.Map;
 import java.util.Set;
@@ -25,7 +25,7 @@ public class ComicDataLoaderRegistrar {
 
     public static final String STRIP_LOADER = "stripLoader";
 
-    private final ManagementFacade managementFacade;
+    private final StripQueryService stripQueries;
     private final BatchLoaderRegistry registry;
 
     @PostConstruct
@@ -38,10 +38,10 @@ public class ComicDataLoaderRegistrar {
 
     /**
      * Batch loads comic strips for multiple keys.
-     * Uses the true batch loading method from ManagementFacade for better performance.
+     * Uses the true batch loading method from StripQueryService for better performance.
      */
     private Mono<Map<StripLoaderKey, ComicNavigationResult>> loadStrips(Set<StripLoaderKey> keys) {
         log.debug("Batch loading {} comic strips", keys.size());
-        return Mono.fromSupplier(() -> managementFacade.getComicStripsWithNavigation(keys));
+        return Mono.fromSupplier(() -> stripQueries.getComicStripsWithNavigation(keys));
     }
 }

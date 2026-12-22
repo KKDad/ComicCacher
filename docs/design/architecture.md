@@ -53,7 +53,8 @@ Download engine, filesystem storage, image validation, and Spring Batch job infr
 | Download support | `SourceThrottleService` (per-source pacing and backoff), `BrowserFetcher` (Chrome-like requests) |
 | Sources and catalogs | `ComicSource` (one bean per source), `SourceRegistry`, `SourceCatalogService`, `SourceCatalogRepository`, `CatalogThumbnailService`, `ComicValidator` |
 | Promotion | `PromotionSourceService` (dev's side), `DevPromotionService` (prod's side) |
-| Facades | `DownloaderFacade` / `ComicDownloaderFacade`, `ManagementFacade` / `ComicManagementFacade`, `ComicStorageFacade` / `FileSystemComicStorageFacade` |
+| Comics | `ComicRecordService` (the comics and `comics.json`), `StripDownloadService`, `StripQueryService`, `ComicAvatarService` |
+| Facades | `DownloaderFacade` / `ComicDownloaderFacade`, `ComicStorageFacade` / `FileSystemComicStorageFacade` |
 | Retries | `StripRetryService` (the Retrieval Status page's Retry button) |
 | Storage | `FileSystemComicStorageFacade`, `ComicIndexService`, `DuplicateImageHashRepository`, `ImageMetadataRepository`, `JsonRetrievalStatusRepository` |
 | Validation | `ImageValidationService`, `DuplicateImageValidationService`, `DuplicateHashCacheService`, `ImageHasherFactory` |
@@ -80,22 +81,38 @@ REST + GraphQL API layer. Depends on all three backend modules.
 
 Next.js 16 App Router frontend with httpOnly cookie auth, server-side GraphQL proxy, and codegen-generated hooks.
 
-## Facade Pattern
+## Comic Services and Facades
 
-ComicCacher uses a layered facade pattern where each facade owns a well-defined domain and higher-level facades compose lower-level ones.
+The comic services in `engine.management` each do one job, and use the facades below them for downloading and storage. A caller injects the service it needs; there is no class in front of them.
 
 ```mermaid
 graph TD
     API[comic-api resolvers and controllers]
-    MF[ManagementFacade\nComicManagementFacade]
+    JOBS[Batch jobs]
+    SD[StripDownloadService]
+    SQ[StripQueryService]
+    AV[ComicAvatarService]
+    CR[ComicRecordService]
     DF[DownloaderFacade\nComicDownloaderFacade]
     SF[ComicStorageFacade\nFileSystemComicStorageFacade]
     CC[ComicConfigurationService]
 
-    API --> MF
-    MF --> DF
-    MF --> SF
-    MF --> CC
+    API --> CR
+    API --> SQ
+    API --> AV
+    JOBS --> SD
+    JOBS --> AV
+    SD --> CR
+    SQ --> CR
+    AV --> CR
+    SD --> DF
+    SD --> SF
+    SD --> CC
+    SQ --> SF
+    AV --> DF
+    AV --> SF
+    CR --> SF
+    CR --> CC
     DF --> GoComics[GoComicsDownloaderStrategy\nDaily]
     DF --> CK[ComicsKingdomDownloaderStrategy\nDaily]
     DF --> FF[FreefallDownloaderStrategy\nIndexed]
@@ -109,14 +126,14 @@ graph TD
     SF --> CIS[ComicIndexService]
 ```
 
-### ManagementFacade (ComicManagementFacade)
+### Comic services
 
-The top-level orchestrator. The comic resolvers, the image controller and the batch jobs talk to this facade. It coordinates between:
-
-- **DownloaderFacade** for downloading comics and avatars
-- **ComicStorageFacade** for reading/writing image files
-- **ComicConfigurationService** for comic metadata (JSON config files)
-- **RetrievalStatusService** for download tracking records
+| Class | Job |
+|-------|-----|
+| `ComicRecordService` | The comics themselves: list, create, change, delete. The only writer of `comics.json`, so it owns the lock on it and the cached list. The other three depend on it, and it depends on none of them |
+| `StripDownloadService` | Downloads and saves strips: the daily run, and single strips for the backfill and for retries. Every path ends in `saveDownloadedStrip()`, which skips a comic deleted meanwhile and records the strip with `ComicRecordService.updateComic(id, change)` |
+| `StripQueryService` | Reads stored strips: by date, first and last, windows, random dates |
+| `ComicAvatarService` | Reads, downloads and saves avatars |
 
 ### DownloaderFacade (ComicDownloaderFacade)
 
@@ -146,9 +163,9 @@ The single active cache stores `ComicItem` configuration data:
 | Max entries | `comics.cache.caffeine.metadata.max-size` | `60` |
 | TTL | `comics.cache.caffeine.metadata.ttl-minutes` | `60` |
 
-**Cached operations** (in `ComicManagementFacade`):
+**Cached operations** (in `ComicRecordService`):
 - `getAllComics()` -- cached under key `allComics`
-- Dropped on every comic write: every write goes through `ComicManagementFacade.persist()` (and `deleteComic()`, `refreshComicList()`), which clears the cache directly. A change to an existing comic is a function passed to `updateComic(id, change)`, which applies it to the comic as it is at that moment, under the lock: never save a copy read before a download or other slow work. Annotations wouldn't work here: most writes are calls from inside the class, which skip Spring's proxy
+- Dropped on every comic write: every write goes through `ComicRecordService.persist()` (and `deleteComic()`, `refreshComicList()`), which clears the cache directly. A change to an existing comic is a function passed to `updateComic(id, change)`, which applies it to the comic as it is at that moment, under the lock: never save a copy read before a download or other slow work. Annotations wouldn't work here: `persist()` is called from inside the class, which skips Spring's proxy
 
 ## Build System
 

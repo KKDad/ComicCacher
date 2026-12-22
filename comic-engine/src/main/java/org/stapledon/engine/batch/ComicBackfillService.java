@@ -20,7 +20,8 @@ import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.downloader.DownloaderFacade;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
+import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.storage.ComicIndexService;
 
 /**
@@ -42,7 +43,8 @@ import org.stapledon.engine.storage.ComicIndexService;
 @RequiredArgsConstructor
 public class ComicBackfillService {
 
-    private final ManagementFacade managementFacade;
+    private final ComicRecordService comicRecords;
+    private final StripDownloadService stripDownloads;
     private final ComicStorageFacade storageFacade;
     private final BackfillConfigurationService config;
     private final DownloaderFacade downloaderFacade;
@@ -123,7 +125,7 @@ public class ComicBackfillService {
             log.info("Scanning for missing comic strips (sourceFilter={}, comic={})", sourceFilter, comicId);
         }
 
-        List<ComicItem> allComics = managementFacade.getAllComics();
+        List<ComicItem> allComics = comicRecords.getAllComics();
 
         // Pre-filter comics - only active comics with valid, enabled sources
         List<ComicItem> eligibleComics = filterEligibleComics(allComics, sourceFilter).stream()
@@ -507,7 +509,7 @@ public class ComicBackfillService {
         }
         if (lastStrip == null || lastStrip <= 0) {
             log.info("Auto-discovering latest strip number for indexed comic '{}'", comic.getName());
-            var result = managementFacade.downloadLatestIndexedComic(comic);
+            var result = stripDownloads.downloadLatestIndexedComic(comic);
             if (result.isPresent() && result.get().isSuccessful() && result.get().getStripNumber() != null) {
                 lastStrip = result.get().getStripNumber();
                 log.info("Discovered lastStripNumber={} for '{}'", lastStrip, comic.getName());

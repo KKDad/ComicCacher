@@ -28,7 +28,7 @@ import org.stapledon.core.comic.service.RetrievalHealthService.RetrievalHealth;
 import org.stapledon.engine.batch.BatchJobMonitoringService;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
 import org.stapledon.engine.downloader.DownloaderFacade;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripRetryService;
 
 import java.time.Clock;
@@ -51,7 +51,7 @@ class RetrievalHealthServiceTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 10, 8);
 
     @Mock
-    private ManagementFacade managementFacade;
+    private ComicRecordService comicRecords;
     @Mock
     private ComicStorageFacade storageFacade;
     @Mock
@@ -72,10 +72,10 @@ class RetrievalHealthServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new RetrievalHealthService(managementFacade, storageFacade, retrievalStatusService, monitoringService,
+        service = new RetrievalHealthService(comicRecords, storageFacade, retrievalStatusService, monitoringService,
                 downloaderFacade, stripRetryService, CLOCK, 30);
         lastRun = run(TODAY, true);
-        lenient().when(managementFacade.getAllComics()).thenAnswer(i -> comics);
+        lenient().when(comicRecords.getAllComics()).thenAnswer(i -> comics);
         lenient().when(retrievalStatusService.getRetrievalRecords(any(), any(), any(), any(), anyInt())).thenAnswer(i -> records);
         lenient().when(monitoringService.getRecentJobExecutions(anyString(), anyInt()))
                 .thenAnswer(i -> lastRun != null ? List.of(lastRun) : List.of());

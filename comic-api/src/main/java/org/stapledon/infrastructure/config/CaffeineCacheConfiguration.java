@@ -12,7 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * The Caffeine cache manager. It has one cache, {@code comicMetadata}, which ComicManagementFacade in comic-engine uses for the comic list.
+ * The Caffeine cache manager. It has one cache, {@code comicMetadata}, which ComicRecordService in comic-engine uses for the comic list.
  */
 @Slf4j
 @Configuration(proxyBeanMethods = false)

@@ -30,7 +30,8 @@ import org.stapledon.engine.downloader.DownloaderFacade;
 @RequiredArgsConstructor
 public class StripRetryService {
 
-    private final ManagementFacade comics;
+    private final ComicRecordService comics;
+    private final StripDownloadService stripDownloads;
     private final ComicStorageFacade storageFacade;
     private final DownloaderFacade downloaderFacade;
     @Qualifier("catalogTaskExecutor")
@@ -113,7 +114,7 @@ public class StripRetryService {
     private void retry(ComicItem comic, LocalDate date) {
         try (var _ = MDC.putCloseable(LogContext.COMIC, comic.getName()); var _ = MDC.putCloseable(LogContext.DATE, date.toString())) {
             // Fail fast on a 429: the executor has one thread, which must not sit out a long back-off
-            String outcome = comics.downloadComicForDate(comic, date, true)
+            String outcome = stripDownloads.downloadComicForDate(comic, date, true)
                     .map(StripRetryService::describe)
                     .orElse("nothing saved");
             log.info("Strip retry for {} on {}: {}", comic.getName(), date, outcome);

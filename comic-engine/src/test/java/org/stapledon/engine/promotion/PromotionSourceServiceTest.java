@@ -14,7 +14,7 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.PromotionManifest;
 import org.stapledon.common.service.ComicStorageFacade;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.ComicRecordService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -24,20 +24,20 @@ class PromotionSourceServiceTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 1);
 
-    private ManagementFacade managementFacade;
+    private ComicRecordService comicRecords;
     private ComicStorageFacade storageFacade;
     private PromotionSourceService service;
 
     @BeforeEach
     void setUp() {
-        managementFacade = mock(ManagementFacade.class);
+        comicRecords = mock(ComicRecordService.class);
         storageFacade = mock(ComicStorageFacade.class);
-        service = new PromotionSourceService(managementFacade, storageFacade, 7);
+        service = new PromotionSourceService(comicRecords, storageFacade, 7);
 
         ComicItem garfield = ComicItem.builder().id(1).name("Garfield").source("gocomics").sourceIdentifier("garfield").build();
         ComicItem hidden = ComicItem.builder().id(2).name("Hidden").source("comicskingdom").sourceIdentifier("hidden").enabled(false).build();
         ComicItem noSource = ComicItem.builder().id(3).name("Local").build();
-        when(managementFacade.getAllComics()).thenReturn(List.of(garfield, hidden, noSource));
+        when(comicRecords.getAllComics()).thenReturn(List.of(garfield, hidden, noSource));
         when(storageFacade.getAvailableDates(argThat(id -> id != null && id.getId() == 1)))
                 .thenReturn(List.of(DAY.minusDays(30), DAY.minusDays(1), DAY));
         when(storageFacade.getAvailableDates(argThat(id -> id != null && id.getId() == 2))).thenReturn(List.of(DAY));

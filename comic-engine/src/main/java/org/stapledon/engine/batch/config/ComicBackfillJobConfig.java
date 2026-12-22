@@ -45,7 +45,7 @@ import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition.Option;
 import org.stapledon.engine.downloader.DownloaderConstants;
-import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.source.SourceRegistry;
 
 /**
@@ -62,7 +62,7 @@ import org.stapledon.engine.source.SourceRegistry;
 @ConditionalOnProperty(name = "batch.comic-backfill.enabled", havingValue = "true", matchIfMissing = true)
 public class ComicBackfillJobConfig {
 
-    private final ManagementFacade managementFacade;
+    private final StripDownloadService stripDownloads;
     private final ComicBackfillService backfillService;
     private final BackfillStateService backfillState;
 
@@ -187,7 +187,7 @@ public class ComicBackfillJobConfig {
                 return switch (task) {
                     case DateBackfillTask dateTask -> {
                         log.info("Backfilling {} for date: {}", dateTask.comic().getName(), dateTask.date());
-                        ComicDownloadResult result = managementFacade.downloadComicForDate(dateTask.comic(), dateTask.date(), true).orElse(null);
+                        ComicDownloadResult result = stripDownloads.downloadComicForDate(dateTask.comic(), dateTask.date(), true).orElse(null);
                         backfillState.recordAttempt(source);
                         recordOutcome(dateTask, result);
                         noteSourceResponse(source, result, stoppedSources, blockedInARow);
@@ -195,7 +195,7 @@ public class ComicBackfillJobConfig {
                     }
                     case StripBackfillTask(var comic, var stripNumber) -> {
                         log.info("Backfilling {} for strip #{}", comic.getName(), stripNumber);
-                        ComicDownloadResult result = managementFacade.downloadComicByStripNumber(comic, stripNumber).orElse(null);
+                        ComicDownloadResult result = stripDownloads.downloadComicByStripNumber(comic, stripNumber).orElse(null);
                         backfillState.recordAttempt(source);
                         noteSourceResponse(source, result, stoppedSources, blockedInARow);
                         yield result;
