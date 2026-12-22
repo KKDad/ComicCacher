@@ -38,7 +38,7 @@ Next.js 16 / React 19 frontend. Server-rendered by default with TanStack Query f
   - It hydrates through `StripHydration`, not a bare `HydrationBoundary`, which would cut a paged-through strip window back to one page and move the view.
 - Preferences are hydrated by the `(dashboard)` and `(reader)` layouts (`prefetchPreferences`), not by pages: `PreferencesSync` reads them outside any page's boundary.
 - **Server Actions are intentionally NOT adopted.** Mutations route through `/api/*` handlers because token refresh logic lives there. `proxy.ts` refreshes only for page renders, so this still holds.
-- **Logout flow:** `/api/logout` calls the GraphQL `logout` mutation before clearing cookies. The backend sets the user's `tokensInvalidatedBefore` timestamp; the JWT filter and refresh path reject any token issued before the cutoff. The mutation is best-effort — if it fails, cookies are still cleared client-side.
+- **Logout flow:** `/api/logout` calls the GraphQL `logout` mutation before clearing cookies. It refreshes an expired access token first, as the API needs a valid one to know whose tokens to revoke. The backend sets the user's `tokensInvalidatedBefore` timestamp; the JWT filter and refresh path reject any token issued before the cutoff. The mutation is best-effort — if it fails, cookies are still cleared client-side.
 
 ## Layout, Theme & Titles
 
