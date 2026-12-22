@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 
+import { ErrorReference } from '@/components/error-reference';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
@@ -19,6 +20,7 @@ export default function RootError({ error, reset }: { error: Error & { digest?: 
           <CardDescription>
             An unexpected error occurred while loading this page. You can try again, or head back to your comics.
           </CardDescription>
+          <ErrorReference digest={error.digest} />
         </CardHeader>
         <CardContent className="flex gap-2">
           <Button onClick={reset}>Try again</Button>

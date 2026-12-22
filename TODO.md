@@ -31,13 +31,6 @@
 - Add an `attempts` count and the first failure (status, time) to `ComicRetrievalRecord`, kept when a later attempt replaces the record, and show them in the drawer
 - Priority: Low. Deferred from the retrieval-status rework
 
-## Log server errors and show the error digest
-
-- `error.tsx` and `global-error.tsx` only `console.error` in the browser. When a server render fails, the user sees a generic page and the `comics-ui` log has nothing to match it to
-- Add `instrumentation.ts` with `onRequestError` to log server render and route handler errors with the path and route (Next's instrumentation guide), in the same one-line style as the API logs
-- Show `error.digest` on the error pages ("Error reference: …") so a user report can be matched to the log line. Pairs with "Add timing metrics to diagnose slow page loads" and the comiccacher-logs frontend check
-- Priority: Medium-High. Small change. The comiccacher-logs frontend check now reads the `comics-ui` log, but a server render error only shows there as Next's `⨯` line with no path or request id, so it can only be matched to the API log by time
-
 ## Share server lookups within a request
 
 - Next's data-security guide wraps the current-user lookup in React `cache()` so every layout, page and `generateMetadata` in a render shares one call. `getSession()` (`lib/auth/session.ts`) and `comicTitle()` (`lib/comic-title.ts`) aren't wrapped

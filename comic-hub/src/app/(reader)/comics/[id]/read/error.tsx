@@ -1,8 +1,10 @@
 'use client';
 
+import { ErrorReference } from '@/components/error-reference';
 import { Button } from '@/components/ui/button';
 
 export default function ReaderError({
+  error,
   reset,
 }: {
   error: Error & { digest?: string };
@@ -20,6 +22,7 @@ export default function ReaderError({
         </Button>
         <Button onClick={reset}>Try Again</Button>
       </div>
+      <ErrorReference digest={error.digest} />
     </div>
   );
 }

@@ -27,4 +27,12 @@ describe('RootError', () => {
     render(<RootError error={error} reset={() => {}} />);
     expect(spy).toHaveBeenCalledWith('Root error boundary caught:', error);
   });
+
+  it.each([
+    ['1234567', 'Error reference: 1234567'],
+    [undefined, null],
+  ])('shows the error reference for digest %s', (digest, expected) => {
+    render(<RootError error={Object.assign(new Error('boom'), { digest })} reset={() => {}} />);
+    expect(screen.queryByText(/error reference/i)?.textContent ?? null).toBe(expected);
+  });
 });

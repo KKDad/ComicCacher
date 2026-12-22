@@ -42,6 +42,9 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           >
             Reload
           </button>
+          {error.digest && (
+            <p style={{ marginTop: '1.5rem', fontSize: '0.75rem', opacity: 0.6, userSelect: 'text' }}>Error reference: {error.digest}</p>
+          )}
         </div>
       </body>
     </html>
