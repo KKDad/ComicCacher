@@ -3,6 +3,7 @@ package org.stapledon.engine.source;
 import static org.mockito.Mockito.mock;
 
 import java.io.IOException;
+import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -27,6 +28,7 @@ class StubSource implements ComicSource {
     final Map<String, CatalogDetails> details = new HashMap<>();
     final Map<String, IOException> detailsFailures = new HashMap<>();
     final List<String> detailsRequests = new ArrayList<>();
+    final List<DayOfWeek> publicationDays = new ArrayList<>();
     boolean fetchesDetails;
     IOException catalogFailure;
     int catalogFetches;
@@ -68,6 +70,11 @@ class StubSource implements ComicSource {
     @Override
     public Set<String> imageHosts() {
         return Set.of("127.0.0.1", "img.example");
+    }
+
+    @Override
+    public List<DayOfWeek> publicationDays() {
+        return List.copyOf(publicationDays);
     }
 
     @Override

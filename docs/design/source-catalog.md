@@ -1,6 +1,6 @@
 # Comic Sources and Their Catalogs
 
-The **Sources** page in Comics Hub lists each place comics come from (GoComics, Comics Kingdom, Freefall, xkcd, Kevin and Kell, Questionable Content). For each one it shows:
+The **Sources** page in Comics Hub lists each place comics come from (GoComics, Comics Kingdom, Freefall, xkcd, Kevin and Kell, Questionable Content, Penny Arcade). For each one it shows:
 - how many of the source's comics are configured;
 - the source's settings, read-only;
 - a catalog of every comic the source offers.
@@ -21,6 +21,7 @@ Every source is one Spring bean implementing `ComicSource` (`comic-engine`, `org
 | `catalog()` | Optional. Reads every comic the source offers |
 | `startDetector()` | Optional. Reads where a comic starts at the source |
 | `detailsFetcher()` | Optional. Reads a comic's description and tags from its own page, for a catalog that doesn't carry them |
+| `publicationDays()` | Optional. The days the source's comics publish, when it has one known schedule; a comic added from the catalog gets them. Empty means daily |
 
 `SourceRegistry` collects every `ComicSource`, registers each downloader with `ComicDownloaderFacade`, and is the one list of sources. The batch jobs' `source` parameter options, comic validation and the Sources page all ask it. Adding a source means writing its downloader and one `ComicSource`; see [Adding a New Source](downloader-strategies.md#adding-a-new-source).
 
@@ -32,6 +33,7 @@ Every source is one Spring bean implementing `ComicSource` (`comic-engine`, `org
 | xkcd | One fixed entry, no request | Strip 1 | None |
 | Kevin and Kell | One fixed entry, no request | 1995-09-03, fixed | None |
 | Questionable Content | One fixed entry, no request | Strip 79, fixed | None |
+| Penny Arcade | One fixed entry, no request | 1998-11-18, fixed | None |
 
 Every catalog and start request goes through `SourceThrottleService.withRetries`, under the source's own throttle and 429 back-off. Details and thumbnails, which the job reads many of, fail fast instead: the first 429 backs the source off once and stops that source's work for the run (see [SourceCatalogJob](#sourcecatalogjob)). GoComics pages are fetched with `BrowserFetcher`, which sends the desktop Chrome headers Cloudflare expects. A catalog page that parses to nothing is treated as a failure (the layout probably changed), and the stored catalog is kept.
 
@@ -114,7 +116,7 @@ Strip images are fetched without credentials, so the REST endpoint can't tell an
 |------|---------|
 | `comic-engine/.../engine/source/ComicSource.java` | The source contract |
 | `comic-engine/.../engine/source/SourceRegistry.java` | Collects sources, registers downloaders |
-| `comic-engine/.../engine/source/GoComicsSource.java`, `ComicsKingdomSource.java`, `FreefallSource.java`, `XkcdSource.java`, `KevinAndKellSource.java`, `QuestionableContentSource.java` | The six sources |
+| `comic-engine/.../engine/source/GoComicsSource.java`, `ComicsKingdomSource.java`, `FreefallSource.java`, `XkcdSource.java`, `KevinAndKellSource.java`, `QuestionableContentSource.java`, `PennyArcadeSource.java` | The seven sources |
 | `comic-engine/.../engine/source/SourceCatalogService.java` | Refresh, join, add from catalog, start detection, details |
 | `comic-engine/.../engine/source/CatalogThumbnailService.java` | Catalog thumbnails: download, prefetch, purge |
 | `comic-engine/.../engine/source/SourceCatalogRepository.java` | `source-catalog.json` |

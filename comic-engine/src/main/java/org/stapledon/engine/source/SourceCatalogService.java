@@ -296,8 +296,8 @@ public class SourceCatalogService {
     }
 
     /**
-     * Configures a catalog comic with defaults: its catalog name and author, the source and identifier, daily publication, and the start its catalog
-     * entry reports. Then queues its avatar (copied from the catalog thumbnail when that is cached) and, when no start is known, start detection.
+     * Configures a catalog comic with defaults: its catalog name and author, the source and identifier, the source's publication days (daily when
+     * it names none), and the start its catalog entry reports. Then queues its avatar (copied from the catalog thumbnail when that is cached) and, when no start is known, start detection.
      */
     public AddResult addFromCatalog(String sourceId, String identifier, boolean active, boolean enabled) {
         Optional<ComicSource> found = sources.find(sourceId);
@@ -318,6 +318,9 @@ public class SourceCatalogService {
                 .sourceIdentifier(identifier)
                 .active(active)
                 .enabled(enabled);
+        if (!source.publicationDays().isEmpty()) {
+            builder.publicationDays(source.publicationDays());
+        }
         if (source.indexed()) {
             builder.firstStripNumber(Objects.requireNonNullElse(entry.get().getStartStripNumber(), 1)).startSource(StartSource.DETECTED);
         } else if (entry.get().getStartDate() != null) {

@@ -76,6 +76,11 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class PennyArcadeDownloaderStrategy {
+        +downloadStrip(request) DownloadedStrip
+        +downloadAvatarImage(...) byte[]
+    }
+
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
     ComicDownloaderStrategy <|.. AbstractComicDownloaderStrategy
@@ -86,6 +91,7 @@ classDiagram
     AbstractDailyDownloaderStrategy <|-- GoComicsDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- ComicsKingdomDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- KevinAndKellDownloaderStrategy
+    AbstractDailyDownloaderStrategy <|-- PennyArcadeDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- FreefallDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
 ```
@@ -99,7 +105,7 @@ Comics fall into two categories based on how they are addressed:
 Date-based comics publish one strip per calendar date. The download request carries a `LocalDate` and the strategy builds a URL from it (e.g., `gocomics.com/{slug}/2026/03/22/`). Backfill walks a date range.
 
 **Interface:** `DailyComicDownloaderStrategy`
-**Sources:** GoComics, Comics Kingdom, Kevin and Kell
+**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade
 
 ### Indexed Comics
 
@@ -140,6 +146,7 @@ The root abstract class providing shared infrastructure for all strategies:
 | Comics Kingdom | — | — (the page has none) |
 | Freefall | From the page | — |
 | Kevin and Kell | — | — (only the image is fetched) |
+| Penny Arcade | — | — (the page has none) |
 | Questionable Content | — | — |
 | xkcd | The JSON's `transcript`, which only older strips fill | The JSON's `alt` |
 
@@ -231,6 +238,7 @@ Additional facade methods for indexed comics:
 | `xkcd` | `XkcdDownloaderStrategy` | Indexed | JSON API (via Jsoup) | `img` in `info.0.json` |
 | `kevinandkell` | `KevinAndKellDownloaderStrategy` | Daily | Plain HTTP | Image URL built from the date |
 | `questionablecontent` | `QuestionableContentDownloaderStrategy` | Indexed | Jsoup | `img#strip` on the strip's page |
+| `pennyarcade` | `PennyArcadeDownloaderStrategy` | Daily | Jsoup | `og:image` on the date's page |
 
 ### FreefallDownloaderStrategy Details
 
@@ -255,6 +263,14 @@ Freefall is the first indexed comic source. Notable implementation details:
 - **Date:** no page carries one, so it is the image's `Last-Modified` time in `batch.timezone`. A response without the header is an error, never dated today. A strip the site uploads again gets the later date; if that day already has a strip, it isn't stored.
 - **First strip:** #79. Strips #1–78 were uploaded together and all carry 2004-01-30.
 - **Avatar:** the site's 180×180 touch icon.
+
+### PennyArcadeDownloaderStrategy Details
+
+- **Page:** `https://www.penny-arcade.com/comic/{yyyy}/{MM}/{dd}` redirects (303) to `/comic/{yyyy}/{MM}/{dd}/{slug}`, so no slug lookup is needed. A date with no strip answers HTTP 404, so `UNAVAILABLE`.
+- **Image:** the page's `og:image`, which is the whole strip. Its `<img>` tags are single panels and an unrelated old strip, so they are never used.
+- **Guards:** the page is `UNAVAILABLE` unless its final URL starts with the requested date's URL (a redirect elsewhere would store that strip under the wrong date), and unless `og:image` has `/comics/` in it (a page without a strip names the site logo).
+- **Schedule:** Monday, Wednesday and Friday, from 1998-11-18. A comic added from the catalog gets those publication days.
+- **Avatar:** one of the site's 400×400 character avatars; its icon is only 16×16.
 
 ### XkcdDownloaderStrategy Details
 

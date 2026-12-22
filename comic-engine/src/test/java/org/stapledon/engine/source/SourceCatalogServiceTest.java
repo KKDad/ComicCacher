@@ -18,6 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -151,6 +152,20 @@ class SourceCatalogServiceTest {
         assertThat(comic.getSourceStartDate()).isEqualTo(LocalDate.of(2001, 2, 3));
         assertThat(comic.getStartSource()).isEqualTo(StartSource.DETECTED);
         verify(comics).fetchAvatar(comic.getId());
+        // Null, not empty, for a source that names no schedule
+        assertThat(comic.getPublicationDays()).isNull();
+    }
+
+    @Test
+    void addFromCatalogCopiesTheSourcesPublicationDays() {
+        daily.publicationDays.add(DayOfWeek.MONDAY);
+        daily.publicationDays.add(DayOfWeek.FRIDAY);
+        listInCatalog("one", "One", null);
+        service.refresh("daily");
+
+        ComicItem comic = service.addFromCatalog("daily", "one", true, true).comic();
+
+        assertThat(comic.getPublicationDays()).containsExactly(DayOfWeek.MONDAY, DayOfWeek.FRIDAY);
     }
 
     @Test
