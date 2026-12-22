@@ -7,8 +7,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ArrowLeft, LibraryBig } from 'lucide-react';
-import { useGoBack } from '@/lib/navigation-history';
+import { LibraryBig } from 'lucide-react';
+import { ReaderTopBar } from '@/components/reader/reader-top-bar';
 
 interface GridHeaderProps {
   /** The comics on the page, in order. */
@@ -17,22 +17,8 @@ interface GridHeaderProps {
 }
 
 export function GridHeader({ comics, onJumpToComic }: GridHeaderProps) {
-  const goBack = useGoBack('/');
-
   return (
-    <header className="fixed top-0 left-0 right-0 z-sticky h-14 bg-canvas/90 backdrop-blur-sm border-b border-border flex items-center px-4 gap-3">
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={goBack}
-        aria-label="Go back"
-        className="h-11 w-11 text-ink-subtle hover:text-ink hover:bg-muted"
-      >
-        <ArrowLeft className="h-5 w-5" />
-      </Button>
-
-      <h1 className="font-heading text-lg font-bold text-ink truncate flex-1">Daily Reader</h1>
-
+    <ReaderTopBar title="Daily Reader" backTo="/">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -52,6 +38,6 @@ export function GridHeader({ comics, onJumpToComic }: GridHeaderProps) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-    </header>
+    </ReaderTopBar>
   );
 }

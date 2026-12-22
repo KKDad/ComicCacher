@@ -3,7 +3,7 @@ import { ALL_COMICS_OPTIONS, ALL_COMICS_VARIABLES } from './all-comics-query';
 
 function page(hasNextPage: boolean): GetComicsQuery {
   return {
-    comics: { totalCount: 0, edges: [], pageInfo: { hasNextPage, hasPreviousPage: false, startCursor: null, endCursor: 'c1' } },
+    comics: { edges: [], pageInfo: { hasNextPage, endCursor: 'c1' } },
   };
 }
 

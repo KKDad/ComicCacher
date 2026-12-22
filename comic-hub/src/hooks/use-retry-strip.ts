@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { useRetryComicRetrievalMutation } from '@/generated/graphql';
+import { useGetRetrievalHealthQuery, useRetryComicRetrievalMutation } from '@/generated/graphql';
 
 /**
  * Queues another download of one missing strip, with its toast and a refresh of the retrieval status. The refresh is
@@ -10,8 +10,7 @@ import { useRetryComicRetrievalMutation } from '@/generated/graphql';
  */
 export function useRetryStrip() {
   const queryClient = useQueryClient();
-  const refresh = () =>
-    queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith('GetRetrievalHealth') });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: useGetRetrievalHealthQuery.getKey() });
 
   const retry = useRetryComicRetrievalMutation({
     onSuccess: (data) => {
