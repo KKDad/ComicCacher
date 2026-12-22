@@ -73,6 +73,7 @@ src/
 │   ├── comics/                   # ComicTile, FavoriteCard
 │   ├── dashboard/                # Dashboard sections
 │   ├── grid-reader/              # Date-column grid reader, lightbox
+│   ├── metrics/                  # Per-comic metrics table
 │   ├── reader/                   # Single-comic reader (desktop scroll, mobile swipe)
 │   ├── retrieval-status/         # Results grid, source health, comic detail panel
 │   ├── sources/                  # Source cards and catalog
@@ -96,9 +97,9 @@ src/
 │   ├── use-random-strip.ts       # Random strip button
 │   ├── use-missing-dates.ts      # Dates with no strip, for the date picker
 │   ├── use-retry-strip.ts        # Retry a failed download (Retrieval Status)
-│   ├── use-source-*.ts, use-catalog-thumbnails.ts   # Sources page
+│   ├── use-source-*.ts, use-catalog-*.ts   # Sources page
 │   ├── use-lightbox.ts, use-pinch-zoom.ts, use-swipe.ts, use-fullscreen.ts
-│   ├── use-landscape-fullscreen.ts  # Full screen when a phone turns sideways
+│   ├── use-landscape-fullscreen.ts # Full screen when a phone turns sideways
 │   ├── use-hydrated.ts           # False until hydration, for client-only state
 │   └── use-responsive-nav.ts     # Breakpoint detection
 ├── lib/
