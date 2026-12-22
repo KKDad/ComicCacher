@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.stapledon.api.dto.auth.AuthResponse;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
 import org.stapledon.infrastructure.config.properties.JwtProperties;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
+import org.stapledon.infrastructure.security.TokenType;
 
 import java.time.OffsetDateTime;
 import java.util.Collections;
@@ -58,19 +58,7 @@ class PureAuthIntegrationTest {
         assertThat(token).as("Token should not be null").isNotNull();
         assertThat(token.length() > 20).as("Token should be of reasonable length").isTrue();
 
-        // Extract username from token
-        String username = jwtTokenUtil.extractUsername(token);
-        assertThat(username).as("Username should be extracted correctly").isEqualTo("jwtuser");
-
-        // Create UserDetails object for validation
-        UserDetails userDetails = org.springframework.security.core.userdetails.User.builder()
-                .username(user.getUsername())
-                .password(user.getPasswordHash())
-                .roles("USER")
-                .build();
-
-        // Validate token
-        assertThat(jwtTokenUtil.validateToken(token, userDetails)).as("Token should be valid").isTrue();
+        assertThat(jwtTokenUtil.parse(token, TokenType.ACCESS).username()).as("Username should be extracted correctly").isEqualTo("jwtuser");
     }
 
     @Test

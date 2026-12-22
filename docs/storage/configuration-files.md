@@ -104,7 +104,7 @@ Stores user accounts with hashed passwords. Keyed by username string.
 | `lastLogin` | `OffsetDateTime` | `null` | Last successful login (UTC) |
 | `roles` | `List<String>` | `["USER"]` on registration | Role assignments: `USER`, `OPERATOR`, `ADMIN`. Higher roles include the lower ones, so one is enough. Nothing in the app changes them: stop the API, edit this field, and start it again (an edit while it runs is overwritten at the next save). See [Roles](../api/overview.md#roles) |
 | `userToken` | `UUID` | random | Stable user token |
-| `tokensInvalidatedBefore` | `OffsetDateTime` | `null` | Set by logout: tokens issued before it are rejected |
+| `tokensInvalidatedBefore` | `OffsetDateTime` | `now()` (UTC) on registration | Tokens issued before it are rejected. Moved to now by logout and by every password change. `null` on older accounts that have done neither |
 
 ---
 

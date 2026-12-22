@@ -9,9 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -78,15 +81,21 @@ class GraphQLExceptionHandlerConfigTest {
         assertThat(error.getMessage()).contains("permission");
     }
 
-    @Test
-    void accessDeniedWithNoAuthenticationReturnsUnauthorized() {
-        SecurityContextHolder.clearContext();
+    @ParameterizedTest
+    @NullSource
+    @MethodSource("anonymous")
+    void accessDeniedWithNobodySignedInReturnsUnauthorized(Authentication authentication) {
+        SecurityContextHolder.getContext().setAuthentication(authentication);
 
         GraphQLError error = handler.handleAccessDeniedException(new AccessDeniedException("denied"), env);
 
         assertThat(error.getErrorType().toString()).isEqualTo("UNAUTHORIZED");
         assertThat(error.getExtensions()).containsEntry("errorCode", "UNAUTHENTICATED");
         assertThat(error.getMessage()).contains("Authentication required");
+    }
+
+    static Stream<Authentication> anonymous() {
+        return Stream.of(new AnonymousAuthenticationToken("key", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
     }
 
     private GraphQLError dispatch(Exception ex) {

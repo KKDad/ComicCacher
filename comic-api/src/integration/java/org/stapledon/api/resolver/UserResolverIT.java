@@ -3,8 +3,22 @@ package org.stapledon.api.resolver;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.graphql.test.tester.HttpGraphQlTester;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
+import org.stapledon.api.dto.user.User;
+import org.stapledon.infrastructure.config.UserConfigWriter;
+import org.stapledon.infrastructure.config.properties.JwtProperties;
+import org.stapledon.infrastructure.security.JwtTokenUtil;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -13,6 +27,8 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
+
+    private static final String USER_PASSWORD = "test_password";
 
     // --- GraphQL Queries ---
     private static final String QUERY_ME = """
@@ -40,28 +56,90 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
             """;
 
     private static final String MUTATION_UPDATE_PASSWORD = """
-            mutation UpdatePassword($newPassword: String!) {
-                updatePassword(newPassword: $newPassword) {
+            mutation UpdatePassword($currentPassword: String!, $newPassword: String!) {
+                updatePassword(currentPassword: $currentPassword, newPassword: $newPassword) {
                     success
-                    errors { message }
+                    errors { code field message }
                 }
             }
             """;
+
+    private static final String MUTATION_DELETE_ACCOUNT = """
+            mutation {
+                deleteAccount(username: "nobody") {
+                    success
+                }
+            }
+            """;
+
+    @Autowired
+    private JwtProperties jwtProperties;
+
+    @Autowired
+    private UserConfigWriter userConfigWriter;
 
     // =========================================================================
     // Query Tests
     // =========================================================================
 
     @Test
-    void me_withoutAuthentication_returnsUnauthorizedError() {
-        // The 'me' query has @authenticated directive, so it returns an UNAUTHORIZED
-        // error
+    void me_withoutAuthentication_returnsUnauthenticatedError() {
         getGraphQlTester()
                 .document(QUERY_ME)
                 .execute()
-                .errors()
-                .expect(e -> e.getMessage().contains("permission") || e.getMessage().contains("Unauthorized"))
-                .verify();
+                .errors().satisfy(failedWith("UNAUTHORIZED", "UNAUTHENTICATED"));
+    }
+
+    @Test
+    void me_withAnExpiredToken_returnsUnauthenticatedError() {
+        givens.givenUser();
+        JwtTokenUtil issuesExpired = new JwtTokenUtil(JwtProperties.builder().secret(jwtProperties.getSecret()).expiration(-60_000).build());
+
+        assertUnauthenticated(issuesExpired.generateToken(userConfigWriter.getUser(TEST_USER).orElseThrow()));
+    }
+
+    @Test
+    void me_withATokenThatCannotBeCheckedAgainstTheCutoff_returnsUnauthenticatedError() {
+        givens.givenUser();
+        String withoutIssueTime = Jwts.builder().subject(TEST_USER).claim("type", "ACCESS")
+                .expiration(Date.from(Instant.now().plusSeconds(60)))
+                .signWith(Keys.hmacShaKeyFor(jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8)))
+                .compact();
+
+        assertUnauthenticated(withoutIssueTime);
+    }
+
+    @Test
+    void me_withARefreshOrPasswordResetToken_returnsUnauthenticatedError() {
+        givens.givenUser();
+        User user = userConfigWriter.getUser(TEST_USER).orElseThrow();
+
+        assertUnauthenticated(jwtTokenUtil.generateRefreshToken(user));
+        assertUnauthenticated(jwtTokenUtil.generatePasswordResetToken(TEST_USER));
+    }
+
+    @Test
+    void me_afterTheAccountIsDeleted_returnsUnauthenticatedError() {
+        String jwtToken = authenticateUser();
+        userConfigWriter.deleteUser(TEST_USER);
+
+        assertUnauthenticated(jwtToken);
+    }
+
+    @Test
+    void aRoleChangeAppliesToTokensAlreadyIssued() {
+        String jwtToken = authenticateUser();
+        as(jwtToken).document(MUTATION_DELETE_ACCOUNT).execute()
+                .errors().satisfy(failedWith("FORBIDDEN", "FORBIDDEN"));
+
+        userConfigWriter.updateUser(User.builder().username(TEST_USER).roles(List.of("ADMIN")).build());
+        as(jwtToken).document(MUTATION_DELETE_ACCOUNT).execute()
+                .errors().verify()
+                .path("deleteAccount.success").entity(Boolean.class).isEqualTo(false);
+
+        userConfigWriter.updateUser(User.builder().username(TEST_USER).roles(List.of("USER")).build());
+        as(jwtToken).document(MUTATION_DELETE_ACCOUNT).execute()
+                .errors().satisfy(failedWith("FORBIDDEN", "FORBIDDEN"));
     }
 
     @Test
@@ -109,20 +187,44 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
     }
 
     @Test
-    void updatePassword_withAuthentication_returnsTrue() {
-        // Create and authenticate a test user
+    void updatePassword_withTheCurrentPassword_changesItAndEndsTheSession() {
         String jwtToken = authenticateUser();
 
-        getGraphQlTester()
-                .mutate()
-                .headers(h -> h.setBearerAuth(jwtToken))
-                .build()
-                .document(MUTATION_UPDATE_PASSWORD)
-                .variable("newPassword", "newSecurePassword123!")
+        as(jwtToken).document(MUTATION_UPDATE_PASSWORD)
+                .variable("currentPassword", USER_PASSWORD)
+                .variable("newPassword", "another_password")
                 .execute()
                 .errors().verify()
-                .path("updatePassword.success")
-                .entity(Boolean.class)
-                .isEqualTo(true);
+                .path("updatePassword.success").entity(Boolean.class).isEqualTo(true)
+                .path("updatePassword.errors").entityList(Object.class).hasSize(0);
+
+        assertThat(userConfigWriter.authenticateUser(TEST_USER, "another_password")).isPresent();
+        assertUnauthenticated(jwtToken);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "wrong_password"})
+    void updatePassword_withAWrongCurrentPassword_changesNothing(String currentPassword) {
+        String jwtToken = authenticateUser();
+
+        as(jwtToken).document(MUTATION_UPDATE_PASSWORD)
+                .variable("currentPassword", currentPassword)
+                .variable("newPassword", "another_password")
+                .execute()
+                .errors().verify()
+                .path("updatePassword.success").entity(Boolean.class).isEqualTo(false)
+                .path("updatePassword.errors[0].code").entity(String.class).isEqualTo("INVALID_CREDENTIALS")
+                .path("updatePassword.errors[0].field").entity(String.class).isEqualTo("currentPassword");
+
+        assertThat(userConfigWriter.authenticateUser(TEST_USER, USER_PASSWORD)).isPresent();
+        as(jwtToken).document(QUERY_ME).execute().errors().verify();
+    }
+
+    private HttpGraphQlTester as(String token) {
+        return getGraphQlTester().mutate().headers(h -> h.setBearerAuth(token)).build();
+    }
+
+    private void assertUnauthenticated(String token) {
+        as(token).document(QUERY_ME).execute().errors().satisfy(failedWith("UNAUTHORIZED", "UNAUTHENTICATED"));
     }
 }

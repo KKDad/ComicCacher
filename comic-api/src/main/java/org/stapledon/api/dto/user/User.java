@@ -37,8 +37,8 @@ public class User {
     private OffsetDateTime lastLogin;
 
     /**
-     * Tokens issued before this instant are considered invalidated (e.g., after logout).
-     * Null means no logout has occurred — all signature-valid tokens are accepted.
+     * Tokens issued before this instant are rejected. Set at registration, logout and every password change.
+     * Null on older accounts that have done none of these since.
      */
     private OffsetDateTime tokensInvalidatedBefore;
 

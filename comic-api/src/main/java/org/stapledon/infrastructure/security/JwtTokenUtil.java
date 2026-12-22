@@ -1,222 +1,98 @@
 package org.stapledon.infrastructure.security;
 
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
-import org.stapledon.api.dto.auth.JwtTokenDto;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.infrastructure.config.properties.JwtProperties;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Optional;
 import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
-import lombok.ToString;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
-@ToString
+/**
+ * Issues and reads signed tokens. {@link TokenVerifier} decides whether a token is still good for its user.
+ */
 @Component
 @RequiredArgsConstructor
 public class JwtTokenUtil {
 
+    // The standard iat claim only has whole seconds, too coarse to order a token against a logout in the same second
+    private static final String ISSUED_AT_MILLIS_CLAIM = "iatMs";
+    private static final Duration PASSWORD_RESET_LIFETIME = Duration.ofMinutes(15);
+    private static final String TYPE_CLAIM = "type";
+
     private final JwtProperties jwtProperties;
 
     /**
-     * Generate a JWT token for a user.
+     * Generate an access token for a user.
      */
     public String generateToken(User user) {
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("roles", user.getRoles());
-
-        Instant now = Instant.now();
-        Instant expiration = now.plusMillis(jwtProperties.getExpiration());
-
-        return Jwts.builder()
-                .claims().add(claims).and()
-                .subject(user.getUsername())
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(expiration))
-                .signWith(getSigningKey())
-                .compact();
+        return generate(user.getUsername(), TokenType.ACCESS, Duration.ofMillis(jwtProperties.getExpiration()));
     }
 
     /**
      * Generate a refresh token for a user.
      */
     public String generateRefreshToken(User user) {
-        Instant now = Instant.now();
-        Instant expiration = now.plusMillis(jwtProperties.getRefreshExpiration());
-
-        return Jwts.builder()
-                .subject(user.getUsername())
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(expiration))
-                .signWith(getSigningKey())
-                .compact();
+        return generate(user.getUsername(), TokenType.REFRESH, Duration.ofMillis(jwtProperties.getRefreshExpiration()));
     }
-
-    /**
-     * Create JWT token DTO with token details.
-     */
-    public JwtTokenDto createToken(User user) {
-        String token = generateToken(user);
-        String refreshToken = generateRefreshToken(user);
-
-        return JwtTokenDto.builder()
-                .token(token)
-                .refreshToken(refreshToken)
-                .username(user.getUsername())
-                .issuedAt(Instant.now())
-                .expiresAt(Instant.now().plusMillis(jwtProperties.getExpiration()))
-                .build();
-    }
-
-    /**
-     * Validate token against user details.
-     */
-    public boolean validateToken(String token, UserDetails userDetails) {
-        final String username = extractUsername(token);
-        return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
-    }
-
-    /**
-     * Extract username from token.
-     */
-    public String extractUsername(String token) {
-        return extractClaim(token, Claims::getSubject);
-    }
-
-    /**
-     * Extract expiration date from token.
-     */
-    public Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
-    }
-
-    /**
-     * Extract issued-at date from token.
-     */
-    public Date extractIssuedAt(String token) {
-        return extractClaim(token, Claims::getIssuedAt);
-    }
-
-    /**
-     * Returns true if the token was issued before the given cutoff (e.g., a user's
-     * tokensInvalidatedBefore timestamp). Returns false if cutoff is null (no logout
-     * has occurred) or if the token's iat is at or after the cutoff.
-     */
-    public boolean isTokenInvalidatedByLogout(String token, OffsetDateTime cutoff) {
-        if (cutoff == null) {
-            return false;
-        }
-        try {
-            Date iat = extractIssuedAt(token);
-            if (iat == null) {
-                return false;
-            }
-            return iat.toInstant().isBefore(cutoff.toInstant());
-        } catch (Exception e) {
-            log.warn("Error checking logout invalidation: {}", e.toString());
-            return false;
-        }
-    }
-
-    /**
-     * Extract roles from token.
-     * Empty when the token has none.
-     */
-    @SuppressWarnings("unchecked")
-    public java.util.List<String> extractRoles(String token) {
-        final Claims claims = extractAllClaims(token);
-        Object roles = claims.get("roles");
-        return roles != null ? (java.util.List<String>) roles : java.util.Collections.emptyList();
-    }
-
-    /**
-     * Extract claim from token.
-     */
-    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
-    }
-
-    private static final String PURPOSE_CLAIM = "purpose";
-    private static final String PASSWORD_RESET_PURPOSE = "password_reset";
-    private static final long PASSWORD_RESET_EXPIRATION_MS = 15 * 60 * 1000L; // 15 minutes
 
     /**
      * Generate a short-lived password reset token.
      */
     public String generatePasswordResetToken(String username) {
-        Map<String, Object> claims = new HashMap<>();
-        claims.put(PURPOSE_CLAIM, PASSWORD_RESET_PURPOSE);
+        return generate(username, TokenType.PASSWORD_RESET, PASSWORD_RESET_LIFETIME);
+    }
 
+    /**
+     * Read a token of the given type.
+     *
+     * @throws JwtException if it is malformed, badly signed, expired, of another type, or lacks a claim
+     */
+    public TokenDetails parse(String token, TokenType type) {
+        Claims claims = Jwts.parser()
+                .verifyWith(getSigningKey())
+                .require(TYPE_CLAIM, type.name())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+        String username = Optional.ofNullable(claims.getSubject())
+                .orElseThrow(() -> new MalformedJwtException("Token has no subject"));
+        Instant issuedAt = Optional.ofNullable(claims.get(ISSUED_AT_MILLIS_CLAIM, Long.class))
+                .map(Instant::ofEpochMilli)
+                .orElseThrow(() -> new MalformedJwtException("Token has no issue time"));
+        return new TokenDetails(username, issuedAt);
+    }
+
+    private String generate(String username, TokenType type, Duration lifetime) {
         Instant now = Instant.now();
-        Instant expiration = now.plusMillis(PASSWORD_RESET_EXPIRATION_MS);
-
         return Jwts.builder()
-                .claims().add(claims).and()
+                .claim(TYPE_CLAIM, type.name())
+                .claim(ISSUED_AT_MILLIS_CLAIM, now.toEpochMilli())
                 .subject(username)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(expiration))
+                .expiration(Date.from(now.plus(lifetime)))
                 .signWith(getSigningKey())
                 .compact();
     }
 
-    /**
-     * Validate a password reset token and extract the username.
-     * Returns empty if the token is invalid, expired, or not a password reset token.
-     */
-    public java.util.Optional<String> validatePasswordResetToken(String token) {
-        try {
-            Claims claims = extractAllClaims(token);
-            String purpose = claims.get(PURPOSE_CLAIM, String.class);
-            if (!PASSWORD_RESET_PURPOSE.equals(purpose)) {
-                log.warn("Token is not a password reset token");
-                return java.util.Optional.empty();
-            }
-            if (isTokenExpired(token)) {
-                log.warn("Password reset token has expired");
-                return java.util.Optional.empty();
-            }
-            return java.util.Optional.ofNullable(claims.getSubject());
-        } catch (Exception e) {
-            log.warn("Invalid password reset token: {}", e.toString());
-            return java.util.Optional.empty();
-        }
-    }
-
-    /**
-     * Check if token is expired.
-     */
-    private boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
-
-    /**
-     * Extract all claims from token.
-     */
-    private Claims extractAllClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
-
-    /**
-     * Get signing key from secret.
-     */
     private SecretKey getSigningKey() {
         byte[] keyBytes = jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8);
         return Keys.hmacShaKeyFor(keyBytes);
+    }
+
+
+    /**
+     * Who a token was issued to, and when, to the millisecond.
+     */
+    public record TokenDetails(String username, Instant issuedAt) {
     }
 }

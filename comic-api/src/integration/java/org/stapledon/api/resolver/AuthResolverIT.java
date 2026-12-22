@@ -3,6 +3,8 @@ package org.stapledon.api.resolver;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.graphql.test.tester.GraphQlTester;
+import org.springframework.graphql.test.tester.HttpGraphQlTester;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
 
 import lombok.extern.slf4j.Slf4j;
@@ -34,6 +36,24 @@ class AuthResolverIT extends AbstractHttpGraphQlIntegrationTest {
                     token
                     refreshToken
                     username
+                }
+            }
+            """;
+
+    private static final String MUTATION_REFRESH = """
+            mutation Refresh($refreshToken: String!) {
+                refreshToken(refreshToken: $refreshToken) {
+                    token
+                    refreshToken
+                }
+            }
+            """;
+
+    private static final String MUTATION_RESET_PASSWORD = """
+            mutation ResetPassword($token: String!, $newPassword: String!) {
+                resetPassword(token: $token, newPassword: $newPassword) {
+                    token
+                    refreshToken
                 }
             }
             """;
@@ -100,10 +120,112 @@ class AuthResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .satisfies(token -> assertThat(token).isNotEmpty());
     }
 
+    @Test
+    void logout_revokesEarlierTokensButNotALoginStraightAfter() {
+        String username = generateUsername("logout");
+        Tokens before = register(username);
+
+        as(before.token()).document("mutation { logout }").execute().errors().verify()
+                .path("logout").entity(Boolean.class).isEqualTo(true);
+        Tokens after = tokens("login", getGraphQlTester().document(MUTATION_LOGIN).variable("input", new AuthResolver.LoginInput(username, TEST_PASSWORD)));
+
+        assertRevoked(before);
+        assertAccepted(after);
+    }
+
+    @Test
+    void refreshToken_acceptsOnlyRefreshTokens() {
+        String username = generateUsername("refresh");
+        Tokens tokens = register(username);
+
+        assertRejected(refresh(tokens.token()));
+        assertRejected(refresh(jwtTokenUtil.generatePasswordResetToken(username)));
+        assertRejected(refresh(""));
+        assertAccepted(tokens("refreshToken", refresh(tokens.refreshToken())));
+    }
+
+    @Test
+    void refreshToken_canBeUsedAgainByAParallelRequest() {
+        Tokens tokens = register(generateUsername("parallel"));
+
+        Tokens first = tokens("refreshToken", refresh(tokens.refreshToken()));
+        Tokens second = tokens("refreshToken", refresh(tokens.refreshToken()));
+
+        assertAccepted(first);
+        assertAccepted(second);
+    }
+
+    @Test
+    void resetPassword_revokesEarlierTokensAndReturnsWorkingOnes() {
+        String username = generateUsername("reset");
+        Tokens before = register(username);
+        String resetToken = jwtTokenUtil.generatePasswordResetToken(username);
+
+        Tokens after = tokens("resetPassword", resetPassword(resetToken));
+
+        assertRevoked(before);
+        assertAccepted(after);
+        // The reset itself revoked the emailed token, so it works once
+        assertRejected(resetPassword(resetToken));
+    }
+
+    @Test
+    void resetPassword_acceptsOnlyPasswordResetTokens() {
+        Tokens tokens = register(generateUsername("noreset"));
+
+        assertRejected(resetPassword(tokens.token()));
+        assertRejected(resetPassword(tokens.refreshToken()));
+        assertAccepted(tokens);
+    }
+
+    private Tokens register(String username) {
+        var input = new AuthResolver.RegisterInput(username, TEST_PASSWORD, username + "@test.com", "Test User");
+        return tokens("register", getGraphQlTester().document(MUTATION_REGISTER).variable("input", input));
+    }
+
+    private GraphQlTester.Request<?> refresh(String token) {
+        return getGraphQlTester().document(MUTATION_REFRESH).variable("refreshToken", token);
+    }
+
+    private GraphQlTester.Request<?> resetPassword(String token) {
+        return getGraphQlTester().document(MUTATION_RESET_PASSWORD).variable("token", token).variable("newPassword", "another_password");
+    }
+
+    private HttpGraphQlTester as(String token) {
+        return getGraphQlTester().mutate().headers(h -> h.setBearerAuth(token)).build();
+    }
+
+    private void assertAccepted(Tokens tokens) {
+        as(tokens.token()).document(QUERY_VALIDATE_TOKEN).execute().errors().verify()
+                .path("validateToken").entity(Boolean.class).isEqualTo(true);
+        refresh(tokens.refreshToken()).execute().errors().verify();
+    }
+
+    private void assertRevoked(Tokens tokens) {
+        as(tokens.token()).document(QUERY_VALIDATE_TOKEN).execute().errors().verify()
+                .path("validateToken").entity(Boolean.class).isEqualTo(false);
+        assertRejected(refresh(tokens.refreshToken()));
+    }
+
+    private static void assertRejected(GraphQlTester.Request<?> request) {
+        request.execute().errors().satisfy(failedWith("UNAUTHORIZED", "UNAUTHENTICATED"));
+    }
+
+    private static Tokens tokens(String mutation, GraphQlTester.Request<?> request) {
+        GraphQlTester.Traversable response = request.execute().errors().verify();
+        return new Tokens(
+                response.path(mutation + ".token").entity(String.class).get(),
+                response.path(mutation + ".refreshToken").entity(String.class).get());
+    }
+
     /**
      * Helper to generate unique usernames for test isolation.
      */
     private String generateUsername(String prefix) {
         return prefix + "_" + System.currentTimeMillis();
+    }
+
+
+    private record Tokens(String token, String refreshToken) {
     }
 }
