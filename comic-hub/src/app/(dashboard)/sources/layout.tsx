@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentUser } from '@/lib/auth/session';
 import { isOperator } from '@/lib/roles';
 
 export const metadata: Metadata = { title: 'Sources' };
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Sources' };
  * types the URL gets a 404 rather than a page whose every query fails.
  */
 export default async function SourcesLayout({ children }: { children: React.ReactNode }) {
-  const user = await getSession();
+  const user = await getCurrentUser();
   if (!user || !isOperator(user.roles)) {
     notFound();
   }

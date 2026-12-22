@@ -4,7 +4,7 @@ import { clearAuthCookies, isAccessTokenUsable, refreshTokens, setAuthCookies } 
 import { REQUEST_ID_HEADER, resolveRequestId } from '@/lib/server-log';
 
 // Refreshes an expired access token before a page renders. Server components can't set cookies, so without this
-// getSession() in the layouts rejects the stale token and redirects to /login even with a valid refresh token.
+// getCurrentUser() in the layouts rejects the stale token and redirects to /login even with a valid refresh token.
 // Proxy never redirects: the layouts stay the auth gate, and /api/* handlers refresh on their own.
 // It also passes the requested path to the render, so a layout's redirect to /login can come back to it, and a request
 // id that every API call of the render sends, so the render's lines in both logs can be matched.

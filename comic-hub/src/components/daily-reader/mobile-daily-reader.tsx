@@ -1,21 +1,21 @@
 'use client';
 
 import { useMemo } from 'react';
-import { GridHeader } from './grid-header';
-import { GridReaderBar } from './grid-reader-bar';
-import { GridStripCard } from './grid-strip-card';
+import { DailyReaderHeader } from './daily-reader-header';
+import { DailyReaderBar } from './daily-reader-bar';
+import { DailyStripCard } from './daily-strip-card';
 import { Lightbox } from './lightbox';
 import { TodayEmptyState } from './today-empty-state';
 import { StripSkeleton } from '@/components/reader/strip-skeleton';
 import { useLightbox } from '@/hooks/use-lightbox';
 import { useSwipe } from '@/hooks/use-swipe';
-import { hasStripImage, toLightboxItems, type useGridReader } from '@/hooks/use-grid-reader';
+import { hasStripImage, toLightboxItems, type useDailyReader } from '@/hooks/use-daily-reader';
 
-interface MobileGridReaderProps {
-  reader: ReturnType<typeof useGridReader>;
+interface MobileDailyReaderProps {
+  reader: ReturnType<typeof useDailyReader>;
 }
 
-export function MobileGridReader({ reader }: MobileGridReaderProps) {
+export function MobileDailyReader({ reader }: MobileDailyReaderProps) {
   const { date, comics, isLoading, goToNextDate, goToPreviousDate, goToRandomOfComic } = reader;
   // The full-screen view steps through the comics that have an image
   const viewable = useMemo(() => comics.filter(hasStripImage), [comics]);
@@ -31,7 +31,7 @@ export function MobileGridReader({ reader }: MobileGridReaderProps) {
 
   return (
     <div className="h-dvh overflow-y-auto bg-canvas">
-      <GridHeader comics={comics} onJumpToComic={jumpToComic} />
+      <DailyReaderHeader comics={comics} onJumpToComic={jumpToComic} />
 
       {/* Swipes are read here only, so ones on the bar, its popups or the full-screen view don't change the day */}
       <main
@@ -48,7 +48,7 @@ export function MobileGridReader({ reader }: MobileGridReaderProps) {
         ) : (
           comics.map((comic) => (
             <div key={comic.id} id={`comic-${comic.id}`} className="scroll-mt-16">
-              <GridStripCard
+              <DailyStripCard
                 comic={comic}
                 date={date}
                 onImageClick={() => lightbox.open(viewable.indexOf(comic))}
@@ -59,7 +59,7 @@ export function MobileGridReader({ reader }: MobileGridReaderProps) {
         )}
       </main>
 
-      <GridReaderBar reader={reader} compact />
+      <DailyReaderBar reader={reader} compact />
 
       {lightbox.isOpen && (
         <Lightbox

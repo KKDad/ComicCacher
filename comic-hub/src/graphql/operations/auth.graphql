@@ -51,7 +51,7 @@ mutation Logout {
 }
 
 # Get current user query
-query GetMe {
+query GetCurrentUser {
   me {
     username
     email

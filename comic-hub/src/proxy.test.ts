@@ -111,7 +111,7 @@ describe('proxy', () => {
     for (const name of ['comic-hub-jwt', 'comic-hub-refresh', 'comic-hub-remember']) {
       expect(response.cookies.get(name)?.value).toBe('');
     }
-    // The render sees the request's own cookies, so getSession() rejects them and the layout redirects
+    // The render sees the request's own cookies, so getCurrentUser() rejects them and the layout redirects
     expect(forwardedHeader(response, 'cookie')).toBe(cookieHeader(cookies));
   });
 

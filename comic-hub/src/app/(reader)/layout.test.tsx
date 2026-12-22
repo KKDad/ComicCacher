@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentUser } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
 import { cookies, headers } from 'next/headers';
 import { useGetUserPreferencesQuery } from '@/generated/graphql';
@@ -7,7 +7,7 @@ import { mockCookieStore } from '@/test/mock-cookies';
 import { createMockUser, render, screen } from '@/test/test-utils';
 
 vi.mock('@/lib/auth/session', () => ({
-  getSession: vi.fn(),
+  getCurrentUser: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -64,7 +64,7 @@ describe('ReaderLayout', () => {
   }
 
   it('hydrates the preferences query', async () => {
-    vi.mocked(getSession).mockResolvedValue(createMockUser());
+    vi.mocked(getCurrentUser).mockResolvedValue(createMockUser());
 
     expect(await renderLayout()).toEqual(preferences);
   });
@@ -73,7 +73,7 @@ describe('ReaderLayout', () => {
     ['the API answers with an error', () => Promise.resolve(new Response('down', { status: 500 }))],
     ['the API is unreachable', () => Promise.reject(new Error('ECONNREFUSED'))],
   ])('renders without hydrating preferences when %s', async (_name, respond) => {
-    vi.mocked(getSession).mockResolvedValue(createMockUser());
+    vi.mocked(getCurrentUser).mockResolvedValue(createMockUser());
     vi.mocked(global.fetch).mockImplementation(respond);
 
     expect(await renderLayout()).toBeUndefined();
@@ -83,7 +83,7 @@ describe('ReaderLayout', () => {
 
   it('does not ask for preferences without a token', async () => {
     mockCookieStore({});
-    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
     requestHeaders();
 
     const { default: Layout } = await import('./layout');
@@ -95,7 +95,7 @@ describe('ReaderLayout', () => {
 
   it('renders children wrapped in UserProvider when session exists', async () => {
     const mockUser = createMockUser();
-    vi.mocked(getSession).mockResolvedValue(mockUser);
+    vi.mocked(getCurrentUser).mockResolvedValue(mockUser);
 
     const { default: ReaderLayout } = await import('./layout');
     renderInQueryClient(await ReaderLayout({ children: <div>reader content</div> }));
@@ -106,7 +106,7 @@ describe('ReaderLayout', () => {
   });
 
   it('redirects to /login with the requested page when session is null', async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
     requestHeaders({ 'x-pathname': '/comics/5/read?date=2026-09-01' });
 
     const { default: ReaderLayout } = await import('./layout');
@@ -116,7 +116,7 @@ describe('ReaderLayout', () => {
   });
 
   it('redirects to plain /login without a requested path', async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
     requestHeaders();
 
     const { default: ReaderLayout } = await import('./layout');
