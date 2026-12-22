@@ -64,7 +64,7 @@
 
 ## 8. JSON Serialization
 - **Gson is the standard for persisted/domain JSON** — anything written to NFS or read back through `GsonUtils`. Do not use Jackson annotations (`@JsonProperty`, `@JsonFormat`, `@JsonIgnore`) on these DTOs.
-- **Jackson is allowed at Spring framework boundaries only:** actuator endpoints (health/info DTOs) and the generic REST response wrapper (`ApiResponse`). Spring serializes these via its built-in `ObjectMapper`; using Gson there fights the framework.
+- **Jackson is allowed at Spring framework boundaries only:** actuator endpoints and REST response bodies, which Spring serializes via its built-in `ObjectMapper`; using Gson there fights the framework.
 - Records need no adapter: Gson 2.10+ handles them natively.
 - Use `@SerializedName` if JSON key differs from Java field name.
 - Use `@Qualifier("gsonWithLocalDate")` bean for date-time serialization. Prefer `OffsetDateTimeAdapter` for new code (`LocalDateTimeAdapter` remains for read-back compatibility with legacy JSON files).

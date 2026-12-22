@@ -220,23 +220,6 @@ class DuplicateHashCacheServiceTest {
     }
 
     @Test
-    void addHashDelegatesToRepository() {
-        // Given
-        ImageHashRecord record = ImageHashRecord.builder()
-                .hash(TEST_HASH)
-                .date(LocalDate.of(2023, 1, 15))
-                .filePath("/path/to/image.png")
-                .algorithm(CURRENT_ALGORITHM)
-                .build();
-
-        // When
-        service.addHash(COMIC_ID, COMIC_NAME, YEAR, record);
-
-        // Then
-        verify(hashRepository).addHash(COMIC_ID, COMIC_NAME, YEAR, record);
-    }
-
-    @Test
     void addImageToCacheSuccessfulHashAddsToRepository() {
         // Given
         when(cacheProperties.getHashAlgorithm()).thenReturn(CURRENT_ALGORITHM);

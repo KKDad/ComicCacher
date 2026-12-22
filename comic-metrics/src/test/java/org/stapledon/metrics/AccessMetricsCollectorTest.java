@@ -2,7 +2,9 @@ package org.stapledon.metrics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -16,11 +18,14 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.stapledon.metrics.collector.AccessMetricsCollector;
 import org.stapledon.metrics.dto.AccessMetricsData;
+import org.stapledon.metrics.dto.AccessMetricsData.ComicAccessMetrics;
 import org.stapledon.metrics.repository.AccessMetricsRepository;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -62,8 +67,9 @@ class AccessMetricsCollectorTest {
             collector.trackAccess("TestComic", false, 200L);
         }
 
-        assertThat(collector.getAccessCounts().get("TestComic")).isEqualTo(expectedCount);
-        assertThat(collector.getHitRatios().get("TestComic")).isCloseTo(expectedHitRatio, org.assertj.core.data.Offset.offset(0.001));
+        ComicAccessMetrics saved = savedMetrics().get("TestComic");
+        assertThat(saved.getAccessCount()).isEqualTo(expectedCount);
+        assertThat(saved.getHitRatio()).isCloseTo(expectedHitRatio, within(0.001));
     }
 
     // =========================================================================
@@ -91,10 +97,10 @@ class AccessMetricsCollectorTest {
             collector.trackAccess(comic, true, 50L);
         }
 
-        var counts = collector.getAccessCounts();
+        var saved = savedMetrics();
         var distinctComics = tc.comics.stream().distinct().toList();
         for (int i = 0; i < distinctComics.size(); i++) {
-            assertThat(counts.get(distinctComics.get(i))).isEqualTo(tc.expectedCounts.get(i));
+            assertThat(saved.get(distinctComics.get(i)).getAccessCount()).isEqualTo(tc.expectedCounts.get(i));
         }
     }
 
@@ -107,7 +113,7 @@ class AccessMetricsCollectorTest {
         collector.trackAccess("TestComic", true, 100L);
         collector.trackAccess("TestComic", true, 300L);
 
-        assertThat(collector.getAverageAccessTimes().get("TestComic")).isEqualTo(200.0);
+        assertThat(savedMetrics().get("TestComic").getAverageAccessTime()).isEqualTo(200.0);
     }
 
     // =========================================================================
@@ -118,7 +124,7 @@ class AccessMetricsCollectorTest {
     void trackAccess_recordsLastAccessTime() {
         collector.trackAccess("TestComic", true, 50L);
 
-        assertThat(collector.getLastAccessTimes().get("TestComic")).isNotNull();
+        assertThat(savedMetrics().get("TestComic").getLastAccess()).isNotEmpty();
     }
 
     // =========================================================================
@@ -155,5 +161,15 @@ class AccessMetricsCollectorTest {
         assertThatThrownBy(() -> new AccessMetricsCollector(null, 50))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("accessMetricsRepository");
+    }
+
+    /**
+     * What the collector writes to disk, the only place its counts are read from.
+     */
+    private Map<String, ComicAccessMetrics> savedMetrics() {
+        collector.persistAccessMetrics();
+        ArgumentCaptor<AccessMetricsData> saved = ArgumentCaptor.forClass(AccessMetricsData.class);
+        verify(accessMetricsRepository, atLeastOnce()).save(saved.capture());
+        return saved.getValue().getComicMetrics();
     }
 }

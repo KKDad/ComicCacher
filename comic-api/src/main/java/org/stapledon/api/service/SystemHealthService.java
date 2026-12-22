@@ -10,7 +10,6 @@ import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicStorageMetrics;
 import org.stapledon.common.dto.ImageCacheStats;
 import org.stapledon.infrastructure.config.BuildVersion;
-import org.stapledon.metrics.collector.AccessMetricsCollector;
 import org.stapledon.metrics.collector.StorageMetricsCollector;
 
 import java.io.File;
@@ -35,7 +34,6 @@ public class SystemHealthService implements HealthService {
 
     private final BuildVersion buildVersion;
     private final StorageMetricsCollector cacheStatsUpdater;
-    private final AccessMetricsCollector accessMetricsCollector;
     private final CacheProperties cacheProperties;
 
     private final long startTime = System.currentTimeMillis();
@@ -99,26 +97,9 @@ public class SystemHealthService implements HealthService {
                 .usedPercentage(memoryUsedPercentage)
                 .build();
 
-        // Disk space
-        String cacheLocation = cacheProperties.getLocation();
-        File cacheDir = new File(cacheLocation);
-
-        long totalSpace = cacheDir.getTotalSpace() / (1024 * 1024);
-        long freeSpace = cacheDir.getFreeSpace() / (1024 * 1024);
-        long usableSpace = cacheDir.getUsableSpace() / (1024 * 1024);
-        double diskUsedPercentage = ((double) (totalSpace - freeSpace) / totalSpace) * 100;
-
-        SystemResources.DiskSpace diskSpace = SystemResources.DiskSpace.builder()
-                .total(totalSpace)
-                .free(freeSpace)
-                .usable(usableSpace)
-                .usedPercentage(diskUsedPercentage)
-                .build();
-
         return SystemResources.builder()
                 .availableProcessors(Runtime.getRuntime().availableProcessors())
                 .memory(memoryInfo)
-                .diskSpace(diskSpace)
                 .build();
     }
 

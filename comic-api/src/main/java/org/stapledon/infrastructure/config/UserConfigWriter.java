@@ -1,13 +1,10 @@
 package org.stapledon.infrastructure.config;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserConfig;
 import org.stapledon.api.dto.user.UserRegistrationDto;
-import org.stapledon.common.config.CacheProperties;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -28,9 +25,6 @@ import org.mindrot.jbcrypt.BCrypt;
 @Component
 @RequiredArgsConstructor
 public class UserConfigWriter {
-    @Qualifier("gsonWithLocalDate")
-    private final Gson gson;
-    private final CacheProperties cacheProperties;
     private final ConfigurationFacade configurationFacade;
 
     private UserConfig userConfig;

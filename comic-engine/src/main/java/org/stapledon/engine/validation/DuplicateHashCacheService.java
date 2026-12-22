@@ -168,13 +168,6 @@ public class DuplicateHashCacheService {
     }
 
     /**
-     * Adds a new hash record to the cache.
-     */
-    public void addHash(int comicId, String comicName, int year, ImageHashRecord record) {
-        hashRepository.addHash(comicId, comicName, year, record);
-    }
-
-    /**
      * Adds an image to the hash cache after it has been saved to disk.
      * Calculates hash from image data and creates a hash record.
      */

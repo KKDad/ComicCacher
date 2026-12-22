@@ -18,12 +18,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.stapledon.common.model.ComicCachingException;
 import org.stapledon.common.model.ComicImageNotFoundException;
 import org.stapledon.common.model.ComicNotFoundException;
 import org.stapledon.common.model.ComicOperationException;
 import org.stapledon.core.auth.model.AuthenticationException;
-import org.stapledon.engine.caching.CacheException;
 
 import graphql.GraphQLError;
 import graphql.language.Field;
@@ -58,11 +56,9 @@ class GraphQLExceptionHandlerConfigTest {
                 Arguments.of(new BadCredentialsException("wrong pw"), "UNAUTHORIZED", "UNAUTHENTICATED", "Authentication failed"),
                 Arguments.of(new UsernameNotFoundException("no user"), "UNAUTHORIZED", "UNAUTHENTICATED", "Authentication failed"),
                 Arguments.of(new AccessDeniedException("denied"), "UNAUTHORIZED", "UNAUTHENTICATED", "Authentication required"),
-                Arguments.of(new ComicNotFoundException("missing"), "NOT_FOUND", "COMIC_NOT_FOUND", "comic could not be found"),
+                Arguments.of(new ComicNotFoundException(1), "NOT_FOUND", "COMIC_NOT_FOUND", "comic could not be found"),
                 Arguments.of(new ComicImageNotFoundException("no strip"), "NOT_FOUND", "STRIP_NOT_FOUND", "comic strip could not be found"),
-                Arguments.of(new ComicOperationException(1, "update", "failed"), "INTERNAL_ERROR", "INTERNAL_ERROR", "operation failed"),
-                Arguments.of(new ComicCachingException("cache fail"), "INTERNAL_ERROR", "INTERNAL_ERROR", "could not be retrieved"),
-                Arguments.of(new CacheException("lookup fail"), "INTERNAL_ERROR", "INTERNAL_ERROR", "could not be retrieved"),
+                Arguments.of(ComicOperationException.updateFailed(1), "INTERNAL_ERROR", "INTERNAL_ERROR", "operation failed"),
                 Arguments.of(new IllegalArgumentException("bad arg"), "BAD_REQUEST", "VALIDATION_ERROR", "Invalid request"),
                 Arguments.of(new IllegalStateException("bad state"), "INTERNAL_ERROR", "INTERNAL_ERROR", "unexpected error"),
                 Arguments.of(new RuntimeException("unknown"), "INTERNAL_ERROR", "INTERNAL_ERROR", "unexpected error")
@@ -109,8 +105,6 @@ class GraphQLExceptionHandlerConfigTest {
             return handler.handleComicImageNotFoundException(e, env);
         } else if (ex instanceof ComicOperationException e) {
             return handler.handleComicOperationException(e, env);
-        } else if (ex instanceof ComicCachingException || ex instanceof CacheException) {
-            return handler.handleCacheException(ex, env);
         } else if (ex instanceof IllegalArgumentException e) {
             return handler.handleIllegalArgumentException(e, env);
         } else if (ex instanceof IllegalStateException e) {

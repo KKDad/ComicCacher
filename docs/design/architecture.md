@@ -39,7 +39,7 @@ Metrics collection and archival. Depends on comic-common only.
 | Area | Key Classes |
 |------|-------------|
 | Collectors | `AccessMetricsCollector`, `StorageMetricsCollector` |
-| Services | `MetricsService` (`JsonMetricsService`, or `NoOpMetricsService` when metrics are off), `MetricsUpdateService` |
+| Services | `MetricsService`, `MetricsUpdateService` |
 | Persistence | `AccessMetricsRepository` |
 | Archive | `MetricsArchiveService`, `MetricsArchiver` (used by `MetricsArchiveJobConfig` in comic-engine) |
 
@@ -74,7 +74,7 @@ REST + GraphQL API layer. Depends on all three backend modules.
 | GraphQL Resolvers | `AuthResolver`, `BatchJobResolver`, `ComicMutationResolver`, `ComicResolver`, `DevTokenResolver` (dev only), `HealthResolver`, `MetricsResolver`, `PreferenceResolver`, `RetrievalResolver`, `SourceResolver`, `UserResolver` (plus dataloaders and type resolvers in `api/resolver/`) |
 | REST Controllers | `ComicController` (strip and avatar images), `SourceCatalogController` (catalog thumbnails), `PromotionController` (dev to prod strip copy) |
 | Services | `JsonRetrievalStatusService`, `AuthService` / `JwtAuthService`, `UserService` / `JsonUserService`, `PreferenceService` / `JsonPreferenceService`, `HealthService` / `SystemHealthService`, `RetrievalHealthService`, `MailService` / `GmailMailService` |
-| Repositories | `JsonUserRepository` (under `infrastructure/repository/`); comics and preferences are read and written through `ApplicationConfigurationFacade` |
+| Persistence | `UserConfigWriter` and `PreferenceConfigWriter` (under `infrastructure/config/`); they and the comics read and write through `ApplicationConfigurationFacade` |
 | Security | JWT-based authentication via `JwtAuthService`, `TokenVerifier` and `JwtTokenFilter`; `PromotionTokenFilter` guards the promotion endpoints |
 
 ### comic-hub

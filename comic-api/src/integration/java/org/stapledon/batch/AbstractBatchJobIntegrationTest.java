@@ -79,7 +79,6 @@ public abstract class AbstractBatchJobIntegrationTest {
             createEmptyJsonFile(batchCacheDir.resolve("comics.json"));
             createEmptyJsonFile(batchCacheDir.resolve("users.json"));
             createEmptyJsonFile(batchCacheDir.resolve("preferences.json"));
-            createEmptyJsonFile(batchCacheDir.resolve("bootstrap.json"));
 
         } catch (IOException e) {
             log.error("Failed to setup batch integration cache: {}", e.getMessage(), e);

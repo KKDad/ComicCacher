@@ -13,11 +13,9 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
-import org.stapledon.common.model.ComicCachingException;
 import org.stapledon.common.model.ComicImageNotFoundException;
 import org.stapledon.common.model.ComicNotFoundException;
 import org.stapledon.core.auth.model.AuthenticationException;
-import org.stapledon.engine.caching.CacheException;
 
 import java.time.format.DateTimeParseException;
 import java.util.stream.Stream;
@@ -42,10 +40,8 @@ class GlobalExceptionHandlerTest {
 
     static Stream<Arguments> exceptionStatusProvider() {
         return Stream.of(
-                Arguments.of(new ComicNotFoundException("missing"), HttpStatus.NOT_FOUND, "comic could not be found"),
+                Arguments.of(new ComicNotFoundException(1), HttpStatus.NOT_FOUND, "comic could not be found"),
                 Arguments.of(new ComicImageNotFoundException("no image"), HttpStatus.NOT_FOUND, "comic image could not be found"),
-                Arguments.of(new ComicCachingException("cache fail"), HttpStatus.INTERNAL_SERVER_ERROR, "error processing the comic"),
-                Arguments.of(new CacheException("lookup fail"), HttpStatus.NOT_FOUND, "could not be retrieved from cache"),
                 Arguments.of(new AuthenticationException("bad creds"), HttpStatus.UNAUTHORIZED, "Authentication failed"),
                 Arguments.of(new BadCredentialsException("wrong pw"), HttpStatus.UNAUTHORIZED, "Authentication failed"),
                 Arguments.of(new UsernameNotFoundException("no user"), HttpStatus.UNAUTHORIZED, "Authentication failed"),
@@ -109,10 +105,6 @@ class GlobalExceptionHandlerTest {
             return handler.handleComicNotFoundException(e, request);
         } else if (ex instanceof ComicImageNotFoundException e) {
             return handler.handleComicImageNotFoundException(e, request);
-        } else if (ex instanceof ComicCachingException e) {
-            return handler.handleComicCachingException(e, request);
-        } else if (ex instanceof CacheException e) {
-            return handler.handleCacheException(e, request);
         } else if (ex instanceof AuthenticationException || ex instanceof BadCredentialsException) {
             return handler.handleAuthenticationException(ex, request);
         } else if (ex instanceof UsernameNotFoundException e) {

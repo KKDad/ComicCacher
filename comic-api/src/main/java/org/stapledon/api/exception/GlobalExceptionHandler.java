@@ -11,11 +11,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
-import org.stapledon.common.model.ComicCachingException;
 import org.stapledon.common.model.ComicImageNotFoundException;
 import org.stapledon.common.model.ComicNotFoundException;
 import org.stapledon.core.auth.model.AuthenticationException;
-import org.stapledon.engine.caching.CacheException;
 
 import java.net.URI;
 import java.time.format.DateTimeParseException;
@@ -44,18 +42,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ProblemDetail> handleComicImageNotFoundException(ComicImageNotFoundException ex, WebRequest request) {
         log.warn("Comic image not found: {}", sanitizeAndTruncate(ex.getMessage()));
         return problem(HttpStatus.NOT_FOUND, "The requested comic image could not be found", request);
-    }
-
-    @ExceptionHandler(ComicCachingException.class)
-    public ResponseEntity<ProblemDetail> handleComicCachingException(ComicCachingException ex, WebRequest request) {
-        log.error("Error caching comic: {}", sanitizeAndTruncate(ex.getMessage()), ex);
-        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "There was an error processing the comic", request);
-    }
-
-    @ExceptionHandler(CacheException.class)
-    public ResponseEntity<ProblemDetail> handleCacheException(CacheException ex, WebRequest request) {
-        log.error("Cache error: {}", sanitizeAndTruncate(ex.getMessage()), ex);
-        return problem(HttpStatus.NOT_FOUND, "The requested data could not be retrieved from cache", request);
     }
 
     @ExceptionHandler({AuthenticationException.class, BadCredentialsException.class})

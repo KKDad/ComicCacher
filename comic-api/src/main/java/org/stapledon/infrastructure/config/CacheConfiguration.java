@@ -85,9 +85,4 @@ public class CacheConfiguration {
 
         return path;
     }
-
-    @Bean(name = "configName")
-    public String configName() {
-        return cacheProperties.getConfig();
-    }
 }

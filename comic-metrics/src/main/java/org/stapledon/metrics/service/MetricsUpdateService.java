@@ -1,6 +1,5 @@
 package org.stapledon.metrics.service;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.stapledon.common.dto.ComicStorageMetrics;
 import org.stapledon.common.dto.ImageCacheStats;
@@ -28,7 +27,6 @@ import lombok.extern.slf4j.Slf4j;
 @ToString
 @Service
 @RequiredArgsConstructor
-@ConditionalOnProperty(prefix = "comics.metrics", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class MetricsUpdateService {
 
     private final AccessMetricsCollector accessMetricsCollector;

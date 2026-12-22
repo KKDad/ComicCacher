@@ -71,13 +71,6 @@ public class SchedulerStateService {
     }
 
     /**
-     * Returns a snapshot of all scheduler states.
-     */
-    public Map<String, SchedulerState> getAllStates() {
-        return Map.copyOf(states());
-    }
-
-    /**
      * The states, trying the file again if the last read failed.
      */
     private Map<String, SchedulerState> states() {

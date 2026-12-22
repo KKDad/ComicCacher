@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
@@ -54,9 +53,6 @@ class StartupJobRunnerTest {
     @Test
     @DisplayName("should call runMissedExecutionIfNeeded on all schedulers")
     void shouldCallRunMissedExecutionOnAllSchedulers() {
-        lenient().when(scheduler1.getJobName()).thenReturn("TestJob1");
-        lenient().when(scheduler2.getJobName()).thenReturn("TestJob2");
-
         Map<String, DailyJobScheduler> schedulers = new HashMap<>();
         schedulers.put("testJob1Scheduler", scheduler1);
         schedulers.put("testJob2Scheduler", scheduler2);
@@ -71,9 +67,6 @@ class StartupJobRunnerTest {
     @Test
     @DisplayName("should return straight away and run the makeup checks in order in the background")
     void shouldReturnBeforeMakeupRunsFinish() throws InterruptedException {
-        lenient().when(scheduler1.getJobName()).thenReturn("TestJob1");
-        lenient().when(scheduler2.getJobName()).thenReturn("TestJob2");
-
         CountDownLatch release = new CountDownLatch(1);
         List<String> threads = Collections.synchronizedList(new ArrayList<>());
         doAnswer(invocation -> {
@@ -175,9 +168,6 @@ class StartupJobRunnerTest {
     @Test
     @DisplayName("should continue processing other schedulers when one throws exception")
     void shouldContinueProcessingWhenOneSchedulerThrows() {
-        lenient().when(scheduler1.getJobName()).thenReturn("TestJob1");
-        lenient().when(scheduler2.getJobName()).thenReturn("TestJob2");
-
         Map<String, DailyJobScheduler> schedulers = new HashMap<>();
         schedulers.put("testJob1Scheduler", scheduler1);
         schedulers.put("testJob2Scheduler", scheduler2);

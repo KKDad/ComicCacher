@@ -144,46 +144,4 @@ public class AccessMetricsCollector {
             accessSinceLastPersist.set(0);
         }
     }
-
-    /**
-     * Get access count metrics for all comics.
-     */
-    public Map<String, Integer> getAccessCounts() {
-        Map<String, Integer> result = new HashMap<>();
-        accessCounters.forEach((key, value) -> result.put(key, value.get()));
-        return result;
-    }
-
-    /**
-     * Get last access time for all comics.
-     */
-    public Map<String, String> getLastAccessTimes() {
-        return new HashMap<>(lastAccessTime);
-    }
-
-    /**
-     * Get average access time for all comics.
-     * Times are in milliseconds.
-     */
-    public Map<String, Double> getAverageAccessTimes() {
-        Map<String, Double> result = new HashMap<>();
-        accessCounters.forEach((comic, count) -> {
-            Long total = totalAccessTime.getOrDefault(comic, 0L);
-            result.put(comic, count.get() > 0 ? (double) total / count.get() : 0.0);
-        });
-        return result;
-    }
-
-    /**
-     * Get hit ratio for all comics.
-     * Ratios are between 0.0 and 1.0.
-     */
-    public Map<String, Double> getHitRatios() {
-        Map<String, Double> result = new HashMap<>();
-        accessCounters.forEach((comic, totalCount) -> {
-            int hits = cacheHits.getOrDefault(comic, new AtomicInteger(0)).get();
-            result.put(comic, totalCount.get() > 0 ? (double) hits / totalCount.get() : 0.0);
-        });
-        return result;
-    }
 }

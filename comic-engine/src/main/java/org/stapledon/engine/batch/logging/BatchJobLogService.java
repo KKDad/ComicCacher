@@ -61,27 +61,6 @@ public class BatchJobLogService {
     }
 
     /**
-     * Lists recent log files for a job, sorted by filename descending.
-     */
-    public List<Path> getRecentLogFiles(String jobName, int count) {
-        Path jobDir = getJobLogDir(jobName);
-        if (!Files.isDirectory(jobDir)) {
-            return List.of();
-        }
-
-        try (Stream<Path> files = Files.list(jobDir)) {
-            return files
-                    .filter(p -> p.toString().endsWith(".log"))
-                    .sorted((a, b) -> b.getFileName().toString().compareTo(a.getFileName().toString()))
-                    .limit(count)
-                    .toList();
-        } catch (IOException e) {
-            log.error("Failed to list log files for {}", jobName, e);
-            return List.of();
-        }
-    }
-
-    /**
      * Deletes batch log files older than the specified retention period across all job directories.
      */
     public int purgeOldLogFiles(int daysToKeep) {
