@@ -119,8 +119,6 @@
 - **Sinfest** — https://www.sinfest.net (redirects to `sinfest.xyz`). **On hold:** its recent content isn't something we want to carry. The old strips were good, so an archive that stops at a cutoff date is an option
   - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell (`KevinAndKellDownloaderStrategy`)
   - robots.txt: `Crawl-delay: 10`
-- **Saturday Morning Breakfast Cereal (SMBC)** — https://www.smbc-comics.com. Daily humor about science and philosophy
-  - Newer strips are at a title (`/comic/math-6`), older ones at a date (`/comic/2002-09-05`). Follow the previous/next links or `/comic/archive`, as a date alone doesn't give the URL
 - **Schlock Mercenary** — https://www.schlockmercenary.com. Science fiction, daily from 2000-06-12 until it ended in July 2020
   - One page per date (`/{yyyy-MM-dd}`). The archive never grows, so it needs one full backfill and no daily download (see "Backfill single-comic sources quickly, then stop")
 - **Wilde Life** — https://www.wildelifecomic.com. Supernatural slice of life
