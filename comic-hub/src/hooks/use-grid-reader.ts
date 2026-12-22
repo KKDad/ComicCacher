@@ -12,6 +12,7 @@ import {
 import { usePreferencesStore } from '@/stores/preferences-store';
 import { shiftIsoDate, todayIsoDate } from '@/lib/date-utils';
 import { compareByName } from '@/lib/sort';
+import { useFetchAllPages } from './use-fetch-all-pages';
 import { useRandomStrip } from './use-random-strip';
 import type { LightboxItem } from '@/components/grid-reader/lightbox';
 
@@ -101,20 +102,9 @@ export function useGridReader({ initialDate }: UseGridReaderOptions = {}): UseGr
   // A future date in the URL shows today
   const date = requested > today ? today : requested;
 
-  const {
-    data: comicsData,
-    error: comicsError,
-    isLoading: comicsLoading,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useInfiniteGetComicsForDateQuery({ first: PAGE_SIZE, date }, comicsPaging(date));
-
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && !comicsError) {
-      fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, comicsError, fetchNextPage]);
+  const comicsQuery = useInfiniteGetComicsForDateQuery({ first: PAGE_SIZE, date }, comicsPaging(date));
+  const { data: comicsData } = comicsQuery;
+  const comicsLoading = useFetchAllPages(comicsQuery);
 
   const { data: prefsData, isLoading: prefsLoading } = useGetUserPreferencesQuery(
     undefined,
@@ -213,8 +203,7 @@ export function useGridReader({ initialDate }: UseGridReaderOptions = {}): UseGr
     if (comic) goToRandomOfComic(comic.id);
   }, [comics, goToRandomOfComic]);
 
-  // Partial lists would make comics appear one page at a time
-  const isLoading = prefsLoading || (!comicsError && (comicsLoading || !!hasNextPage));
+  const isLoading = prefsLoading || comicsLoading;
 
   return useMemo(
     () => ({

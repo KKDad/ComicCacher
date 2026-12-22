@@ -82,7 +82,8 @@ src/
 │   └── user-context.tsx          # Server-fetched user data
 ├── hooks/
 │   ├── use-auth.ts               # useLogout (the auth pages call the API routes directly)
-│   ├── use-all-comics.ts         # Follows the comics cursor past the 50-per-page cap
+│   ├── use-fetch-all-pages.ts    # Follows an infinite query's cursor to the last page
+│   ├── use-all-comics.ts         # Every comic, past the 50-per-page cap
 │   ├── use-favorite.ts           # Add/remove a favorite with an optimistic update
 │   ├── use-reader.ts             # Strip reader state (infinite stripWindow query)
 │   ├── use-newest-first.ts       # Reader scroll order preference
