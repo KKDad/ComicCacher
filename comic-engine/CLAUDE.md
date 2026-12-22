@@ -13,7 +13,7 @@ The download and processing engine. Owns scrapers, Spring Batch jobs, the image 
 | `engine.storage` | `FileSystemComicStorageFacade` and supporting classes |
 | `engine.caching` | `CacheException` only (no cache implementations live here) |
 | `engine.management` | Comic management facade |
-| `engine.source` | `ComicSource` per source, `SourceRegistry`, source catalogs (`source-catalog.json`), catalog thumbnails, comic validation |
+| `engine.source` | `ComicSource` per source, `SourceRegistry`, source catalogs (`source-catalog.json`): refresh, details, thumbnails, start detection; comic validation |
 | `engine.health` | Custom health indicators |
 
 ## Downloader Strategy Pattern

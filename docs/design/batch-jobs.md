@@ -153,7 +153,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 - Each of those stops a source at its first HTTP 429 (the source is backed off; the rest wait for the next run)
 - A failed refresh fails the step after the other sources have run
 
-**Data source:** `SourceCatalogService` → each `ComicSource`'s catalog (GoComics A–Z page, Comics Kingdom WordPress API)
+**Data source:** `CatalogRefreshService`, `StartDetectionService`, `CatalogDetailsService` and `CatalogThumbnailService` → each `ComicSource`'s catalog (GoComics A–Z page, Comics Kingdom WordPress API)
 
 ### PromoteFromDevJob
 
@@ -230,7 +230,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 | MetricsArchiveJob | Tasklet | `0 30 6 * * ?` | `true` | Combined metrics built on demand | `MetricsArchiveService` |
 | PromoteFromDevJob | Tasklet | `0 0 7 * * ?` (skipped where `comics.promotion.source-url` isn't set) | `true` | Dev instance's promotion endpoints | `DevPromotionService`, `ComicStorageFacade` |
 | RetrievalRecordPurgeJob | Tasklet (2 steps) | `0 45 6 * * ?` | `true` | JSON retrieval records, batch log files | `ManagementFacade`, `BatchJobLogService` |
-| SourceCatalogJob | Tasklet | `0 0 5 * * ?` (runs only when a catalog, details or thumbnails are due) | `true` | Source catalogs (A–Z page, WordPress API) | `SourceCatalogService`, `CatalogThumbnailService` |
+| SourceCatalogJob | Tasklet | `0 0 5 * * ?` (runs only when a catalog, details or thumbnails are due) | `true` | Source catalogs (A–Z page, WordPress API) | `CatalogRefreshService`, `StartDetectionService`, `CatalogDetailsService`, `CatalogThumbnailService` |
 
 All jobs run in `batch.timezone` (`America/Toronto`), whatever the JVM's zone (UTC in the containers). Cron expressions are configurable via `batch.<job-key>.cron` properties; the table shows the defaults in `application.properties`, and prod's compose file overrides some. Code that needs today's date injects the application `Clock` (see Time Handling Rules in `CLAUDE.md`).
 

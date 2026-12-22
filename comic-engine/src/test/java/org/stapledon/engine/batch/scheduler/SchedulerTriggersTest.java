@@ -55,9 +55,11 @@ import org.stapledon.engine.batch.logging.BatchJobLogService;
 import org.stapledon.engine.health.SchedulerHealthCheck;
 import org.stapledon.engine.management.ManagementFacade;
 import org.stapledon.engine.promotion.DevPromotionService;
+import org.stapledon.engine.source.CatalogDetailsService;
+import org.stapledon.engine.source.CatalogRefreshService;
 import org.stapledon.engine.source.CatalogThumbnailService;
-import org.stapledon.engine.source.SourceCatalogService;
 import org.stapledon.engine.source.SourceRegistry;
+import org.stapledon.engine.source.StartDetectionService;
 import org.stapledon.engine.storage.ImageMetadataRepository;
 import org.stapledon.metrics.service.MetricsArchiveService;
 
@@ -187,10 +189,10 @@ class SchedulerTriggersTest {
     private static ApplicationContextRunner jobContext() {
         List<String> keys = jobKeys().toList();
         return withMocks(new ApplicationContextRunner(), AnalysisService.class, BackfillStateService.class, BatchJobLogService.class, CacheProperties.class,
-                CatalogThumbnailService.class, ComicBackfillService.class, ComicConfigurationService.class, DevPromotionService.class,
-                ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class, ManagementFacade.class,
-                MetricsArchiveService.class, PlatformTransactionManager.class, SchedulerStateService.class, SourceCatalogService.class,
-                SourceRegistry.class, StripTextMigrationService.class, ValidationService.class)
+                CatalogDetailsService.class, CatalogRefreshService.class, CatalogThumbnailService.class, ComicBackfillService.class, ComicConfigurationService.class,
+                DevPromotionService.class, ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class, ManagementFacade.class,
+                MetricsArchiveService.class, PlatformTransactionManager.class, SchedulerStateService.class, SourceRegistry.class,
+                StartDetectionService.class, StripTextMigrationService.class, ValidationService.class)
                 .withBean(Clock.class, Clock::systemUTC)
                 .withConfiguration(AutoConfigurations.of(TaskSchedulingAutoConfiguration.class))
                 .withUserConfiguration(JobConfigurations.class)
