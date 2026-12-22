@@ -13,10 +13,8 @@ export const loginSchema = z.object({
     .string()
     .min(1, 'Username or email is required')
     .max(100, 'Username or email is too long'),
-  password: z
-    .string()
-    .min(1, 'Password is required')
-    .min(8, 'Password must be at least 8 characters'),
+  // The rules for new passwords don't apply: an existing one may predate them
+  password: z.string().min(1, 'Password is required'),
   rememberMe: z.boolean().optional(),
 });
 

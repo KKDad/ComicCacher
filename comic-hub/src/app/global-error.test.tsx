@@ -10,6 +10,7 @@ describe('GlobalError', () => {
   it('renders the catastrophic-failure message and Reload button', () => {
     render(<GlobalError error={new Error('catastrophic')} reset={() => {}} />);
     expect(screen.getByText('Something broke badly')).toBeInTheDocument();
+    expect(screen.getByText(/^Comics Hub hit an error/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
   });
 
