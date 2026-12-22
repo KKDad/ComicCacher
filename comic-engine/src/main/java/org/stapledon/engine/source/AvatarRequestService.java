@@ -16,7 +16,7 @@ import org.stapledon.engine.management.ManagementFacade;
  */
 @Slf4j
 @Service
-public class ComicAvatarService {
+public class AvatarRequestService {
 
     private final SourceRegistry sources;
     private final ManagementFacade comics;
@@ -26,7 +26,7 @@ public class ComicAvatarService {
     /**
      * Queues requested avatars on {@code executor}.
      */
-    public ComicAvatarService(SourceRegistry sources, ManagementFacade comics, CatalogThumbnailService thumbnails,
+    public AvatarRequestService(SourceRegistry sources, ManagementFacade comics, CatalogThumbnailService thumbnails,
             @Qualifier("catalogTaskExecutor") Executor executor) {
         this.sources = sources;
         this.comics = comics;

@@ -31,7 +31,7 @@ public class SourceCatalogService {
     private final SourceCatalogRepository repository;
     private final ManagementFacade comics;
     private final ComicValidator validator;
-    private final ComicAvatarService avatars;
+    private final AvatarRequestService avatars;
     private final StartDetectionService starts;
 
     /**

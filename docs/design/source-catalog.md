@@ -121,7 +121,7 @@ Strip images are fetched without credentials, so the REST endpoint can't tell an
 | `comic-engine/.../engine/source/CatalogRefreshService.java` | Refreshes catalogs, and fills in missing authors from them |
 | `comic-engine/.../engine/source/StartDetectionService.java` | Where comics start: detection, and starts from the catalog |
 | `comic-engine/.../engine/source/CatalogDetailsService.java` | Reads due descriptions and tags |
-| `comic-engine/.../engine/source/ComicAvatarService.java` | Avatars asked for on the page or by adding a comic |
+| `comic-engine/.../engine/source/AvatarRequestService.java` | Avatars asked for on the page or by adding a comic |
 | `comic-engine/.../engine/source/ComicTaskQueue.java` | Queues avatar and start requests, one per comic at a time |
 | `comic-engine/.../engine/source/CatalogThumbnailService.java` | Catalog thumbnails: download, prefetch, purge |
 | `comic-engine/.../engine/source/SourceCatalogRepository.java` | `source-catalog.json` |

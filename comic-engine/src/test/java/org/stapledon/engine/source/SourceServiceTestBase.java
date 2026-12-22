@@ -73,7 +73,7 @@ abstract class SourceServiceTestBase {
         refreshes = new CatalogRefreshService(registry, repository, comics, starts, CLOCK);
         thumbnails = mock(CatalogThumbnailService.class);
         catalog = new SourceCatalogService(registry, repository, comics, new ComicValidator(registry, comics, CLOCK),
-                new ComicAvatarService(registry, comics, thumbnails, Runnable::run), starts);
+                new AvatarRequestService(registry, comics, thumbnails, Runnable::run), starts);
     }
 
     void listInCatalog(String identifier, String name, LocalDate start) {
