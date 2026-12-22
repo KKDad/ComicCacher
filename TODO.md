@@ -35,11 +35,6 @@
 - First step: try it on a sample of comics and check the per-strip cost and the transcript quality. Design the job only if both are good
 - Priority: High
 
-## Add a Content-Security-Policy
-
-- `next.config.ts` sends no `Content-Security-Policy`. Add one following Next's Content Security Policy guide. The inline theme script needs a nonce (set in the existing `proxy.ts`, whose matcher already covers every page) or a hash
-- Priority: Low
-
 ## Download Failure Notifications
 
 - Alert when a comic hasn't had a new strip on disk for N days

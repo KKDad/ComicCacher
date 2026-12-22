@@ -135,7 +135,7 @@ src/
 ├── types/                        # User, batch job and source types
 ├── test/                         # Test setup, mocks and fixtures
 ├── instrumentation.ts            # Logs server errors
-└── proxy.ts                      # Refreshes an expired access token before a page renders
+└── proxy.ts                      # Refreshes an expired access token and sets the CSP before a page renders
 ```
 
 ## Auth Architecture
