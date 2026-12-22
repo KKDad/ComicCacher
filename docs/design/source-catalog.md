@@ -65,7 +65,7 @@ A failed refresh fails the step after the other sources have run, so the batch h
 The Sources page shows each comic's tags (genres or categories) as chips, which filter the list, and its description behind an info icon. Search matches descriptions too.
 
 - **Comics Kingdom** carries them in its catalog, so each refresh updates them at no cost.
-- **GoComics** needs one request per comic, to its about page. `SourceCatalogService.fetchDueDetails` reads them in `SourceCatalogJob`, configured comics first. Each answer is kept for a random 30–90 days (`detailsExpireAt`), so refetches spread out instead of coming due together. A failed read is retried the next day; a 429 leaves the comic due. Three HTTP 403s in a row end the source's run.
+- **GoComics** needs one request per comic, to its about page. `CatalogDetailsService.fetchDueDetails` reads them in `SourceCatalogJob`, configured comics first. Each answer is kept for a random 30–90 days (`detailsExpireAt`), so refetches spread out instead of coming due together. A failed read is retried the next day; a 429 leaves the comic due. Three HTTP 403s in a row end the source's run.
 
 A comic added from its catalog gets the catalog's description.
 
@@ -117,7 +117,12 @@ Strip images are fetched without credentials, so the REST endpoint can't tell an
 | `comic-engine/.../engine/source/ComicSource.java` | The source contract |
 | `comic-engine/.../engine/source/SourceRegistry.java` | Collects sources, registers downloaders |
 | `comic-engine/.../engine/source/GoComicsSource.java`, `ComicsKingdomSource.java`, `FreefallSource.java`, `XkcdSource.java`, `KevinAndKellSource.java`, `QuestionableContentSource.java`, `PennyArcadeSource.java` | The seven sources. The five single-comic ones extend `SingleComicSource.java`, which has the fixed one-entry catalog and start |
-| `comic-engine/.../engine/source/SourceCatalogService.java` | Refresh, join, add from catalog, start detection, details |
+| `comic-engine/.../engine/source/SourceCatalogService.java` | Source summaries, catalog entries matched to configured comics, add from catalog |
+| `comic-engine/.../engine/source/CatalogRefreshService.java` | Refreshes catalogs, and fills in missing authors from them |
+| `comic-engine/.../engine/source/StartDetectionService.java` | Where comics start: detection, and starts from the catalog |
+| `comic-engine/.../engine/source/CatalogDetailsService.java` | Reads due descriptions and tags |
+| `comic-engine/.../engine/source/AvatarRequestService.java` | Avatars asked for on the page or by adding a comic |
+| `comic-engine/.../engine/source/ComicTaskQueue.java` | Queues avatar and start requests, one per comic at a time |
 | `comic-engine/.../engine/source/CatalogThumbnailService.java` | Catalog thumbnails: download, prefetch, purge |
 | `comic-engine/.../engine/source/SourceCatalogRepository.java` | `source-catalog.json` |
 | `comic-engine/.../engine/source/ComicValidator.java` | Rules shared by `createComic`, `updateComic` and the catalog |

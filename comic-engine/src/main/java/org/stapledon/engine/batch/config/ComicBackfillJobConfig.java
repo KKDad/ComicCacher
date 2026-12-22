@@ -40,6 +40,7 @@ import org.stapledon.engine.batch.ComicBackfillService;
 import org.stapledon.engine.batch.ComicBackfillService.BackfillTask;
 import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
 import org.stapledon.engine.batch.ComicBackfillService.StripBackfillTask;
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
@@ -82,7 +83,7 @@ public class ComicBackfillJobConfig {
      * Scheduler for ComicBackfillJob - runs at every configured cron time, skipping runs with nothing to backfill. Triggered by SchedulerTriggers component.
      */
     @Bean
-    public DailyJobScheduler comicBackfillJobScheduler(@Qualifier("comicBackfillJob") Job comicBackfillJob, JobOperator jobOperator, JsonBatchExecutionTracker tracker,
+    public DailyJobScheduler comicBackfillJobScheduler(@Qualifier("comicBackfillJob") Job comicBackfillJob, JobOperator jobOperator, BatchExecutionHistory history,
             SourceRegistry sourceRegistry) {
         List<JobParameterDefinition> parameters = List.of(
                 new JobParameterDefinition("source", "Source Filter", "ENUM", false, "ALL", sourceRegistry.jobSourceOptions()),
@@ -90,7 +91,7 @@ public class ComicBackfillJobConfig {
                 new JobParameterDefinition("resetState", "Forget given-up dates and learned horizons", "ENUM", false, "false",
                         List.of(new Option("false", "No"),
                                 new Option("true", "Yes"))));
-        DailyJobScheduler scheduler = new DailyJobScheduler(comicBackfillJob, cronExpression, timezone, jobOperator, tracker,
+        DailyJobScheduler scheduler = new DailyJobScheduler(comicBackfillJob, cronExpression, timezone, jobOperator, history,
                 "Backfills missing comic strips: recent days first, then older gaps", parameters);
         scheduler.setMultipleRunsPerDay(true);
         scheduler.setPrecondition(() -> backfillService.hasMissingStrips(null), "nothing to backfill");

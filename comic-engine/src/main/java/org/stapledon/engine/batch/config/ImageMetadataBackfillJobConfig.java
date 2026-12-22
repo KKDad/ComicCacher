@@ -41,6 +41,7 @@ import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.service.AnalysisService;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ValidationService;
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.StripTextMigrationService;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
@@ -84,8 +85,8 @@ public class ImageMetadataBackfillJobConfig {
      */
     @Bean
     public DailyJobScheduler imageMetadataBackfillJobScheduler(@Qualifier("imageMetadataBackfillJob") Job imageMetadataBackfillJob, JobOperator jobOperator,
-            JsonBatchExecutionTracker tracker) {
-        return new DailyJobScheduler(imageMetadataBackfillJob, cronExpression, timezone, jobOperator, tracker,
+            BatchExecutionHistory history) {
+        return new DailyJobScheduler(imageMetadataBackfillJob, cronExpression, timezone, jobOperator, history,
                 "Adds missing metadata (dimensions, format, color) for stored images", IMAGE_BACKFILL_PARAMETERS);
     }
 

@@ -12,6 +12,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.stapledon.engine.management.ManagementFacade;
 import org.stapledon.engine.storage.ComicIndexService;
+import org.stapledon.engine.storage.StripNumberIndexService;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
 import org.stapledon.metrics.collector.StorageMetricsCollector;
 
@@ -67,6 +68,9 @@ public abstract class AbstractSpringIntegrationTest {
 
     @Autowired
     private ComicIndexService sharedIndex;
+
+    @Autowired
+    private StripNumberIndexService sharedStripNumbers;
 
     @Autowired
     private CacheManager sharedCaches;
@@ -166,6 +170,8 @@ public abstract class AbstractSpringIntegrationTest {
     void resetSharedState() {
         sharedIndex.invalidateCache(TEST_COMIC_ID);
         sharedIndex.invalidateCache(SECOND_COMIC_ID);
+        sharedStripNumbers.invalidateCache(TEST_COMIC_ID);
+        sharedStripNumbers.invalidateCache(SECOND_COMIC_ID);
         sharedCaches.getCacheNames().forEach(name -> Objects.requireNonNull(sharedCaches.getCache(name)).clear());
         sharedComics.refreshComicList();
     }

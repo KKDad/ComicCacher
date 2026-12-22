@@ -24,7 +24,7 @@ import org.springframework.batch.core.launch.JobOperator;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
-import org.stapledon.engine.batch.JsonBatchExecutionTracker;
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.ManualJobLauncher;
 
 @ExtendWith(MockitoExtension.class)
@@ -41,7 +41,7 @@ class DailyJobSchedulerTest {
     private JobOperator jobOperator;
 
     @Mock
-    private JsonBatchExecutionTracker tracker;
+    private BatchExecutionHistory history;
 
     @Mock
     private JobExecution execution;
@@ -55,13 +55,13 @@ class DailyJobSchedulerTest {
     void setUp() throws Exception {
         lenient().when(job.getName()).thenReturn("TestJob");
         lenient().when(jobOperator.start(eq(job), any(JobParameters.class))).thenReturn(execution);
-        scheduler = new DailyJobScheduler(job, CRON, "America/Toronto", jobOperator, tracker);
+        scheduler = new DailyJobScheduler(job, CRON, "America/Toronto", jobOperator, history);
     }
 
     @Test
     @DisplayName("runs once a day by default")
     void skipsSecondRunInADayByDefault() throws Exception {
-        when(tracker.hasJobRunToday("TestJob")).thenReturn(true);
+        when(history.hasJobRunToday("TestJob")).thenReturn(true);
 
         scheduler.executeScheduled();
 
@@ -145,7 +145,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("makes up a missed run at startup by default")
     void runsMissedExecutionByDefault() throws Exception {
-        when(tracker.hasJobRunToday("TestJob")).thenReturn(false);
+        when(history.hasJobRunToday("TestJob")).thenReturn(false);
 
         scheduler.runMissedExecutionIfNeeded();
 
@@ -176,7 +176,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("no startup makeup run when the precondition is false")
     void noMakeupRunWhenPreconditionFalse() throws Exception {
-        when(tracker.hasJobRunToday("TestJob")).thenReturn(false);
+        when(history.hasJobRunToday("TestJob")).thenReturn(false);
         scheduler.setPrecondition(() -> false, "nothing to do");
 
         scheduler.runMissedExecutionIfNeeded();
@@ -187,7 +187,7 @@ class DailyJobSchedulerTest {
     @Test
     @DisplayName("makes up a missed run at startup when the precondition is true")
     void runsMissedExecutionWhenPreconditionTrue() throws Exception {
-        when(tracker.hasJobRunToday("TestJob")).thenReturn(false);
+        when(history.hasJobRunToday("TestJob")).thenReturn(false);
         scheduler.setPrecondition(() -> true, "nothing to do");
 
         scheduler.runMissedExecutionIfNeeded();
@@ -199,7 +199,7 @@ class DailyJobSchedulerTest {
     @DisplayName("makes up a missed run at startup when the job is not paused")
     void runsMissedExecutionWhenNotPaused() throws Exception {
         when(schedulerStateService.isPaused("TestJob")).thenReturn(false);
-        when(tracker.hasJobRunToday("TestJob")).thenReturn(false);
+        when(history.hasJobRunToday("TestJob")).thenReturn(false);
         scheduler.setSchedulerStateService(schedulerStateService);
 
         scheduler.runMissedExecutionIfNeeded();

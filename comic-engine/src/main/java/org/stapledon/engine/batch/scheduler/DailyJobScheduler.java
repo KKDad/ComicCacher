@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
-import org.stapledon.engine.batch.JsonBatchExecutionTracker;
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.ManualJobLauncher;
 
 /**
@@ -42,9 +42,9 @@ import org.stapledon.engine.batch.ManualJobLauncher;
  *
  * <pre>
  * &#64;Bean
- * public DailyJobScheduler myJobScheduler(&#64;Qualifier("myJob") Job myJob, JobOperator operator, JsonBatchExecutionTracker tracker,
+ * public DailyJobScheduler myJobScheduler(&#64;Qualifier("myJob") Job myJob, JobOperator operator, BatchExecutionHistory history,
  *         &#64;Value("${batch.my-job.cron}") String cron, &#64;Value("${batch.timezone}") String timezone) {
- *     return new DailyJobScheduler(myJob, cron, timezone, operator, tracker);
+ *     return new DailyJobScheduler(myJob, cron, timezone, operator, history);
  * }
  * </pre>
  */
@@ -55,7 +55,7 @@ public class DailyJobScheduler {
     private final JobOperator jobOperator;
     private final String cronExpression;
     private final String description;
-    private final JsonBatchExecutionTracker executionTracker;
+    private final BatchExecutionHistory executionHistory;
     private final List<JobParameterDefinition> parameterDefinitions;
     private final String timezone;
     // Held from launch until the job ends, on whichever thread it runs
@@ -70,27 +70,27 @@ public class DailyJobScheduler {
     /**
      * Creates a new DailyJobScheduler without a description.
      */
-    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, JsonBatchExecutionTracker executionTracker) {
-        this(job, cronExpression, timezone, jobOperator, executionTracker, null, List.of());
+    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory) {
+        this(job, cronExpression, timezone, jobOperator, executionHistory, null, List.of());
     }
 
     /**
      * Creates a new DailyJobScheduler with a description.
      */
-    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, JsonBatchExecutionTracker executionTracker, String description) {
-        this(job, cronExpression, timezone, jobOperator, executionTracker, description, List.of());
+    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory, String description) {
+        this(job, cronExpression, timezone, jobOperator, executionHistory, description, List.of());
     }
 
     /**
      * Creates a new DailyJobScheduler with a description and parameter definitions.
      */
-    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, JsonBatchExecutionTracker executionTracker, String description,
+    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory, String description,
             List<JobParameterDefinition> parameterDefinitions) {
         this.job = job;
         this.jobOperator = jobOperator;
         this.cronExpression = cronExpression;
         this.timezone = timezone;
-        this.executionTracker = executionTracker;
+        this.executionHistory = executionHistory;
         this.description = description;
         this.parameterDefinitions = parameterDefinitions;
     }
@@ -147,7 +147,7 @@ public class DailyJobScheduler {
             return;
         }
 
-        if (!multipleRunsPerDay && executionTracker.hasJobRunToday(getJobName())) {
+        if (!multipleRunsPerDay && executionHistory.hasJobRunToday(getJobName())) {
             log.info("{} already ran today, skipping scheduled execution", getJobName());
             return;
         }
@@ -189,7 +189,7 @@ public class DailyJobScheduler {
             return;
         }
 
-        if (executionTracker.hasJobRunToday(getJobName())) {
+        if (executionHistory.hasJobRunToday(getJobName())) {
             log.info("{} has already run today, no makeup run needed", getJobName());
             return;
         }

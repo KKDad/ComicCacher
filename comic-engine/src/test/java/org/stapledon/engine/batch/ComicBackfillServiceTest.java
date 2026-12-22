@@ -35,7 +35,7 @@ import org.stapledon.engine.batch.ComicBackfillService.BackfillTask;
 import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ManagementFacade;
-import org.stapledon.engine.storage.ComicIndexService;
+import org.stapledon.engine.storage.StripNumberIndexService;
 
 @ExtendWith(MockitoExtension.class)
 class ComicBackfillServiceTest {
@@ -53,7 +53,7 @@ class ComicBackfillServiceTest {
     private DownloaderFacade downloaderFacade;
 
     @Mock
-    private ComicIndexService comicIndexService;
+    private StripNumberIndexService stripNumberIndexService;
 
     @Mock
     private BackfillStateService backfillState;
@@ -67,7 +67,7 @@ class ComicBackfillServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ComicBackfillService(managementFacade, storageFacade, configService, downloaderFacade, comicIndexService, backfillState, Clock.systemDefaultZone());
+        service = new ComicBackfillService(managementFacade, storageFacade, configService, downloaderFacade, stripNumberIndexService, backfillState, Clock.systemDefaultZone());
 
         // Setup default configuration service behavior using lenient to avoid
         // UnnecessaryStubbingException for tests that don't use all stubs
@@ -415,7 +415,7 @@ class ComicBackfillServiceTest {
         // 22:00 in Toronto on the 28th is already the 29th in UTC; the 29th's strip doesn't exist yet
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T02:00:00Z"), ZoneId.of("America/Toronto"));
         ComicBackfillService torontoService = new ComicBackfillService(managementFacade, storageFacade, configService, downloaderFacade,
-                comicIndexService, backfillState, clock);
+                stripNumberIndexService, backfillState, clock);
         ComicItem comic = createComic(1, "One", true);
         when(managementFacade.getAllComics()).thenReturn(List.of(comic));
         when(configService.getMaxPerRunForSource("test-source")).thenReturn(1);

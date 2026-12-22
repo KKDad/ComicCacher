@@ -7,7 +7,8 @@ Step-by-step guide for adding a new batch job to ComicCacher using the scheduler
 The batch job system uses:
 - **`DailyJobScheduler`**: For cron-scheduled jobs (once per day with missed execution detection, or at every cron time with `setMultipleRunsPerDay`)
 - **`JobOperator`**: Spring Batch 6 API for job execution
-- **`JsonBatchExecutionTracker`**: Tracks executions to `batch-executions.json`
+- **`JsonBatchExecutionTracker`**: The listener each job registers. Sets the log context and records each run
+- **`BatchExecutionHistory`**: The runs in `batch-executions.json`; schedulers ask it whether the job already ran today
 - **`SchedulerTriggers`**: Registers a cron trigger for every `DailyJobScheduler` bean
 - **`SchedulerStateService`**: Pause/resume state, injected into every `DailyJobScheduler` bean
 
@@ -39,13 +40,13 @@ public class MyNewJobConfig {
     public DailyJobScheduler myNewJobScheduler(
             @Qualifier("myNewJob") Job myNewJob,
             JobOperator jobOperator,
-            JsonBatchExecutionTracker tracker) {
+            BatchExecutionHistory history) {
         return new DailyJobScheduler(
                 myNewJob,
                 cronExpression,
                 timezone,
                 jobOperator,
-                tracker,
+                history,
                 "Human-readable description of what this job does");
     }
 
