@@ -463,6 +463,35 @@ class JsonBatchExecutionTrackerTest {
     }
 
     @Test
+    void theIdGivenToATriggerIsTheOneTheRunIsStoredUnder() {
+        tracker.afterJob(createJobExecution("Earlier", 1L, BatchStatus.COMPLETED));
+        tracker.afterJob(createJobExecution("Earlier", 2L, BatchStatus.COMPLETED));
+        // After a restart Spring Batch counts from 1 again
+        JsonBatchExecutionTracker restarted = trackerWith(Clock.system(TORONTO));
+
+        // Asked for before the run starts; another job starts in between
+        long triggered = restarted.stableExecutionId(1L);
+        restarted.afterJob(createJobExecution("Other", 2L, BatchStatus.COMPLETED));
+        assertThat(restarted.getExecution(triggered)).isEmpty();
+        assertThat(restarted.findSpringBatchId(triggered)).contains(1L);
+        try {
+            restarted.beforeJob(createJobExecution("Triggered", 1L, BatchStatus.STARTED));
+            restarted.afterJob(createJobExecution("Triggered", 1L, BatchStatus.COMPLETED));
+        } finally {
+            MDC.clear();
+        }
+
+        assertThat(triggered).isEqualTo(3L);
+        assertThat(restarted.getExecution(triggered).orElseThrow().getJobName()).isEqualTo("Triggered");
+        assertThat(restarted.getLastExecution("Other").orElseThrow().getExecutionId()).isEqualTo(4L);
+        // A short run may be over before the trigger asks
+        assertThat(restarted.stableExecutionId(1L)).isEqualTo(triggered);
+        // Ran before the restart, so only the history has it
+        assertThat(restarted.findSpringBatchId(2L)).isEmpty();
+        assertThat(restarted.getExecution(2L).orElseThrow().getJobName()).isEqualTo("Earlier");
+    }
+
+    @Test
     void concurrentJobsGetDistinctStableIds() {
         JobExecution execA = createJobExecution("JobA", 1L, BatchStatus.STARTED);
         JobExecution execB = createJobExecution("JobB", 2L, BatchStatus.STARTED);

@@ -9,7 +9,7 @@ Batch job execution information.
 """
 type BatchJob {
     """
-    Unique execution ID.
+    Execution ID: the same in every query and mutation, and kept across restarts.
     """
     executionId: Int!
     

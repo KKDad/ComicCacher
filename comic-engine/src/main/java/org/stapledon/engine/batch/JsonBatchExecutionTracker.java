@@ -38,6 +38,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import org.slf4j.MDC;
 import org.stapledon.common.config.CacheProperties;
@@ -73,7 +74,8 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     private final Supplier<Set<String>> knownJobNames;
     private final ZoneId batchZone;
     private final Clock clock;
-    private final ConcurrentHashMap<Long, Long> h2ToStableId = new ConcurrentHashMap<>();
+    /** Spring Batch's id to ours, for every run since startup. Kept after a run ends: a trigger may ask for the id of a run that is already over. */
+    private final Map<Long, Long> stableIds = new ConcurrentHashMap<>();
 
     private static final String BATCH_EXECUTIONS_FILENAME = "batch-executions.json";
     /** Size guard: no job keeps more executions than this, however recent. */
@@ -125,8 +127,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
         super.beforeJob(jobExecution);
 
         try {
-            long stableId = nextStableId();
-            h2ToStableId.put(jobExecution.getId(), stableId);
+            long stableId = stableExecutionId(jobExecution.getId());
 
             BatchExecutionSummary summary = BatchExecutionSummary.builder()
                     .executionId(stableId)
@@ -155,7 +156,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
             // Log end banner before MDC cleanup so it's captured in the per-execution log file
             super.afterJob(jobExecution);
 
-            Long stableId = h2ToStableId.remove(jobExecution.getId());
+            long stableId = stableExecutionId(jobExecution.getId());
             BatchExecutionSummary summary = createSummary(jobExecution, stableId);
             String logPath = MDC.get(MDC_LOG_PATH);
             if (logPath != null && logPath.contains("/")) {
@@ -166,20 +167,11 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
             String jobName = jobExecution.getJobInstance().getJobName();
             List<BatchExecutionSummary> jobHistory = executions.computeIfAbsent(jobName, k -> new ArrayList<>());
 
-            if (stableId != null) {
-                // Find and update the STARTED entry written by beforeJob()
-                Optional<BatchExecutionSummary> existing = jobHistory.stream()
-                        .filter(s -> stableId.equals(s.getExecutionId()))
-                        .findFirst();
-                if (existing.isPresent()) {
-                    updateSummaryInPlace(existing.get(), summary);
-                } else {
-                    jobHistory.addFirst(summary);
-                }
-            } else {
-                // Fallback: no beforeJob() entry (beforeJob failed, or the entry predates it)
-                jobHistory.addFirst(summary);
-            }
+            // Update the STARTED entry beforeJob() wrote; there is none when that write failed
+            jobHistory.stream()
+                    .filter(s -> s.getExecutionId() != null && s.getExecutionId() == stableId)
+                    .findFirst()
+                    .ifPresentOrElse(started -> updateSummaryInPlace(started, summary), () -> jobHistory.addFirst(summary));
 
             prune(executions);
 
@@ -219,17 +211,38 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Derive the next stable execution ID from the JSON file.
+     * The id of a run in {@code batch-executions.json}, and the only one the API shows. Spring Batch's own ids live in an in-memory database and start again
+     * at 1 after a restart. Assigned when first asked for: by the trigger, or by the run itself if it starts first.
+     */
+    public synchronized long stableExecutionId(long springBatchId) {
+        return Optional.ofNullable(stableIds.get(springBatchId)).orElseGet(() -> {
+            long assigned = nextStableId();
+            stableIds.put(springBatchId, assigned);
+            return assigned;
+        });
+    }
+
+    /**
+     * Spring Batch's id for a run, or empty when it ran before the last restart.
+     */
+    public Optional<Long> findSpringBatchId(long stableId) {
+        return stableIds.entrySet().stream()
+                .filter(entry -> entry.getValue() == stableId)
+                .map(Map.Entry::getKey)
+                .findFirst();
+    }
+
+    /**
+     * One more than any id in the JSON file or already assigned: an id given to a trigger is in the file only once its run starts.
      * Must be called within a synchronized context.
      */
     private long nextStableId() {
-        Map<String, List<BatchExecutionSummary>> executions = readExecutions();
-        return executions.values().stream()
+        LongStream stored = readExecutions().values().stream()
                 .flatMap(List::stream)
                 .filter(s -> s.getExecutionId() != null)
-                .mapToLong(BatchExecutionSummary::getExecutionId)
-                .max()
-                .orElse(0L) + 1;
+                .mapToLong(BatchExecutionSummary::getExecutionId);
+        LongStream assigned = stableIds.values().stream().mapToLong(Long::longValue);
+        return LongStream.concat(stored, assigned).max().orElse(0L) + 1;
     }
 
     /**
@@ -251,9 +264,8 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     /**
      * Create execution summary from JobExecution.
      */
-    private BatchExecutionSummary createSummary(JobExecution jobExecution, Long stableId) {
+    private BatchExecutionSummary createSummary(JobExecution jobExecution, long stableId) {
         String jobName = jobExecution.getJobInstance().getJobName();
-        long effectiveId = Optional.ofNullable(stableId).orElse(nextStableId());
 
         Map<String, Object> params = new LinkedHashMap<>();
         jobExecution.getJobParameters().parameters()
@@ -274,7 +286,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
                 .toList();
 
         BatchExecutionSummary summary = BatchExecutionSummary.builder()
-                .executionId(effectiveId)
+                .executionId(stableId)
                 .jobName(jobName)
                 .status(jobExecution.getStatus().name())
                 .exitCode(jobExecution.getExitStatus().getExitCode())
@@ -424,7 +436,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
     }
 
     /**
-     * Gets a specific execution by ID, scanning all jobs. Returns the most recent match.
+     * Gets a specific execution by its stable ID, scanning all jobs.
      */
     public Optional<BatchExecutionSummary> getExecution(long executionId) {
         Map<String, List<BatchExecutionSummary>> executions = readExecutions();

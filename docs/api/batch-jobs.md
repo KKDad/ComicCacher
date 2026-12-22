@@ -91,7 +91,7 @@ query {
 |---|---|---|
 | `executionId` | `Int!` | Execution ID |
 
-**Returns:** `BatchJob` (null if not found)
+**Returns:** `BatchJob` (null if not found). A run since the last restart shows its steps' progress while it runs; an older one comes from the stored history.
 
 ```graphql
 query {
@@ -224,7 +224,7 @@ query {
 
 ## Mutations
 
-The trigger mutations start the job in the background and return at once: `batchJob` is the new execution, usually `STARTING` or `STARTED`. Follow it with `recentBatchJobs` (the Batch Jobs page polls it every 3 s). A job allows one run at a time, so a trigger while it runs returns an error and starts nothing.
+The trigger mutations start the job in the background and return at once: `batchJob` is the new execution, usually `STARTING` or `STARTED`. Its `executionId` works in `batchJob` at once, and in `recentBatchJobs` and `batchJobLog` as soon as the run has started. Follow it with `recentBatchJobs` (the Batch Jobs page polls it every 3 s). A job allows one run at a time, so a trigger while it runs returns an error and starts nothing.
 
 ### triggerBatchJob
 
@@ -369,10 +369,10 @@ mutation {
 
 | Field | Type | Description |
 |---|---|---|
-| `executionId` | `Int!` | Unique execution ID |
+| `executionId` | `Int!` | Execution ID: the same in every query and mutation, and kept across restarts |
 | `jobName` | `String!` | Job name (e.g., "ComicDownloadJob") |
 | `status` | `BatchStatusEnum!` | Execution status |
-| `startTime` | `DateTime!` | When the job started |
+| `startTime` | `DateTime!` | When the job started; for a run still waiting to start, when it was triggered |
 | `endTime` | `DateTime` | When the job ended (null if running) |
 | `durationMs` | `Float` | Duration in milliseconds |
 | `exitCode` | `String` | Exit status code |
