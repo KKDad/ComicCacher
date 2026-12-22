@@ -1,18 +1,22 @@
 package org.stapledon.engine.analysis;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 
 import org.stapledon.common.dto.ImageFormat;
@@ -38,7 +42,7 @@ class ImageAnalysisServiceTest {
         byte[] imageData = createColorImage(100, 100, Color.RED);
 
         // When
-        ImageMetadata.ColorMode colorMode = service.detectColorMode(imageData);
+        ImageMetadata.ColorMode colorMode = detectColorMode(imageData);
 
         // Then
         assertThat(colorMode).isEqualTo(ImageMetadata.ColorMode.COLOR);
@@ -50,33 +54,10 @@ class ImageAnalysisServiceTest {
         byte[] imageData = createGrayscaleImage(100, 100);
 
         // When
-        ImageMetadata.ColorMode colorMode = service.detectColorMode(imageData);
+        ImageMetadata.ColorMode colorMode = detectColorMode(imageData);
 
         // Then
         assertThat(colorMode).isEqualTo(ImageMetadata.ColorMode.GRAYSCALE);
-    }
-
-    @Test
-    void shouldAnalyzeImageFromFile() throws Exception {
-        // Given
-        File imageFile = createTestImageFile(tempDir, "test.png", Color.BLUE);
-        ImageValidationResult validation = ImageValidationResult.success(
-                ImageFormat.PNG, 100, 100, imageFile.length());
-
-        // When
-        ImageMetadata metadata = service.analyzeImage(1, "TestComic", imageFile, validation,
-                "https://example.com/image.png");
-
-        // Then
-        assertThat(metadata).isNotNull();
-        assertThat(metadata.getFilePath()).isEqualTo(imageFile.getAbsolutePath());
-        assertThat(metadata.getFormat()).isEqualTo(ImageFormat.PNG);
-        assertThat(metadata.getWidth()).isEqualTo(100);
-        assertThat(metadata.getHeight()).isEqualTo(100);
-        assertThat(metadata.getColorMode()).isEqualTo(ImageMetadata.ColorMode.COLOR);
-        assertThat(metadata.getSamplePercentage()).isEqualTo(5.0);
-        assertThat(metadata.getSourceUrl()).isEqualTo("https://example.com/image.png");
-        assertThat(metadata.getCaptureTimestamp()).isNotNull();
     }
 
     @Test
@@ -88,7 +69,7 @@ class ImageAnalysisServiceTest {
         String filePath = tempDir.resolve("test.png").toString();
 
         // When
-        ImageMetadata metadata = service.analyzeImage(1, "TestComic", imageData, filePath, validation, null);
+        ImageMetadata metadata = service.analyzeImage(1, "TestComic", imageData, filePath, validation, "https://example.com/image.png", null);
 
         // Then
         assertThat(metadata).isNotNull();
@@ -97,7 +78,12 @@ class ImageAnalysisServiceTest {
         assertThat(metadata.getWidth()).isEqualTo(50);
         assertThat(metadata.getHeight()).isEqualTo(50);
         assertThat(metadata.getColorMode()).isEqualTo(ImageMetadata.ColorMode.COLOR);
-        assertThat(metadata.getSourceUrl()).isNull();
+        assertThat(metadata.getSizeInBytes()).isEqualTo(imageData.length);
+        assertThat(metadata.getSamplePercentage()).isEqualTo(5.0);
+        assertThat(metadata.getSourceUrl()).isEqualTo("https://example.com/image.png");
+        assertThat(metadata.getCaptureTimestamp()).isNotNull();
+        assertThat(metadata.getTranscript()).isNull();
+        assertThat(metadata.getAltText()).isNull();
     }
 
     @Test
@@ -112,49 +98,25 @@ class ImageAnalysisServiceTest {
         assertThat(metadata.getAltText()).isEqualTo("The hover caption");
     }
 
-    @Test
-    void shouldReturnUnknownForNullImageData() {
-        // When
-        ImageMetadata.ColorMode colorMode = service.detectColorMode(null);
-
-        // Then
-        assertThat(colorMode).isEqualTo(ImageMetadata.ColorMode.UNKNOWN);
+    static Stream<Arguments> undecodableImages() {
+        return Stream.of(arguments("null", null), arguments("empty", new byte[0]), arguments("not an image", "not an image".getBytes()));
     }
 
-    @Test
-    void shouldReturnUnknownForEmptyImageData() {
-        // When
-        ImageMetadata.ColorMode colorMode = service.detectColorMode(new byte[0]);
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("undecodableImages")
+    void keepsTheStripTextWhenTheColorModeIsUnknown(String name, byte[] imageData) {
+        ImageValidationResult validation = ImageValidationResult.success(ImageFormat.PNG, 50, 50, 1000);
 
-        // Then
-        assertThat(colorMode).isEqualTo(ImageMetadata.ColorMode.UNKNOWN);
-    }
+        ImageMetadata metadata = service.analyzeImage(1, "TestComic", imageData, "/tmp/text.png", validation, "https://example.com/image.png",
+                new StripText("Jon: Hi", "The hover caption"));
 
-    @Test
-    void shouldReturnUnknownForInvalidImageData() {
-        // Given - Invalid image data
-        byte[] invalidData = "not an image".getBytes();
-
-        // When
-        ImageMetadata.ColorMode colorMode = service.detectColorMode(invalidData);
-
-        // Then
-        assertThat(colorMode).isEqualTo(ImageMetadata.ColorMode.UNKNOWN);
-    }
-
-    @Test
-    void shouldHandleNonExistentFile() {
-        // Given
-        File nonExistentFile = new File(tempDir.toFile(), "nonexistent.png");
-        ImageValidationResult validation = ImageValidationResult.success(
-                ImageFormat.PNG, 100, 100, 1000);
-
-        // When
-        ImageMetadata metadata = service.analyzeImage(1, "TestComic", nonExistentFile, validation, null);
-
-        // Then
-        assertThat(metadata).isNotNull();
         assertThat(metadata.getColorMode()).isEqualTo(ImageMetadata.ColorMode.UNKNOWN);
+        assertThat(metadata.getTranscript()).isEqualTo("Jon: Hi");
+        assertThat(metadata.getAltText()).isEqualTo("The hover caption");
+        assertThat(metadata.getSourceUrl()).isEqualTo("https://example.com/image.png");
+        assertThat(metadata.getWidth()).isEqualTo(50);
+        assertThat(metadata.getHeight()).isEqualTo(50);
+        assertThat(metadata.getSizeInBytes()).isEqualTo(1000);
     }
 
     @Test
@@ -163,7 +125,7 @@ class ImageAnalysisServiceTest {
         byte[] imageData = createBlackAndWhiteImage(100, 100);
 
         // When
-        ImageMetadata.ColorMode colorMode = service.detectColorMode(imageData);
+        ImageMetadata.ColorMode colorMode = detectColorMode(imageData);
 
         // Then
         assertThat(colorMode).isEqualTo(ImageMetadata.ColorMode.GRAYSCALE);
@@ -175,7 +137,7 @@ class ImageAnalysisServiceTest {
         byte[] imageData = createMostlyGrayscaleImage(100, 100);
 
         // When
-        ImageMetadata.ColorMode colorMode = service.detectColorMode(imageData);
+        ImageMetadata.ColorMode colorMode = detectColorMode(imageData);
 
         // Then
         // Due to random sampling, this might be COLOR or GRAYSCALE
@@ -191,7 +153,7 @@ class ImageAnalysisServiceTest {
         byte[] imageData = createColorImage(1, 1, Color.YELLOW);
 
         // When
-        ImageMetadata.ColorMode colorMode = service.detectColorMode(imageData);
+        ImageMetadata.ColorMode colorMode = detectColorMode(imageData);
 
         // Then
         assertThat(colorMode).isEqualTo(ImageMetadata.ColorMode.COLOR);
@@ -213,6 +175,11 @@ class ImageAnalysisServiceTest {
     }
 
     // Helper methods
+
+    private ImageMetadata.ColorMode detectColorMode(byte[] imageData) {
+        ImageValidationResult validation = ImageValidationResult.success(ImageFormat.PNG, 100, 100, imageData.length);
+        return service.analyzeImage(1, "TestComic", imageData, "/tmp/test.png", validation, null).getColorMode();
+    }
 
     private byte[] createColorImage(int width, int height, Color color) throws IOException {
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
@@ -275,12 +242,5 @@ class ImageAnalysisServiceTest {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ImageIO.write(image, "png", baos);
         return baos.toByteArray();
-    }
-
-    private File createTestImageFile(Path tempDir, String filename, Color color) throws IOException {
-        File file = tempDir.resolve(filename).toFile();
-        byte[] imageData = createColorImage(100, 100, color);
-        java.nio.file.Files.write(file.toPath(), imageData);
-        return file;
     }
 }
