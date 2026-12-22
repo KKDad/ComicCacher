@@ -59,7 +59,7 @@ Download engine, filesystem storage, image validation, and Spring Batch job infr
 | Validation | `ImageValidationService`, `DuplicateImageValidationService`, `DuplicateHashCacheService`, `ImageHasherFactory` |
 | Hash algorithms | `MD5ImageHasher`, `SHA256ImageHasher`, `AverageImageHasher`, `DifferenceImageHasher` |
 | Analysis | `ImageAnalysisService` (color/grayscale detection via pixel sampling) |
-| Batch infrastructure | `DailyJobScheduler`, `ManualJobLauncher`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `JsonBatchExecutionTracker`, `BatchJobBaseConfig` |
+| Batch infrastructure | `DailyJobScheduler`, `ManualJobLauncher`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `JsonBatchExecutionTracker`, `BatchExecutionHistory`, `BatchJobBaseConfig` |
 | Batch jobs | `ComicRetrievalJobConfig`, `ComicBackfillJobConfig`, `AvatarBackfillJobConfig`, `ImageMetadataBackfillJobConfig`, `MetricsArchiveJobConfig`, `PromoteFromDevJobConfig`, `RetrievalRecordPurgeJobConfig`, `SourceCatalogJobConfig` |
 | Batch support | `ComicBackfillService`, `BackfillConfigurationService`, `BackfillStateService`, `StripTextMigrationService`, `BatchJobMonitoringService`, `LoggingJobExecutionListener` |
 | Health | `SchedulerHealthCheck` |

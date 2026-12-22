@@ -46,6 +46,7 @@ import org.stapledon.common.service.AnalysisService;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ValidationService;
 import org.stapledon.engine.batch.BackfillStateService;
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.BatchJobBaseConfig;
 import org.stapledon.engine.batch.ComicBackfillService;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
@@ -188,7 +189,7 @@ class SchedulerTriggersTest {
 
     private static ApplicationContextRunner jobContext() {
         List<String> keys = jobKeys().toList();
-        return withMocks(new ApplicationContextRunner(), AnalysisService.class, BackfillStateService.class, BatchJobLogService.class, CacheProperties.class,
+        return withMocks(new ApplicationContextRunner(), AnalysisService.class, BackfillStateService.class, BatchExecutionHistory.class, BatchJobLogService.class, CacheProperties.class,
                 CatalogDetailsService.class, CatalogRefreshService.class, CatalogThumbnailService.class, ComicBackfillService.class, ComicConfigurationService.class,
                 DevPromotionService.class, ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class, ManagementFacade.class,
                 MetricsArchiveService.class, PlatformTransactionManager.class, SchedulerStateService.class, SourceRegistry.class,

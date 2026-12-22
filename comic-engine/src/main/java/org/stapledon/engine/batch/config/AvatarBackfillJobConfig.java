@@ -17,6 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 import org.stapledon.engine.management.ManagementFacade;
@@ -49,8 +50,8 @@ public class AvatarBackfillJobConfig {
     public DailyJobScheduler avatarBackfillJobScheduler(
             @Qualifier("avatarBackfillJob") Job avatarBackfillJob,
             JobOperator jobOperator,
-            JsonBatchExecutionTracker tracker) {
-        return new DailyJobScheduler(avatarBackfillJob, cronExpression, timezone, jobOperator, tracker, "Downloads missing avatar images for comics with a configured source");
+            BatchExecutionHistory history) {
+        return new DailyJobScheduler(avatarBackfillJob, cronExpression, timezone, jobOperator, history, "Downloads missing avatar images for comics with a configured source");
     }
 
     /**

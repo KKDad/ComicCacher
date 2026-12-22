@@ -21,6 +21,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import java.time.Duration;
 import java.util.List;
 
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
@@ -82,12 +83,12 @@ public class SourceCatalogJobConfig {
      * Scheduler for SourceCatalogJob: runs daily, skipping runs when no catalog is due.
      */
     @Bean
-    public DailyJobScheduler sourceCatalogJobScheduler(@Qualifier("sourceCatalogJob") Job sourceCatalogJob, JobOperator jobOperator, JsonBatchExecutionTracker tracker) {
+    public DailyJobScheduler sourceCatalogJobScheduler(@Qualifier("sourceCatalogJob") Job sourceCatalogJob, JobOperator jobOperator, BatchExecutionHistory history) {
         List<JobParameterDefinition> parameters = List.of(
                 new JobParameterDefinition("source", "Source", "ENUM", false, "ALL", sourceRegistry.jobSourceOptions()),
                 new JobParameterDefinition("force", "Refresh even if recently read", "ENUM", false, "false",
                         List.of(new Option("false", "No"), new Option("true", "Yes"))));
-        DailyJobScheduler scheduler = new DailyJobScheduler(sourceCatalogJob, cronExpression, timezone, jobOperator, tracker,
+        DailyJobScheduler scheduler = new DailyJobScheduler(sourceCatalogJob, cronExpression, timezone, jobOperator, history,
                 "Reads each source's list of comics for the Sources page, with their details and thumbnails, and detects where comics start", parameters);
         scheduler.setPrecondition(this::anyWorkDue, "no source catalog, details or thumbnails are due");
         return scheduler;

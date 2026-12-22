@@ -22,14 +22,14 @@ public DailyJobScheduler(
     String cronExpression,
     String timezone,
     JobOperator jobOperator,
-    JsonBatchExecutionTracker executionTracker)
+    BatchExecutionHistory executionHistory)
 
 public DailyJobScheduler(
     Job job,
     String cronExpression,
     String timezone,
     JobOperator jobOperator,
-    JsonBatchExecutionTracker executionTracker,
+    BatchExecutionHistory executionHistory,
     String description)
 ```
 
@@ -41,17 +41,24 @@ Key methods:
 
 ### JsonBatchExecutionTracker
 
-Implements `JobExecutionListener`. Automatically captures execution data after each job completion and persists it to `batch-executions.json` in the cache directory.
+The `JobExecutionListener` every job registers. When a run starts and ends it:
+
+- Sets the MDC context (`batchJobName`, `batchJobExecutionId`, `batchLogPath`) that gives each run its own log file
+- Logs the start and end banners
+- Records the run in `BatchExecutionHistory`
+
+Each execution is captured as a `BatchExecutionSummary` containing: execution ID, job name, status, exit code, start/end times, parameters, step summaries (`BatchStepSummary` with read/write/filter/skip/commit/rollback counts), and error messages.
+
+### BatchExecutionHistory
+
+Owns `batch-executions.json` in the cache directory, and the execution IDs.
 
 - Keeps each job's executions from the last `batch.tracking.history-days` days (default 30), always including its newest, and drops history for jobs that no longer exist (not in `BatchJobBaseConfig.KNOWN_JOBS` and without a job bean). A job switched off in configuration keeps its history
 - Handles migration from legacy single-entry format to list format
-- Uses atomic write (`NfsFileOperations.atomicWrite`) for NFS safety
-- Sets MDC context (`batchJobName`, `batchJobExecutionId`, `batchLogPath`) for structured logging
+- Reads and writes through `JsonStateFile`: atomic writes, and a file that can't be read is never overwritten. Runs that finish meanwhile are added to it later
 - Provides query methods: `getLastExecution()`, `getExecutionHistory()`, `getExecutionHistoryForDateRange()`, `getExecution()`, `hasJobRunToday()`
 
 Execution IDs come from this file: one more than the highest so far. Spring Batch's own IDs live in an in-memory H2 database and start at 1 again after a restart, so the API never shows them; `stableExecutionId()` translates. Log lines tagged `job=` and `execution N` still carry Spring Batch's ID, and `Stable execution ID` in the first lines of a run links the two.
-
-Each execution is captured as a `BatchExecutionSummary` containing: execution ID, job name, status, exit code, start/end times, parameters, step summaries (`BatchStepSummary` with read/write/filter/skip/commit/rollback counts), and error messages.
 
 ### SchedulerStateService
 
@@ -75,7 +82,7 @@ Reports DOWN in `/actuator/health` when a job bean has no `DailyJobScheduler`, a
 
 ### BatchJobBaseConfig
 
-Holds `KNOWN_JOBS`, the name of every job, switched on or off. A switched-off job has no beans, so this set is what keeps its history (`JsonBatchExecutionTracker`), lists it in the batch job queries, and names it in the startup summary. `SchedulerTriggersTest` fails when the set and the job configurations differ.
+Holds `KNOWN_JOBS`, the name of every job, switched on or off. A switched-off job has no beans, so this set is what keeps its history (`BatchExecutionHistory`), lists it in the batch job queries, and names it in the startup summary. `SchedulerTriggersTest` fails when the set and the job configurations differ.
 
 ## Job Configurations
 
@@ -242,6 +249,7 @@ sequenceDiagram
     participant ST as SchedulerTriggers
     participant DJS as DailyJobScheduler
     participant SSS as SchedulerStateService
+    participant BEH as BatchExecutionHistory
     participant JBET as JsonBatchExecutionTracker
     participant JO as JobOperator
     participant Job as Spring Batch Job
@@ -252,14 +260,15 @@ sequenceDiagram
     alt Paused
         DJS-->>Spring: skip
     else Not paused
-        DJS->>JBET: hasJobRunToday(jobName)?
+        DJS->>BEH: hasJobRunToday(jobName)?
         alt Already ran
             DJS-->>Spring: skip
         else Not yet
             DJS->>JO: start(job, parameters)
             JO->>Job: Execute steps
             Job-->>JBET: afterJob(execution)
-            JBET->>JBET: Write to batch-executions.json
+            JBET->>BEH: recordFinished()
+            BEH->>BEH: Write to batch-executions.json
         end
     end
 ```
@@ -271,13 +280,13 @@ sequenceDiagram
     participant App as Application
     participant SJR as StartupJobRunner
     participant DJS as DailyJobScheduler
-    participant JBET as JsonBatchExecutionTracker
+    participant BEH as BatchExecutionHistory
 
     App->>SJR: ApplicationReadyEvent
     SJR-->>App: returns at once (checks run on the startup-catch-up thread)
     loop For each DailyJobScheduler, lightest @CatchUpWeight first
         SJR->>DJS: runMissedExecutionIfNeeded()
-        DJS->>JBET: hasJobRunToday(jobName)?
+        DJS->>BEH: hasJobRunToday(jobName)?
         alt Already ran today
             DJS-->>SJR: no action
         else Hasn't run
