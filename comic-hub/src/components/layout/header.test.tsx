@@ -114,6 +114,16 @@ describe('Header', () => {
     expect(gravatar.getGravatarUrl).not.toHaveBeenCalled();
   });
 
+  it('falls back when the account has no name or email', async () => {
+    vi.mocked(gravatar.getGravatarUrl).mockClear();
+    renderHeader(createMockUser({ displayName: null, email: null }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Account menu for user' }));
+    expect(screen.getByText('U')).toBeInTheDocument();
+    expect(screen.getAllByText('—')).toHaveLength(2);
+    expect(gravatar.getGravatarUrl).not.toHaveBeenCalled();
+  });
+
   it('calls logout when Sign out is clicked', async () => {
     renderHeader();
     // Open dropdown

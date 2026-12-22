@@ -11,6 +11,7 @@ export function createMockUser(overrides?: Partial<User>): User {
     displayName: 'Test User',
     roles: ['USER'],
     created: '2024-01-01T00:00:00Z',
+    lastLogin: null,
     ...overrides,
   };
 }
