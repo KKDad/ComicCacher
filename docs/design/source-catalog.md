@@ -56,7 +56,7 @@ A configured comic is matched to its catalog entry by `ComicSource.identifierFor
 3. Reads due [details](#details) for up to `batch.source-catalog.details-per-run` (100) comics per source.
 4. Deletes stale [thumbnails](#thumbnails), then downloads up to `batch.source-catalog.thumbnails-per-run` (100) due ones per source.
 
-Steps 2–4 stop a source at its first HTTP 429, and start detection and details also after 3 HTTP 403s in a row (`DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE`): the source has been backed off (honouring `Retry-After`), and the rest wait for the next day's run. Every request is paced by the source's throttle, the same one the daily download uses: at GoComics' 8–20 s, 100 about pages take about 25 minutes, so a full run ends before the 06:00 download. After the first week or so, most days have little to do.
+Steps 2–4 stop a source at its first HTTP 429, and also after 3 HTTP 403s in a row (`DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE`): the source has been backed off (honouring `Retry-After`), and the rest wait for the next day's run. Every request is paced by the source's throttle, the same one the daily download uses: at GoComics' 8–20 s, 100 about pages take about 25 minutes, so a full run ends before the 06:00 download. After the first week or so, most days have little to do.
 
 A failed refresh fails the step after the other sources have run, so the batch history shows it. The page's **Refresh catalog** button runs this job for one source with `force=true`, so manual refreshes appear in the batch history and logs too. One refresh per source runs at a time.
 

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.stapledon.common.config.CacheProperties;
@@ -47,6 +48,8 @@ public class DuplicateImageHashRepository {
      * map.
      */
     private final Map<String, Map<String, ImageHashRecord>> cache = new ConcurrentHashMap<>();
+    /** Cache keys whose last rebuild missed images it could not read. Not saved until a complete rebuild. */
+    private final Set<String> incomplete = ConcurrentHashMap.newKeySet();
 
     private final Map<Path, JsonStateFile<Map<String, ImageHashRecord>>> hashFiles = new ConcurrentHashMap<>();
 
@@ -109,6 +112,9 @@ public class DuplicateImageHashRepository {
      * Saves hash records to disk for a specific comic and year. Returns false when they are only in memory.
      */
     private boolean saveHashes(int comicId, String comicName, int year, Map<String, ImageHashRecord> hashes) {
+        if (isIncomplete(comicId, year)) {
+            return false;
+        }
         JsonStateFile<Map<String, ImageHashRecord>> hashFile = getHashFile(comicId, comicName, year);
         if (hashFile.isUnreadable()) {
             return false;
@@ -150,12 +156,25 @@ public class DuplicateImageHashRepository {
     }
 
     /**
-     * Replaces all hashes for a comic/year (used for rebuilding cache).
+     * Replaces all hashes for a comic/year (used for rebuilding cache). When they are not {@code complete}, because some images could not be read, they
+     * are only used from memory until a complete rebuild: a saved file is taken to cover every image.
      */
-    public void replaceHashes(int comicId, String comicName, int year, Map<String, ImageHashRecord> hashes) {
+    public void replaceHashes(int comicId, String comicName, int year, Map<String, ImageHashRecord> hashes, boolean complete) {
         String cacheKey = getCacheKey(comicId, year);
+        if (complete) {
+            incomplete.remove(cacheKey);
+        } else {
+            incomplete.add(cacheKey);
+        }
         cache.put(cacheKey, new ConcurrentHashMap<>(hashes));
         saveHashes(comicId, comicName, year, hashes);
+    }
+
+    /**
+     * True when the last rebuild could not read every image, so the hashes need building again.
+     */
+    public boolean isIncomplete(int comicId, int year) {
+        return incomplete.contains(getCacheKey(comicId, year));
     }
 
     /**
@@ -163,5 +182,6 @@ public class DuplicateImageHashRepository {
      */
     public void invalidateCache(int comicId) {
         cache.keySet().removeIf(key -> key.startsWith(comicId + ":"));
+        incomplete.removeIf(key -> key.startsWith(comicId + ":"));
     }
 }

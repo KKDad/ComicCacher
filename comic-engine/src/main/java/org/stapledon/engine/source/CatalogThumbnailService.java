@@ -1,6 +1,7 @@
 package org.stapledon.engine.source;
 
 import lombok.extern.slf4j.Slf4j;
+import org.jsoup.HttpStatusException;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,11 +35,14 @@ import java.util.stream.Stream;
 import org.stapledon.common.config.CacheLayout;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.config.properties.DownloaderProperties;
+import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.common.service.ValidationService;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.common.util.NfsFileOperations;
+import org.stapledon.engine.downloader.DownloadFailure;
+import org.stapledon.engine.downloader.DownloaderConstants;
 import org.stapledon.engine.downloader.RateLimitedException;
 import org.stapledon.engine.downloader.SourceThrottleService;
 import org.stapledon.engine.source.SourceCatalogRepository.ThumbnailEvent;
@@ -54,7 +58,8 @@ import org.stapledon.engine.source.SourceCatalogState.SourceEntries;
  * Images come only over https from the source's {@link ComicSource#imageHosts() image hosts}, redirects included, are capped at 8 MB, must pass
  * image validation, and are shrunk to {@value #MAX_WIDTH} px wide. Requests are paced by {@link SourceThrottleService} under {@code <source>-assets}
  * when that is configured (the image hosts are CDNs that need less care than the pages), otherwise under the source itself. A 429 backs that key off
- * once and drops the download, and a background run stops asking that source.
+ * once and drops the download, and a background run stops asking that source, as it does after
+ * {@link DownloaderConstants#BLOCKED_IN_A_ROW_TO_STOP_SOURCE} HTTP 403s in a row.
  */
 @Slf4j
 @Service
@@ -218,6 +223,8 @@ public class CatalogThumbnailService {
     public enum DownloadOutcome {
         SAVED,
         FAILED,
+        /** HTTP 403: the source (or its image host) refused the request. */
+        BLOCKED,
         /** HTTP 429: the source (or its image host) was backed off; stop asking it for now. */
         RATE_LIMITED
     }
@@ -241,6 +248,9 @@ public class CatalogThumbnailService {
             } catch (RateLimitedException e) {
                 recordFailure(key);
                 return DownloadOutcome.RATE_LIMITED;
+            } catch (HttpStatusException e) {
+                failed(source, identifier);
+                return DownloadFailure.of(e).kind() == FailureKind.BLOCKED ? DownloadOutcome.BLOCKED : DownloadOutcome.FAILED;
             }
             if (image.isEmpty()) {
                 return failed(source, identifier);
@@ -295,6 +305,7 @@ public class CatalogThumbnailService {
         for (ComicSource source : sources.all()) {
             Map<String, Entry> entries = catalog.find(source.id()).map(SourceEntries::getEntries).orElse(Map.of());
             int tried = 0;
+            int blockedInARow = 0;
             for (Map.Entry<String, Entry> e : entries.entrySet()) {
                 if (tried >= limit) {
                     break;
@@ -308,10 +319,14 @@ public class CatalogThumbnailService {
                 }
                 tried++;
                 DownloadOutcome outcome = download(source.id(), e.getKey());
+                blockedInARow = outcome == DownloadOutcome.BLOCKED ? blockedInARow + 1 : 0;
                 if (outcome == DownloadOutcome.SAVED) {
                     saved++;
                 } else if (outcome == DownloadOutcome.RATE_LIMITED) {
                     log.warn("Thumbnail prefetch for {} stopped after HTTP 429; the rest wait for the next run", source.id());
+                    break;
+                } else if (blockedInARow >= DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE) {
+                    log.warn("Thumbnail prefetch for {} stopped after {} HTTP 403s in a row; the rest wait for the next run", source.id(), blockedInARow);
                     break;
                 }
             }
@@ -368,7 +383,7 @@ public class CatalogThumbnailService {
     /**
      * Fetches a thumbnail. An HTTP 429 backs the throttle key off once and is rethrown, so no caller keeps asking.
      */
-    private Optional<byte[]> fetchThumbnail(ComicSource source, String url) throws RateLimitedException {
+    private Optional<byte[]> fetchThumbnail(ComicSource source, String url) throws RateLimitedException, HttpStatusException {
         String throttleKey = downloaderProperties.isConfigured(source.id() + "-assets") ? source.id() + "-assets" : source.id();
         throttle.await(throttleKey);
         try {
@@ -376,6 +391,9 @@ public class CatalogThumbnailService {
         } catch (RateLimitedException e) {
             Duration backoff = throttle.backOff(throttleKey, 1, e.getRetryAfter());
             log.warn("Rate limited (HTTP 429) fetching catalog thumbnail {}; backing off {}s", url, backoff.toSeconds());
+            throw e;
+        } catch (HttpStatusException e) {
+            log.warn("Could not download catalog thumbnail {}: HTTP {}", url, e.getStatusCode());
             throw e;
         } catch (IOException e) {
             log.warn("Could not download catalog thumbnail {}: {}", url, e.toString());
@@ -414,7 +432,7 @@ public class CatalogThumbnailService {
                     throw RateLimitedException.of(uri.toString(), response.headers().firstValue("Retry-After").orElse(null));
                 }
                 if (status < 200 || status >= 300) {
-                    throw new IOException("HTTP " + status + " from " + uri);
+                    throw new HttpStatusException("HTTP error fetching image", status, uri.toString());
                 }
                 byte[] data = body.readNBytes(MAX_BYTES + 1);
                 if (data.length > MAX_BYTES) {

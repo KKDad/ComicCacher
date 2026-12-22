@@ -289,6 +289,22 @@ class CatalogThumbnailServiceTest {
     }
 
     @Test
+    void prefetchStopsTheSourceAfterThreeBlockedInARow() {
+        // The first 403 is followed by a success, so it doesn't count towards the three in a row
+        List<SourceCatalogEntry> entries = new ArrayList<>();
+        for (String identifier : List.of("a", "b", "c", "d", "e", "f")) {
+            serveImage("/" + identifier + ".png", "b".equals(identifier) ? 200 : 403, PNG);
+            entries.add(new SourceCatalogEntry(identifier, identifier, null, base + "/" + identifier + ".png", null));
+        }
+        catalog.merge("daily", entries);
+
+        assertThat(service(Duration.ZERO, true).prefetchDue(10)).isEqualTo(1);
+
+        assertThat(hits.get()).isEqualTo(5);
+        assertThat(catalog.find("daily").orElseThrow().getEntries().get("f").getThumbnailFailedAt()).isNull();
+    }
+
+    @Test
     void aFailedThumbnailWaitsAWeek() {
         serveImage("/one.png", 404, new byte[0]);
         listInCatalog("one", base + "/one.png");

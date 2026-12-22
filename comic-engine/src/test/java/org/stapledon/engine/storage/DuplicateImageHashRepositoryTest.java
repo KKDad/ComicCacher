@@ -149,7 +149,7 @@ class DuplicateImageHashRepositoryTest {
         newHashes.put(testHash, newRecord);
 
         // Act
-        repository.replaceHashes(comicId, comicName, year, newHashes);
+        repository.replaceHashes(comicId, comicName, year, newHashes, true);
 
         // Assert
         Optional<ImageHashRecord> oldResult = repository.findByHash(comicId, comicName, year, "oldHash");

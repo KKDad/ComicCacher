@@ -6,6 +6,8 @@ import com.google.gson.Gson;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.io.IOException;
@@ -81,6 +83,14 @@ class ImageMetadataRepositoryTest {
 
         // Then
         assertThat(metadata.isEmpty()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "{ \"comicId\": 1,", "[]", "not json"})
+    void aCorruptFileCountsAsNoMetadata(String content) throws IOException {
+        Files.writeString(tempDir.resolve("2024-01-01.json"), content);
+
+        assertThat(repository.loadMetadata(tempDir.resolve("2024-01-01.png").toString())).isEmpty();
     }
 
     @Test

@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,7 +48,10 @@ public class DuplicateHashCacheService {
         boolean needsRebuild = false;
         String rebuildReason = null;
 
-        if (hashes.isEmpty()) {
+        if (hashRepository.isIncomplete(comicId, year)) {
+            needsRebuild = true;
+            rebuildReason = "some images could not be read last time";
+        } else if (hashes.isEmpty()) {
             // Check if there are existing images to backfill
             Path yearDir = hashRepository.getYearDirectory(comicId, comicName, year);
             if (Files.isDirectory(yearDir)) {
@@ -85,28 +89,37 @@ public class DuplicateHashCacheService {
 
         if (needsRebuild) {
             log.info("Rebuilding hash cache for {} year {}: {}", comicName, year, rebuildReason);
-            hashes = backfillExistingImages(comicId, comicName, year);
-            hashRepository.replaceHashes(comicId, comicName, year, hashes);
+            Backfill backfill = backfillExistingImages(comicId, comicName, year);
+            hashes = backfill.hashes();
+            hashRepository.replaceHashes(comicId, comicName, year, hashes, backfill.complete());
         }
 
         return hashes;
     }
 
     /**
+     * The hashes of a year's images. Not {@code complete} when the storage failed to return some of them, which a later attempt may read; an image that
+     * can't be hashed never will be, so it doesn't count.
+     */
+    private record Backfill(Map<String, ImageHashRecord> hashes, boolean complete) {
+    }
+
+    /**
      * Backfills hash records from existing image files in the directory.
      */
-    private Map<String, ImageHashRecord> backfillExistingImages(int comicId, String comicName, int year) {
+    private Backfill backfillExistingImages(int comicId, String comicName, int year) {
         Map<String, ImageHashRecord> hashes = new ConcurrentHashMap<>();
         Path yearDir = hashRepository.getYearDirectory(comicId, comicName, year);
 
         if (!Files.isDirectory(yearDir)) {
             log.debug("No year directory exists for {} year {}", comicName, year);
-            return hashes;
+            return new Backfill(hashes, true);
         }
 
         ImageHasher hasher = imageHasherFactory.getImageHasher();
         int backfilled = 0;
         int failed = 0;
+        boolean complete = true;
 
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(yearDir, "*.png")) {
             for (Path imageFile : stream) {
@@ -135,19 +148,24 @@ public class DuplicateHashCacheService {
                         log.warn("Failed to calculate hash for {}", filename);
                         failed++;
                     }
+                } catch (IOException e) {
+                    log.warn("Could not read {} to backfill its hash: {}", imageFile, e.toString());
+                    failed++;
+                    complete = false;
                 } catch (Exception e) {
                     log.warn("Failed to backfill hash for {}", imageFile, e);
                     failed++;
                 }
             }
-        } catch (IOException e) {
+        } catch (IOException | DirectoryIteratorException e) {
             log.error("Failed to read directory {}", yearDir.toAbsolutePath(), e);
+            complete = false;
         }
 
         log.info("Backfilled {} hashes for {} year {} ({} successful, {} failed)",
                 backfilled, comicName, year, backfilled, failed);
 
-        return hashes;
+        return new Backfill(hashes, complete);
     }
 
     /**

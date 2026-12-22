@@ -42,8 +42,11 @@ class SourceThrottleServiceTest {
         long max = 100;
         SourceThrottleService service = new SourceThrottleService(propertiesFor("test", min, max));
 
-        service.await("test");
-        long elapsed = timeMs(() -> service.await("test"));
+        // Times both calls: the delay runs from the first one, so a pause between them would shorten the second
+        long elapsed = timeMs(() -> {
+            service.await("test");
+            service.await("test");
+        });
 
         assertThat(elapsed).isGreaterThanOrEqualTo(min - 20);
         assertThat(elapsed).isLessThan(min + 200);
@@ -63,13 +66,13 @@ class SourceThrottleServiceTest {
 
         SourceThrottleService service = new SourceThrottleService(props);
 
-        // Prime the slow source so the next slow call has to wait 500ms.
+        // Prime the slow source so the next slow call has to wait 500ms from here.
+        long t0 = System.currentTimeMillis();
         service.await("slow");
 
         ExecutorService exec = Executors.newFixedThreadPool(2);
         try {
             CountDownLatch start = new CountDownLatch(1);
-            long t0 = System.currentTimeMillis();
             var fastTask = exec.submit(() -> {
                 start.await();
                 service.await("fast");
@@ -101,16 +104,15 @@ class SourceThrottleServiceTest {
         long max = 80;
         SourceThrottleService service = new SourceThrottleService(propertiesFor("jitter", min, max));
 
-        // First call sets the baseline; subsequent calls measure jitter.
-        service.await("jitter");
+        // The first call doesn't wait. Each of the next five adds a delay to the one before, so a pause between calls can't shorten the total.
+        int delays = 5;
+        long elapsed = timeMs(() -> {
+            for (int i = 0; i <= delays; i++) {
+                service.await("jitter");
+            }
+        });
 
-        for (int i = 0; i < 5; i++) {
-            long elapsed = timeMs(() -> service.await("jitter"));
-            assertThat(elapsed)
-                    .as("attempt %d", i)
-                    .isGreaterThanOrEqualTo(min - 20)
-                    .isLessThan(max + 200);
-        }
+        assertThat(elapsed).isGreaterThanOrEqualTo(delays * min - 20).isLessThan(delays * max + 500);
     }
 
     @Test
@@ -149,8 +151,10 @@ class SourceThrottleServiceTest {
     void backOff_delaysNextAwaitForWholeSource_evenWhenUnthrottled() throws Exception {
         SourceThrottleService service = new SourceThrottleService(retryPropertiesFor("test", 2, 0, 0));
 
-        service.backOff("test", 1, Optional.of(Duration.ofMillis(200)));
-        long elapsed = timeMs(() -> service.await("test"));
+        long elapsed = timeMs(() -> {
+            service.backOff("test", 1, Optional.of(Duration.ofMillis(200)));
+            service.await("test");
+        });
 
         assertThat(elapsed).isGreaterThanOrEqualTo(180);
         assertThat(elapsed).isLessThan(500);
