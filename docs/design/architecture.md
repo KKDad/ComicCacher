@@ -149,7 +149,7 @@ The single active cache stores `ComicItem` configuration data:
 
 **Cached operations** (in `ComicManagementFacade`):
 - `getAllComics()` -- cached under key `allComics`
-- Dropped on every comic write: every write goes through `ComicManagementFacade.persist()` (and `deleteComic()`, `refreshComicList()`), which clears the cache directly. Annotations wouldn't work here: most writes are calls from inside the class, which skip Spring's proxy
+- Dropped on every comic write: every write goes through `ComicManagementFacade.persist()` (and `deleteComic()`, `refreshComicList()`), which clears the cache directly. A change to an existing comic is a function passed to `updateComic(id, change)`, which applies it to the comic as it is at that moment, under the lock: never save a copy read before a download or other slow work. Annotations wouldn't work here: most writes are calls from inside the class, which skip Spring's proxy
 
 ## Build System
 

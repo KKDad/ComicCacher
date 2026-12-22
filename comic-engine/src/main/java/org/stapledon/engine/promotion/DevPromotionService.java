@@ -223,15 +223,14 @@ public class DevPromotionService {
     }
 
     /**
-     * Widens the comic's oldest and newest dates to cover the promoted strips, reading the comic again so a concurrent change isn't lost.
+     * Widens the comic's oldest and newest dates to cover the promoted strips.
      */
     private void updateDateRange(int comicId, LocalDate oldestSaved, LocalDate newestSaved) {
-        managementFacade.getComic(comicId).ifPresent(current -> {
+        managementFacade.updateComic(comicId, current -> {
             LocalDate oldest = current.getOldest() == null || oldestSaved.isBefore(current.getOldest()) ? oldestSaved : current.getOldest();
             LocalDate newest = current.getNewest() == null || newestSaved.isAfter(current.getNewest()) ? newestSaved : current.getNewest();
-            if (!oldest.equals(current.getOldest()) || !newest.equals(current.getNewest())) {
-                managementFacade.updateComic(comicId, current.toBuilder().oldest(oldest).newest(newest).build());
-            }
+            boolean unchanged = oldest.equals(current.getOldest()) && newest.equals(current.getNewest());
+            return unchanged ? current : current.toBuilder().oldest(oldest).newest(newest).build();
         });
     }
 

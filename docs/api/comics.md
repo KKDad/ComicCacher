@@ -322,6 +322,11 @@ mutation {
 
 **Returns:** `DeleteComicPayload!` -- `{ success: Boolean!, errors: [UserError!]! }`
 
+`success` is false, with one error, when:
+
+- the comic doesn't exist (`COMIC_NOT_FOUND`)
+- its files or its entry in `comics.json` couldn't be removed (`INTERNAL_ERROR`). The comic is then still listed, so the delete can be tried again
+
 ```graphql
 mutation {
   deleteComic(id: 42) {
