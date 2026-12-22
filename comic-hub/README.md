@@ -86,6 +86,7 @@ src/
 │   ├── use-all-comics.ts         # Every comic, past the 50-per-page cap
 │   ├── use-favorite.ts           # Add/remove a favorite with an optimistic update
 │   ├── use-reader.ts             # Strip reader state (infinite stripWindow query)
+│   ├── use-reader-keys.ts        # The desktop readers' keyboard shortcuts
 │   ├── use-newest-first.ts       # Reader scroll order preference
 │   ├── use-grid-reader.ts        # Grid reader state
 │   ├── use-reading-list.ts       # Reader's reading list

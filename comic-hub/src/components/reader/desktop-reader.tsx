@@ -13,7 +13,7 @@ import { Lightbox } from '@/components/grid-reader/lightbox';
 import { useLightbox } from '@/hooks/use-lightbox';
 import { useGoBack } from '@/lib/navigation-history';
 import { useNewestFirst } from '@/hooks/use-newest-first';
-import { isKeyHandledElsewhere } from '@/lib/reader-keys';
+import { useReaderKeys } from '@/hooks/use-reader-keys';
 
 const HEADER_HEIGHT = 56; // h-14 = 3.5rem = 56px
 const STRIP_PADDING = 80; // date label, mat and vertical padding
@@ -231,58 +231,22 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
   const goToBottom = newestFirst ? handleGoToFirst : handleGoToLast;
   const goDown = newestFirst ? goOlder : goNewer;
   const goUp = newestFirst ? goNewer : goOlder;
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // The lightbox handles its own keys while it's open
-      if (isLightboxOpen || isKeyHandledElsewhere(e)) return;
-
-      switch (e.key) {
-        case 'Home':
-          e.preventDefault();
-          goToTop();
-          break;
-        case 'End':
-          e.preventDefault();
-          goToBottom();
-          break;
-        case 'r':
-        case 'R':
-          e.preventDefault();
-          goToRandom();
-          break;
-        case 'ArrowLeft':
-          e.preventDefault();
-          goOlder();
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          goNewer();
-          break;
-        case 'j':
-        case 'J':
-          e.preventDefault();
-          goDown();
-          break;
-        case 'k':
-        case 'K':
-          e.preventDefault();
-          goUp();
-          break;
-        case 'f':
-        case 'F':
-          e.preventDefault();
-          openFullscreen(currentDate ?? undefined);
-          break;
-        case 'Escape':
-          e.preventDefault();
-          goBack();
-          break;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToTop, goToBottom, goToRandom, goDown, goUp, goOlder, goNewer, openFullscreen, currentDate, goBack, isLightboxOpen]);
+  const keys = useMemo(
+    () => ({
+      Home: goToTop,
+      End: goToBottom,
+      r: goToRandom,
+      ArrowLeft: goOlder,
+      ArrowRight: goNewer,
+      j: goDown,
+      k: goUp,
+      f: () => openFullscreen(currentDate ?? undefined),
+      Escape: goBack,
+    }),
+    [goToTop, goToBottom, goToRandom, goOlder, goNewer, goDown, goUp, openFullscreen, currentDate, goBack],
+  );
+  // The lightbox handles its own keys while it's open
+  useReaderKeys(keys, !isLightboxOpen);
 
   return (
     <div ref={scrollContainerRef} tabIndex={-1} className="h-dvh overflow-y-auto bg-canvas outline-none">
