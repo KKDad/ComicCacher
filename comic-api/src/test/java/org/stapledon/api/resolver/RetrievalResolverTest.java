@@ -14,10 +14,14 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.stapledon.api.dto.ErrorCode;
+import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.core.comic.service.RetrievalHealthService;
+import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripRetryService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -37,11 +41,17 @@ class RetrievalResolverTest {
     @Mock
     private RetrievalHealthService retrievalHealthService;
 
+    @Mock
+    private StripRetryService stripRetryService;
+
+    @Mock
+    private ManagementFacade managementFacade;
+
     private RetrievalResolver resolver;
 
     @BeforeEach
     void setUp() {
-        resolver = new RetrievalResolver(retrievalStatusService, retrievalHealthService);
+        resolver = new RetrievalResolver(retrievalStatusService, retrievalHealthService, stripRetryService, managementFacade);
     }
 
     // =========================================================================
@@ -269,5 +279,41 @@ class RetrievalResolverTest {
 
         assertThat(result.purgedCount()).isEqualTo(5);
         verify(retrievalStatusService).purgeOldRecords(expectedDays);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ALREADY_ON_DISK, date, VALIDATION_ERROR",
+        "COMIC_NOT_FOUND, comicId, COMIC_NOT_FOUND",
+        "FUTURE_DATE, date, VALIDATION_ERROR",
+        "NO_SOURCE, comicId, VALIDATION_ERROR",
+        "NUMBERED_SOURCE, comicId, VALIDATION_ERROR",
+        "QUEUE_FULL, comicId,"
+    })
+    void retryComicRetrievalReportsWhyItWasRefused(StripRetryService.Outcome outcome, String field, ErrorCode code) {
+        LocalDate date = LocalDate.of(2024, 1, 15);
+        when(stripRetryService.request(3, date)).thenReturn(outcome);
+
+        var result = resolver.retryComicRetrieval(3, date);
+
+        assertThat(result.queued()).isFalse();
+        assertThat(result.errors()).singleElement().satisfies(error -> {
+            assertThat(error.field()).isEqualTo(field);
+            assertThat(error.code()).isEqualTo(code);
+        });
+    }
+
+    @Test
+    void retryComicRetrievalQueues() {
+        LocalDate date = LocalDate.of(2024, 1, 15);
+        ComicItem comic = ComicItem.builder().id(3).name("Garfield").build();
+        when(stripRetryService.request(3, date)).thenReturn(StripRetryService.Outcome.QUEUED);
+        when(managementFacade.getComic(3)).thenReturn(Optional.of(comic));
+
+        var result = resolver.retryComicRetrieval(3, date);
+
+        assertThat(result.queued()).isTrue();
+        assertThat(result.comic()).isSameAs(comic);
+        assertThat(result.errors()).isEmpty();
     }
 }

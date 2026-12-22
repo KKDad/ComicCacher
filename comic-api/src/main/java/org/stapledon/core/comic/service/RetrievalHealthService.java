@@ -12,6 +12,7 @@ import org.stapledon.engine.batch.BatchJobMonitoringService;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripRetryService;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -47,17 +48,19 @@ public class RetrievalHealthService {
     private final RetrievalStatusService retrievalStatusService;
     private final BatchJobMonitoringService monitoringService;
     private final DownloaderFacade downloaderFacade;
+    private final StripRetryService stripRetryService;
     private final Clock clock;
     private final int retentionDays;
 
     public RetrievalHealthService(ManagementFacade managementFacade, ComicStorageFacade storageFacade,
             RetrievalStatusService retrievalStatusService, BatchJobMonitoringService monitoringService,
-            DownloaderFacade downloaderFacade, Clock clock, @Value("${batch.record-purge.days-to-keep:30}") int retentionDays) {
+            DownloaderFacade downloaderFacade, StripRetryService stripRetryService, Clock clock, @Value("${batch.record-purge.days-to-keep:30}") int retentionDays) {
         this.managementFacade = managementFacade;
         this.storageFacade = storageFacade;
         this.retrievalStatusService = retrievalStatusService;
         this.monitoringService = monitoringService;
         this.downloaderFacade = downloaderFacade;
+        this.stripRetryService = stripRetryService;
         this.clock = clock;
         this.retentionDays = retentionDays;
     }
@@ -98,7 +101,7 @@ public class RetrievalHealthService {
             int missingStreak, ComicRetrievalRecord latestError, List<RetrievalDay> days) {
     }
 
-    public record RetrievalDay(LocalDate date, DayOutcome outcome, boolean recovered, ComicRetrievalRecord record) {
+    public record RetrievalDay(LocalDate date, DayOutcome outcome, boolean recovered, boolean retryPending, ComicRetrievalRecord record) {
     }
 
     /**
@@ -163,7 +166,7 @@ public class RetrievalHealthService {
             boolean present = onDisk.contains(date);
             DayOutcome outcome = outcome(date, present, record, schedule, today, runFinishedToday);
             boolean recovered = present && record != null && record.getStatus() != ComicRetrievalStatus.SUCCESS;
-            days.add(new RetrievalDay(date, outcome, recovered, record));
+            days.add(new RetrievalDay(date, outcome, recovered, stripRetryService.isPending(comic.getId(), date), record));
         }
 
         ComicRetrievalRecord latestError = days.reversed().stream()

@@ -371,6 +371,11 @@ type Mutation {
     """
     purgeRetrievalRecords(daysToKeep: Int = 7): PurgeRetrievalRecordsPayload! @hasRole(role: "ADMIN")
 
+    """
+    Queue another download of one comic's missing strip. Refused for numbered sources, which only fetch their latest strip.
+    """
+    retryComicRetrieval(comicId: Int!, date: Date!): QueueComicTaskPayload! @hasRole(role: "ADMIN")
+
     # =========================================================================
     # Batch Jobs (Admin)
     # =========================================================================

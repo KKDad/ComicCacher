@@ -58,10 +58,20 @@ query GetRetrievalHealth($days: Int, $errorLimit: Int) {
         date
         outcome
         recovered
+        retryPending
         record {
           ...RetrievalRecordFields
         }
       }
+    }
+  }
+}
+
+mutation RetryComicRetrieval($comicId: Int!, $date: Date!) {
+  retryComicRetrieval(comicId: $comicId, date: $date) {
+    queued
+    errors {
+      message
     }
   }
 }

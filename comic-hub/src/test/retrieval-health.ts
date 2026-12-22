@@ -22,7 +22,7 @@ export function record(comicDate: string, status: RetrievalStatusEnum, extra: Pa
 export function days(count: number, outcomes: Record<string, Partial<RetrievalDay>> = {}): RetrievalDay[] {
   return Array.from({ length: count }, (_, i) => {
     const date = shiftIsoDate(TARGET_DATE, i - count + 1);
-    return { date, outcome: DayOutcome.OnDisk, recovered: false, record: null, ...outcomes[date] };
+    return { date, outcome: DayOutcome.OnDisk, recovered: false, retryPending: false, record: null, ...outcomes[date] };
   });
 }
 

@@ -2,7 +2,11 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DayOfWeek, DayOutcome, RetrievalStatusEnum } from '@/generated/graphql';
 import { comic, days, record } from '@/test/retrieval-health';
+import { UserProvider } from '@/contexts/user-context';
+import { useRetryStrip } from '@/hooks/use-retry-strip';
 import { ComicRetrievalDetail, describeComic } from './comic-retrieval-detail';
+
+vi.mock('@/hooks/use-retry-strip', () => ({ useRetryStrip: vi.fn() }));
 
 describe('ComicRetrievalDetail', () => {
   const missing = record('2026-10-08', RetrievalStatusEnum.NetworkError, { httpStatusCode: 403, errorMessage: 'Forbidden' });
@@ -74,5 +78,55 @@ describe('ComicRetrievalDetail', () => {
 
     expect(screen.getByText('Forbidden')).not.toHaveClass('line-clamp-3');
     expect(screen.queryByRole('button', { name: 'Show full error' })).not.toBeInTheDocument();
+  });
+
+  describe('retry', () => {
+    const retry = vi.fn();
+
+    function renderAs(role: string, shown = peanuts) {
+      const user = { username: 'sam', email: 'sam@example.com', displayName: 'Sam', created: '2026-01-01', roles: [role] };
+      return render(
+        <UserProvider user={user}>
+          <ComicRetrievalDetail comic={shown} />
+        </UserProvider>,
+      );
+    }
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      vi.mocked(useRetryStrip).mockReturnValue({ retry, isRetrying: false });
+    });
+
+    it('offers an admin a retry on each missing day only', async () => {
+      renderAs('ADMIN');
+
+      expect(screen.getAllByRole('button', { name: /^Retry/ })).toHaveLength(2);
+      await userEvent.click(screen.getByRole('button', { name: 'Retry Peanuts for Oct 8' }));
+
+      expect(retry).toHaveBeenCalledWith(2, '2026-10-08');
+    });
+
+    it.each([
+      ['a non-admin', 'OPERATOR', peanuts],
+      ['a numbered source', 'ADMIN', { ...peanuts, indexed: true }],
+      ['days on disk', 'ADMIN', comic(1, 'Garfield', { days: days(2, { '2026-10-08': { record: missing } }) })],
+    ])('offers no retry for %s', (_, role, shown) => {
+      renderAs(role, shown);
+
+      expect(screen.queryByRole('button', { name: /^Retry/ })).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['the retry is queued or running', true, false],
+      ['its request is in flight', false, true],
+    ])('is disabled while %s', (_, retryPending, isRetrying) => {
+      vi.mocked(useRetryStrip).mockReturnValue({ retry, isRetrying });
+
+      renderAs('ADMIN', comic(2, 'Peanuts', { days: days(1, { '2026-10-08': { outcome: DayOutcome.Missing, retryPending } }) }));
+
+      const button = screen.getByRole('button', { name: 'Retry Peanuts for Oct 8' });
+      expect(button).toBeDisabled();
+      expect(button).toHaveTextContent('Retrying…');
+    });
   });
 });

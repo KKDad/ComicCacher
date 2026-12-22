@@ -16,10 +16,18 @@ import { ComicRetrievalPanel } from '@/components/retrieval-status/comic-retriev
 import { useResponsiveNav } from '@/hooks/use-responsive-nav';
 import { RetrievalFilters, type Filters } from '@/components/retrieval-status/retrieval-filters';
 import { compareNames } from '@/lib/sort';
-import { MAX_WINDOW, WINDOWS, bySeverity, isRunInProgress, needsAttention, type ComicHealth } from '@/components/retrieval-status/health';
+import { MAX_WINDOW, WINDOWS, bySeverity, isRunInProgress, needsAttention, type ComicHealth, type RetrievalHealth } from '@/components/retrieval-status/health';
 
-/** How often to reload while the daily download runs. Slower than the log: this reads every comic's results. */
+/** How often to reload while a retry is queued or running: someone is waiting on that row. */
+const RETRY_POLL_MS = 3_000;
+/** How often to reload while the daily download runs. Slower than a retry: this reads every comic's results. */
 const RUNNING_POLL_MS = 15_000;
+
+/** Follows a pending retry or a run in progress, so its row, the banner and an open log see it finish. */
+function pollInterval(health: RetrievalHealth | undefined): number | false {
+  if (health?.comics.some((c) => c.days.some((d) => d.retryPending))) return RETRY_POLL_MS;
+  return isRunInProgress(health?.lastRun) ? RUNNING_POLL_MS : false;
+}
 
 /** Every comic by name, with the inactive ones (rows of blanks) at the end. */
 function byActiveThenName(a: ComicHealth, b: ComicHealth): number {
@@ -61,8 +69,7 @@ function RetrievalStatus() {
 
   const { data, isLoading, error } = useGetRetrievalHealthQuery(
     { days: MAX_WINDOW },
-    // Follows a run in progress, so the banner and an open log see it finish
-    { refetchInterval: (query) => (isRunInProgress(query.state.data?.retrievalHealth.lastRun) ? RUNNING_POLL_MS : false) },
+    { refetchInterval: (query) => pollInterval(query.state.data?.retrievalHealth) },
   );
   const health = data?.retrievalHealth;
 

@@ -10,12 +10,6 @@
 - First step: measure the reader's and the dashboard's first load (LCP, and the `graphql … in …ms` lines), to see whether the extra round trip is worth removing
 - Priority: Medium. Scope the first pass to the reader and the dashboard home
 
-## Retry a strip from the retrieval-status page
-
-- The retrieval-status page shows which strips are missing and why, but fixing one means waiting for the next run or a backfill
-- Add an ADMIN mutation `retryComicRetrieval(comicId, date)`, queued like `fetchComicAvatar`, that calls `ComicManagementFacade.downloadComicForDate` and the usual save path, and a retry button on missing cells and in the comic's drawer
-- Priority: Medium. Deferred from the retrieval-status rework
-
 ## Keep attempt history in retrieval records
 
 - `retrieval-status.json` keeps one record per comic and date, and a retry replaces it, so a strip that took three tries looks like one clean success. The retrieval-status grid can only mark a strip "recovered" while its record still says it failed

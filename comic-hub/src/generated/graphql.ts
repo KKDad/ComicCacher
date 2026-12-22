@@ -367,7 +367,15 @@ export type GetRetrievalHealthQueryVariables = Exact<{
 }>;
 
 
-export type GetRetrievalHealthQuery = { retrievalHealth: { targetDate: string, lastRun: { executionId: number, jobName: string, status: BatchStatusEnum, startTime: string, endTime: string | null, durationMs: number | null } | null, sources: Array<{ source: string, success: number, unavailable: number, rateLimited: number, failed: number }>, todaysErrors: Array<{ recovered: boolean, record: { comicId: number | null, comicName: string, source: string | null, id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null } }>, comics: Array<{ comicId: number, comicName: string, source: string | null, enabled: boolean, active: boolean, indexed: boolean, publicationDays: Array<DayOfWeek> | null, newest: string | null, expectedLatest: string | null, stale: boolean, missingStreak: number, latestError: { id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null } | null, days: Array<{ date: string, outcome: DayOutcome, recovered: boolean, record: { id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null } | null }> }> } };
+export type GetRetrievalHealthQuery = { retrievalHealth: { targetDate: string, lastRun: { executionId: number, jobName: string, status: BatchStatusEnum, startTime: string, endTime: string | null, durationMs: number | null } | null, sources: Array<{ source: string, success: number, unavailable: number, rateLimited: number, failed: number }>, todaysErrors: Array<{ recovered: boolean, record: { comicId: number | null, comicName: string, source: string | null, id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null } }>, comics: Array<{ comicId: number, comicName: string, source: string | null, enabled: boolean, active: boolean, indexed: boolean, publicationDays: Array<DayOfWeek> | null, newest: string | null, expectedLatest: string | null, stale: boolean, missingStreak: number, latestError: { id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null } | null, days: Array<{ date: string, outcome: DayOutcome, recovered: boolean, retryPending: boolean, record: { id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null } | null }> }> } };
+
+export type RetryComicRetrievalMutationVariables = Exact<{
+  comicId: number;
+  date: string;
+}>;
+
+
+export type RetryComicRetrievalMutation = { retryComicRetrieval: { queued: boolean, errors: Array<{ message: string }> } };
 
 export type SourceComicFieldsFragment = { id: number, name: string, source: string | null, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, newest: string | null, firstStripNumber: number | null, lastStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null };
 
@@ -1701,6 +1709,7 @@ export const GetRetrievalHealthDocument = new TypedDocumentString(`
         date
         outcome
         recovered
+        retryPending
         record {
           ...RetrievalRecordFields
         }
@@ -1760,6 +1769,33 @@ useInfiniteGetRetrievalHealthQuery.getKey = (variables?: GetRetrievalHealthQuery
 
 
 useGetRetrievalHealthQuery.fetcher = (variables?: GetRetrievalHealthQueryVariables, options?: RequestInit['headers']) => fetcher<GetRetrievalHealthQuery, GetRetrievalHealthQueryVariables>(GetRetrievalHealthDocument, variables, options);
+
+export const RetryComicRetrievalDocument = new TypedDocumentString(`
+    mutation RetryComicRetrieval($comicId: Int!, $date: Date!) {
+  retryComicRetrieval(comicId: $comicId, date: $date) {
+    queued
+    errors {
+      message
+    }
+  }
+}
+    `);
+
+export const useRetryComicRetrievalMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(options?: UseMutationOptions<RetryComicRetrievalMutation, TError, RetryComicRetrievalMutationVariables, TContext>) => {
+    
+    return useMutation<RetryComicRetrievalMutation, TError, RetryComicRetrievalMutationVariables, TContext>(
+      {
+    mutationKey: ['RetryComicRetrieval'],
+    mutationFn: (variables?: RetryComicRetrievalMutationVariables) => fetcher<RetryComicRetrievalMutation, RetryComicRetrievalMutationVariables>(RetryComicRetrievalDocument, variables)(),
+    ...options
+  }
+    )};
+
+
+useRetryComicRetrievalMutation.fetcher = (variables: RetryComicRetrievalMutationVariables, options?: RequestInit['headers']) => fetcher<RetryComicRetrievalMutation, RetryComicRetrievalMutationVariables>(RetryComicRetrievalDocument, variables, options);
 
 export const GetSourcesDocument = new TypedDocumentString(`
     query GetSources {

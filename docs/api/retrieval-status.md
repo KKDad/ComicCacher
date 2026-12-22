@@ -72,6 +72,8 @@ A day's `outcome` is judged by the files first:
 | `MISSING` | A dated comic: active, a publication day, not before its first strip on disk. A numbered (indexed) source: only when an attempt failed |
 | `OFF_DAY` | Anything else: no strip was due |
 
+Each day also has `retryPending`: true while a `retryComicRetrieval` of that strip is queued or running.
+
 `missingStreak` counts `MISSING` days back from the newest, skipping off days and a pending today. `stale` is true when the newest strip on disk is older than `expectedLatest`, the latest publication day that should have a strip by now; it catches a SUCCESS record with nothing on disk. `todaysErrors` are the failed records (neither SUCCESS nor COMIC_UNAVAILABLE) whose `attemptedAt` is today in `batch.timezone` (backfills of older strips included), newest first.
 
 ```graphql
@@ -86,7 +88,7 @@ query {
       comicName
       stale
       missingStreak
-      days { date outcome recovered record { status errorMessage } }
+      days { date outcome recovered retryPending record { status errorMessage } }
     }
   }
 }
@@ -265,6 +267,41 @@ mutation {
     purgedCount
     errors {
       message
+    }
+  }
+}
+```
+
+---
+
+### retryComicRetrieval
+
+Queue another download of one comic's strip for one date, without waiting for the next run or a backfill. The download runs in the background on a single shared thread and records its result like any other; a 429 from the source fails it at once. While it is queued or running, the day's `retryPending` in `retrievalHealth` is true.
+
+```graphql
+mutation {
+  retryComicRetrieval(comicId: Int!, date: Date!): QueueComicTaskPayload!
+}
+```
+
+**Auth:** `@hasRole(role: "ADMIN")`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `comicId` | `Int!` | Comic id |
+| `date` | `Date!` | Strip date to download |
+
+**Returns:** `QueueComicTaskPayload!` -- `{ queued: Boolean!, comic: Comic, errors: [UserError!]! }`
+
+Asking again while a retry is pending answers `queued: true` without queueing a second one. It is refused when the comic is unknown (`COMIC_NOT_FOUND`), the date is in the future, the strip is already on disk, the comic has no source, or its source is numbered (those only fetch their latest strip) (`VALIDATION_ERROR`), or when the work queue is full (no code).
+
+```graphql
+mutation {
+  retryComicRetrieval(comicId: 42, date: "2026-03-18") {
+    queued
+    errors {
+      message
+      code
     }
   }
 }

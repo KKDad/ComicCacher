@@ -104,15 +104,21 @@ describe('RetrievalStatusPage', () => {
   });
 
   it.each([
-    { status: 'STARTED', interval: 15_000 },
-    { status: 'COMPLETED', interval: false },
-  ])('reloads every $interval while the last run is $status', ({ status, interval }) => {
+    { status: 'STARTED', retryPending: false, interval: 15_000 },
+    { status: 'STARTED', retryPending: true, interval: 3_000 },
+    { status: 'COMPLETED', retryPending: true, interval: 3_000 },
+    { status: 'COMPLETED', retryPending: false, interval: false },
+  ])('reloads every $interval with the last run $status and retryPending=$retryPending', ({ status, retryPending, interval }) => {
+    givenHealth();
     render(<RetrievalStatusPage />);
     const options = vi.mocked(useGetRetrievalHealthQuery).mock.lastCall![1]!;
-    const refetchInterval = options.refetchInterval as (query: { state: { data: Query['data'] } }) => number | false;
+    const refetchInterval = options.refetchInterval as (query: { state: { data?: Query['data'] } }) => number | false;
     const lastRun = { ...health().lastRun!, status: status as BatchStatusEnum };
+    const retried = comic(2, 'B', { days: days(3, { [TARGET_DATE]: { outcome: DayOutcome.Missing, retryPending } }) });
+    const data = { retrievalHealth: health({ lastRun, comics: [comic(1, 'A'), retried] }) };
 
-    expect(refetchInterval({ state: { data: { retrievalHealth: health({ lastRun }) } } })).toBe(interval);
+    expect(refetchInterval({ state: { data } })).toBe(interval);
+    expect(refetchInterval({ state: {} })).toBe(false);
   });
 
   it('lists every comic by name, inactive ones last', () => {
