@@ -98,6 +98,7 @@ src/
 │   ├── use-retry-strip.ts        # Retry a failed download (Retrieval Status)
 │   ├── use-source-*.ts, use-catalog-thumbnails.ts   # Sources page
 │   ├── use-lightbox.ts, use-pinch-zoom.ts, use-swipe.ts, use-fullscreen.ts
+│   ├── use-landscape-fullscreen.ts  # Full screen when a phone turns sideways
 │   ├── use-hydrated.ts           # False until hydration, for client-only state
 │   └── use-responsive-nav.ts     # Breakpoint detection
 ├── lib/

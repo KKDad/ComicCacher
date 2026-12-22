@@ -15,8 +15,7 @@ import { InstallHint } from './install-hint';
 import { StripText, stripAlt } from './strip-text';
 import { formatMediumDate } from '@/lib/date-utils';
 import { useGoBack } from '@/lib/navigation-history';
-import { useFullscreen } from '@/hooks/use-fullscreen';
-import { usePhoneLandscape } from '@/hooks/use-phone-landscape';
+import { useLandscapeFullscreen } from '@/hooks/use-landscape-fullscreen';
 
 /** Duration (ms) for the swipe transition animation. */
 const SWIPE_TRANSITION_MS = 200;
@@ -127,34 +126,10 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
     },
   };
 
-  // Turning the phone sideways goes full screen and turning it back leaves. Browsers
-  // usually refuse full screen without a user gesture, so a refused request stays
-  // 'pending' and the next tap on the strip makes it.
-  const { supported: fullscreenSupported, isFullscreen, toggle: toggleFullscreen, enter: enterFullscreen, exit: exitFullscreen } =
-    useFullscreen();
-  const landscape = usePhoneLandscape();
-  const autoFullscreenRef = useRef<'pending' | 'entered' | null>(null);
-
-  const enterAutoFullscreen = useCallback(() => {
-    autoFullscreenRef.current = 'pending';
-    void enterFullscreen().then((entered) => {
-      if (entered && autoFullscreenRef.current === 'pending') autoFullscreenRef.current = 'entered';
-    });
-  }, [enterFullscreen]);
-
-  useEffect(() => {
-    if (!fullscreenSupported) return;
-    if (landscape) {
-      // Full screen already (the reader's own button): leave it to the reader
-      if (!document.fullscreenElement) enterAutoFullscreen();
-    } else if (autoFullscreenRef.current) {
-      if (autoFullscreenRef.current === 'entered') exitFullscreen();
-      autoFullscreenRef.current = null;
-    }
-  }, [landscape, fullscreenSupported, enterAutoFullscreen, exitFullscreen]);
+  const { supported: fullscreenSupported, isFullscreen, landscape, toggle: toggleFullscreen, retryPending: retryFullscreen } =
+    useLandscapeFullscreen();
 
   const handleFullscreenButton = useCallback(() => {
-    autoFullscreenRef.current = null;
     toggleFullscreen();
     hideControlsAfterNav();
   }, [toggleFullscreen, hideControlsAfterNav]);
@@ -165,14 +140,10 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
   }, []);
 
   const toggleControls = useCallback(() => {
-    if (isZoomed) return;
-    if (autoFullscreenRef.current === 'pending' && !document.fullscreenElement) {
-      enterAutoFullscreen();
-      return;
-    }
+    if (isZoomed || retryFullscreen()) return;
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
     setControlsVisible((v) => !v);
-  }, [isZoomed, enterAutoFullscreen]);
+  }, [isZoomed, retryFullscreen]);
 
   useEffect(() => {
     hideTimerRef.current = setTimeout(() => setControlsVisible(false), INITIAL_CONTROLS_MS);
