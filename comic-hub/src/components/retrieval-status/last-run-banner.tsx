@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { LogViewer } from '@/components/batch-jobs/log-viewer';
 import { formatDuration, formatFullDate } from '@/lib/date-utils';
-import { countDay, type ComicHealth, type RetrievalHealth } from './health';
+import { countDay, isRunInProgress, type ComicHealth, type RetrievalHealth } from './health';
 
 const runStatusColors: Record<string, string> = {
   COMPLETED: 'bg-success-subtle text-success',
@@ -83,6 +83,7 @@ export function LastRunBanner({ targetDate, lastRun, comics }: LastRunBannerProp
           executionId={lastRun.executionId}
           jobName={lastRun.jobName}
           jobLabel="Daily download"
+          running={isRunInProgress(lastRun)}
         />
       )}
     </Card>

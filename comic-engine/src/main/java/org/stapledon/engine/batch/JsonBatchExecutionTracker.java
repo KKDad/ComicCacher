@@ -133,6 +133,8 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
                     .jobName(jobName)
                     .status(BatchStatus.STARTED.name())
                     .startTime(toOffset(jobExecution.getStartTime()))
+                    // Stored from the start so the log can be read while the job runs
+                    .logFileName(logFileName + ".log")
                     .build();
 
             Map<String, List<BatchExecutionSummary>> executions = readExecutions();
@@ -240,7 +242,8 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
         target.setStartTime(source.getStartTime());
         target.setEndTime(source.getEndTime());
         target.setErrorMessage(source.getErrorMessage());
-        target.setLogFileName(source.getLogFileName());
+        // afterJob has no name to give when the MDC key is gone; the one beforeJob stored still stands
+        Optional.ofNullable(source.getLogFileName()).ifPresent(target::setLogFileName);
         target.setParameters(source.getParameters());
         target.setSteps(source.getSteps());
     }

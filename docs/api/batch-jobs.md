@@ -212,7 +212,7 @@ query {
 | `executionId` | `Int!` | Execution ID |
 | `jobName` | `String!` | Job name |
 
-**Returns:** `String` (null if no log available)
+**Returns:** `String` (null if no log available). While the job is still running this is the log written so far, the whole file each time.
 
 ```graphql
 query {

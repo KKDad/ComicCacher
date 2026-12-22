@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useGetRetrievalHealthQuery, DayOutcome, RetrievalStatusEnum } from '@/generated/graphql';
+import { useGetRetrievalHealthQuery, DayOutcome, RetrievalStatusEnum, type BatchStatusEnum } from '@/generated/graphql';
 import { mockQueryResult } from '@/test/mock-query';
 import { mockRouter, mockSearchParams } from '@/test/mock-next';
 import { comic, days, health, record, TARGET_DATE } from '@/test/retrieval-health';
@@ -76,6 +76,17 @@ describe('RetrievalStatusPage', () => {
     expect(screen.getByText('boom')).toBeInTheDocument();
   });
 
+  it('keeps the loaded page when a background reload fails', () => {
+    vi.mocked(useGetRetrievalHealthQuery).mockReturnValue(
+      mockQueryResult<Query['data']>({ data: { retrievalHealth: health({ comics }) }, isLoading: false, error: new Error('boom') }) as Query,
+    );
+
+    render(<RetrievalStatusPage />);
+
+    expect(screen.queryByText('Failed to load retrieval status')).not.toBeInTheDocument();
+    expect(gridRows()).toContain('Garfield');
+  });
+
   it('takes the full width of the page', () => {
     givenHealth();
 
@@ -89,7 +100,19 @@ describe('RetrievalStatusPage', () => {
 
     render(<RetrievalStatusPage />);
 
-    expect(useGetRetrievalHealthQuery).toHaveBeenCalledWith({ days: 30 });
+    expect(useGetRetrievalHealthQuery).toHaveBeenCalledWith({ days: 30 }, expect.anything());
+  });
+
+  it.each([
+    { status: 'STARTED', interval: 15_000 },
+    { status: 'COMPLETED', interval: false },
+  ])('reloads every $interval while the last run is $status', ({ status, interval }) => {
+    render(<RetrievalStatusPage />);
+    const options = vi.mocked(useGetRetrievalHealthQuery).mock.lastCall![1]!;
+    const refetchInterval = options.refetchInterval as (query: { state: { data: Query['data'] } }) => number | false;
+    const lastRun = { ...health().lastRun!, status: status as BatchStatusEnum };
+
+    expect(refetchInterval({ state: { data: { retrievalHealth: health({ lastRun }) } } })).toBe(interval);
   });
 
   it('lists every comic by name, inactive ones last', () => {

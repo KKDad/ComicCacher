@@ -142,6 +142,9 @@ export function JobCard({ scheduler, recentExecutions, onJobTriggered }: JobCard
   const queryClient = useQueryClient();
 
   const lastExecution = recentExecutions[0] ?? undefined;
+  // The clicked execution is a snapshot; its status moves on in the polled list, until newer runs push it out
+  const viewedExecution = logViewerExecution
+    && (recentExecutions.find((e) => e.executionId === logViewerExecution.executionId) ?? logViewerExecution);
 
   const toggleMutation = useToggleJobSchedulerMutation({
     onSuccess: (data) => {
@@ -336,13 +339,14 @@ export function JobCard({ scheduler, recentExecutions, onJobTriggered }: JobCard
         </DialogContent>
       </Dialog>
 
-      {logViewerExecution && (
+      {viewedExecution && (
         <LogViewer
-          open={!!logViewerExecution}
+          open
           onOpenChange={(open) => { if (!open) setLogViewerExecution(null); }}
-          executionId={logViewerExecution.executionId}
+          executionId={viewedExecution.executionId}
           jobName={scheduler.jobName}
           jobLabel={label}
+          running={viewedExecution.status === 'STARTED' || viewedExecution.status === 'STARTING'}
         />
       )}
     </>

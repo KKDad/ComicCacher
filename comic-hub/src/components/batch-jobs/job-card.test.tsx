@@ -6,10 +6,11 @@ import { renderWithProviders } from '@/test/test-utils';
 import {
   useTriggerJobMutation,
   useToggleJobSchedulerMutation,
+  useGetBatchJobLogQuery,
 } from '@/generated/graphql';
 import type { BatchStatusEnum, BatchJobParameterType } from '@/generated/graphql';
 import type { BatchSchedulerInfo, BatchJob } from '@/types/batch-jobs';
-import { mockMutationResult, captureMutation } from '@/test/mock-query';
+import { mockMutationResult, mockQueryResult, captureMutation } from '@/test/mock-query';
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -314,6 +315,21 @@ describe('JobCard', () => {
     await userEvent.click(screen.getByRole('button', { name: /view logs/i }));
 
     expect(screen.getByText(/Comic Download - Execution #42/)).toBeInTheDocument();
+  });
+
+  it('tells an open log viewer when its execution completes', async () => {
+    const running = createExecution({ status: 'STARTED' as BatchStatusEnum });
+    const refetch = vi.fn();
+    vi.mocked(useGetBatchJobLogQuery).mockReturnValue(mockQueryResult({ data: { batchJobLog: 'INFO line' }, isLoading: false, refetch }));
+    const { rerender } = renderWithProviders(<JobCard scheduler={createScheduler()} recentExecutions={[running]} />);
+    await userEvent.click(screen.getByRole('button', { name: /show details/i }));
+    await userEvent.click(screen.getByRole('button', { name: /view logs/i }));
+    expect(screen.getByText('Running…')).toBeInTheDocument();
+
+    rerender(<JobCard scheduler={createScheduler()} recentExecutions={[createExecution()]} />);
+
+    expect(screen.queryByText('Running…')).not.toBeInTheDocument();
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 
   it('shows toggle success toast on onSuccess without errors', () => {

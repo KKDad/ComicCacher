@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useGetBatchJobLogQuery } from '@/generated/graphql';
@@ -20,7 +21,12 @@ interface LogViewerProps {
   executionId: number;
   jobName: string;
   jobLabel: string;
+  /** The execution is still going, so its log is still growing */
+  running: boolean;
 }
+
+/** How near the bottom still counts as following the tail */
+const FOLLOW_SLACK_PX = 24;
 
 const LOG_LINE_REGEX = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\s+\w+\s+\[.*?]\s+)(\S+)(\s+:.*)$/;
 
@@ -99,18 +105,33 @@ function HighlightedLog({
   return <>{parts}</>;
 }
 
-export function LogViewer({ open, onOpenChange, executionId, jobName, jobLabel }: LogViewerProps) {
-  const { data, isLoading } = useGetBatchJobLogQuery(
+export function LogViewer({ open, onOpenChange, executionId, jobName, jobLabel, running }: LogViewerProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const { data, isLoading, refetch } = useGetBatchJobLogQuery(
     { executionId, jobName },
-    { enabled: open },
+    {
+      enabled: open,
+      // A log cached while the job ran is partial, so always fetch again on reopen
+      staleTime: 0,
+      // Paused while searching: new content would scroll back to the active match on every poll
+      refetchInterval: running && !searchQuery ? 3000 : false,
+    },
   );
+
+  // One last fetch when the run finishes, for the lines written since the last poll
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    if (wasRunning.current && !running) {
+      void refetch();
+    }
+    wasRunning.current = running;
+  }, [running, refetch]);
 
   const batchJobLog = data?.batchJobLog;
   const logContent = useMemo(
     () => (batchJobLog ? alignLoggerColumn(batchJobLog) : undefined),
     [batchJobLog],
   );
-  const [searchQuery, setSearchQuery] = useState('');
   const [activeMatchIndex, setActiveMatchIndex] = useState(0);
 
   // Reset search when the dialog closes, however the parent closes it
@@ -124,6 +145,19 @@ export function LogViewer({ open, onOpenChange, executionId, jobName, jobLabel }
   }
   const searchInputRef = useRef<HTMLInputElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
+  // A running log opens at its tail and stays there until the user scrolls up; a finished one opens at the top
+  const follow = useRef(running);
+
+  useEffect(() => {
+    if (follow.current && !searchQuery && preRef.current) {
+      preRef.current.scrollTop = preRef.current.scrollHeight;
+    }
+  }, [logContent, searchQuery]);
+
+  const handleScroll = useCallback((e: React.UIEvent<HTMLPreElement>) => {
+    const { scrollHeight, scrollTop, clientHeight } = e.currentTarget;
+    follow.current = scrollHeight - scrollTop - clientHeight <= FOLLOW_SLACK_PX;
+  }, []);
 
   const matchIndices = useMemo(
     () => (searchQuery.length > 0 && logContent ? findAllMatches(logContent, searchQuery) : []),
@@ -178,7 +212,14 @@ export function LogViewer({ open, onOpenChange, executionId, jobName, jobLabel }
       >
         <DialogHeader>
           <DialogTitle>{jobLabel} - Execution #{executionId}</DialogTitle>
-          <DialogDescription>Log output for this job execution</DialogDescription>
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+            <DialogDescription>Log output for this job execution</DialogDescription>
+            {running && (
+              <Badge className="bg-info-subtle text-info">
+                {searchQuery ? 'Running… (updates paused while searching)' : 'Running…'}
+              </Badge>
+            )}
+          </div>
         </DialogHeader>
         <div className="flex-1 overflow-auto flex flex-col gap-2">
           {!isLoading && logContent && (
@@ -237,12 +278,13 @@ export function LogViewer({ open, onOpenChange, executionId, jobName, jobLabel }
           )}
           {!isLoading && !logContent && (
             <div className="flex items-center justify-center h-32 text-muted-foreground">
-              No logs available for this execution
+              {running ? 'Waiting for log output…' : 'No logs available for this execution'}
             </div>
           )}
           {!isLoading && logContent && (
             <pre
               ref={preRef}
+              onScroll={handleScroll}
               className="bg-zinc-950 text-zinc-100 rounded-md p-4 text-xs font-mono leading-relaxed whitespace-pre overflow-auto flex-1"
             >
               <HighlightedLog

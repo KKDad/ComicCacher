@@ -11,6 +11,11 @@ export type TodaysError = RetrievalHealth['todaysErrors'][number];
 export const WINDOWS = [7, 14, 30] as const;
 export const MAX_WINDOW = WINDOWS[WINDOWS.length - 1];
 
+/** The run is still going. */
+export function isRunInProgress(run: RetrievalHealth['lastRun'] | undefined): boolean {
+  return run?.status === 'STARTED' || run?.status === 'STARTING';
+}
+
 /** An active comic missing its latest expected strip, or one whose newest strip is older than its schedule allows. */
 export function needsAttention(comic: ComicHealth): boolean {
   return comic.active && (comic.missingStreak > 0 || comic.stale);
