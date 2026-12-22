@@ -24,7 +24,7 @@ import lombok.extern.slf4j.Slf4j;
  * Service for archiving daily metrics snapshots.
  * Saves historical snapshots to metrics-history/ directory and cleans up old
  * archives.
- * Configured as a bean in MetricsConfiguration when metrics are enabled.
+ * Configured as a bean in MetricsConfiguration.
  */
 @Slf4j
 @ToString
@@ -46,7 +46,6 @@ public class MetricsArchiver {
     /** Archive directory under the cache root; not a comic, so storage scans skip it. */
     public static final String HISTORY_DIRECTORY = CacheLayout.METRICS_HISTORY_DIRECTORY;
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-    private static final int DEFAULT_RETENTION_DAYS = 90;
 
     /**
      * Archive combined metrics for a specific date.
@@ -151,13 +150,5 @@ public class MetricsArchiver {
             log.error("Failed to cleanup old metrics archives", e);
             return 0;
         }
-    }
-
-    /**
-     * Clean up old archived metrics using default retention period.
-     * Returns the number of files deleted.
-     */
-    public int cleanupOldArchives() {
-        return cleanupOldArchives(DEFAULT_RETENTION_DAYS);
     }
 }

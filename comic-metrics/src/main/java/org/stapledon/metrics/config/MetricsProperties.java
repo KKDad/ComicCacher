@@ -17,7 +17,5 @@ import lombok.ToString;
 @ConfigurationProperties(prefix = "comics.metrics")
 public class MetricsProperties {
 
-    private final boolean enabled;
-
     private final int historyRetentionDays;
 }

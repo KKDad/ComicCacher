@@ -53,8 +53,7 @@ public class StartupSummaryLogger {
             log.info("  Source {}: delay {}-{}ms, retry max-attempts={} backoff {}-{}ms", source, throttle.getMinDelayMs(), throttle.getMaxDelayMs(),
                     retry.getMaxAttempts(), retry.getInitialBackoffMs(), retry.getMaxBackoffMs());
         });
-        log.info("  Metrics: enabled={}, duplicate detection: {} ({})", environment.getProperty("comics.metrics.enabled", "false"),
-                cacheProperties.isDuplicateDetectionEnabled(), cacheProperties.getHashAlgorithm());
+        log.info("  Duplicate detection: {} ({})", cacheProperties.isDuplicateDetectionEnabled(), cacheProperties.getHashAlgorithm());
         String mailHost = environment.getProperty("spring.mail.host");
         log.info("  Mail: {}", StringUtils.hasText(mailHost) ? "configured (" + mailHost + ")" : "not configured, password reset emails are not sent");
         log.info("===================================");

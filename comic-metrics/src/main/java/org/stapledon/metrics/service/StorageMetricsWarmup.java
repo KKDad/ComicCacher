@@ -20,7 +20,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "comics.metrics", name = {"enabled", "warm-on-startup"}, havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "comics.metrics", name = "warm-on-startup", havingValue = "true", matchIfMissing = true)
 public class StorageMetricsWarmup {
 
     private final StorageMetricsCollector storageMetricsCollector;
