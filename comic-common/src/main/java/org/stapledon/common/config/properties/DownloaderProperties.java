@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.ToString;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import java.time.Duration;
 import java.util.Map;
 
 
@@ -22,6 +23,7 @@ import java.util.Map;
  * downloader.sources.gocomics.retry.max-attempts=4
  * downloader.sources.gocomics.retry.initial-backoff-ms=60000
  * downloader.sources.gocomics.retry.max-backoff-ms=600000
+ * downloader.sources.cyanideandhappiness.remember-archive-minutes=60
  * </pre>
  */
 @Getter
@@ -65,6 +67,18 @@ public class DownloaderProperties {
     }
 
     /**
+     * How long a source's list of its strips may be reused before it is read again. Zero (read it every time) unless
+     * {@code downloader.sources.<source>.remember-archive-minutes} is set.
+     */
+    public Duration rememberArchiveFor(String source) {
+        if (source == null || sources == null) {
+            return Duration.ZERO;
+        }
+        Source cfg = sources.get(source);
+        return cfg == null ? Duration.ZERO : Duration.ofMinutes(cfg.getRememberArchiveMinutes());
+    }
+
+    /**
      * Returns the per-source User-Agent override, or {@code null} if no override is configured.
      */
     public String userAgentFor(String source) {
@@ -95,6 +109,9 @@ public class DownloaderProperties {
         private final Throttle throttle;
 
         private final Retry retry;
+
+        /** Minutes to reuse the source's list of its strips (date to image), for sources that publish one. 0 reads it for every strip. */
+        private final int rememberArchiveMinutes;
     }
 
     @Getter

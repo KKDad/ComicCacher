@@ -120,6 +120,7 @@ graph TD
     DF --> QC[QuestionableContentDownloaderStrategy\nIndexed]
     DF --> KK[KevinAndKellDownloaderStrategy\nDaily]
     DF --> PA[PennyArcadeDownloaderStrategy\nDaily]
+    DF --> CH[CyanideAndHappinessDownloaderStrategy\nDaily]
     SF --> IV[ImageValidationService]
     SF --> DV[DuplicateImageValidationService]
     SF --> IA[ImageAnalysisService]
