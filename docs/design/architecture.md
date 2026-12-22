@@ -96,6 +96,7 @@ graph TD
     DF --> FF[FreefallDownloaderStrategy\nIndexed]
     DF --> XK[XkcdDownloaderStrategy\nIndexed]
     DF --> KK[KevinAndKellDownloaderStrategy\nDaily]
+    DF --> PA[PennyArcadeDownloaderStrategy\nDaily]
     SF --> IV[ImageValidationService]
     SF --> DV[DuplicateImageValidationService]
     SF --> IA[ImageAnalysisService]

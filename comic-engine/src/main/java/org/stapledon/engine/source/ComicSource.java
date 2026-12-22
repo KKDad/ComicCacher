@@ -1,5 +1,7 @@
 package org.stapledon.engine.source;
 
+import java.time.DayOfWeek;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -44,6 +46,11 @@ public interface ComicSource {
 
     /** Hosts that thumbnails and avatars may be downloaded from. Nothing else is fetched from a scraped URL. */
     Set<String> imageHosts();
+
+    /** The days this source's comics publish when it has one known schedule; empty means daily. */
+    default List<DayOfWeek> publicationDays() {
+        return List.of();
+    }
 
     /** Lists every comic the source offers, when it publishes such a list. */
     default Optional<SourceCatalog> catalog() {
