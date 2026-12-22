@@ -14,6 +14,8 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -43,6 +45,7 @@ import org.stapledon.common.dto.ComicSaveData;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.SaveResult;
 import org.stapledon.common.dto.StartSource;
+import org.stapledon.common.dto.StripText;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.common.service.RetrievalStatusService;
@@ -844,5 +847,72 @@ class ComicManagementFacadeTest {
         assertThat(facade.getComic(1).orElseThrow().isAvatarAvailable()).isFalse();
         verify(configFacade).saveComicConfig(any());
         verify(storageFacade, never()).getAvatar(any(ComicIdentifier.class));
+    }
+
+    private void givenDownloadedStrip(ComicItem comic, LocalDate date, Integer stripNumber) {
+        when(downloaderFacade.downloadComic(any(ComicDownloadRequest.class))).thenAnswer(i -> ComicDownloadResult.successWithMetadata(
+                i.getArgument(0), testImageData, null, stripNumber, StripText.NONE));
+        when(storageFacade.saveComicStripWithResult(eq(ComicIdentifier.from(comic)), eq(date), any(ComicSaveData.class)))
+                .thenReturn(SaveResult.saved());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2024-03-20, 2024-03-01, 2024-03-20",
+        "2024-03-05, 2024-03-01, 2024-03-10",
+        "2024-02-01, 2024-02-01, 2024-03-10"
+    })
+    void downloadComicForDateOnlyWidensTheStoredRange(LocalDate date, LocalDate oldest, LocalDate newest) {
+        ComicItem comic = testComic.toBuilder().oldest(LocalDate.of(2024, 3, 1)).newest(LocalDate.of(2024, 3, 10)).build();
+        facade.updateComic(1, comic);
+        givenDownloadedStrip(comic, date, null);
+
+        facade.downloadComicForDate(comic, date, true);
+
+        ComicItem saved = facade.getComic(1).orElseThrow();
+        assertThat(saved.getOldest()).isEqualTo(oldest);
+        assertThat(saved.getNewest()).isEqualTo(newest);
+    }
+
+    @Test
+    void downloadComicForDateWithAStaleArgumentKeepsNewerStoredValues() {
+        ComicItem stale = testComic.toBuilder().oldest(LocalDate.of(2024, 3, 1)).newest(LocalDate.of(2024, 3, 10)).lastStripNumber(5).build();
+        ComicItem stored = stale.toBuilder().oldest(LocalDate.of(2024, 1, 1)).newest(LocalDate.of(2024, 6, 1)).lastStripNumber(50).build();
+        facade.updateComic(1, stored);
+        LocalDate date = LocalDate.of(2024, 2, 1);
+        givenDownloadedStrip(stale, date, 10);
+
+        facade.downloadComicForDate(stale, date, true);
+
+        assertThat(facade.getComic(1).orElseThrow()).isEqualTo(stored);
+    }
+
+    @Test
+    void downloadComicForDateWritesAnIndexedResultOnce() {
+        ComicItem comic = testComic.toBuilder().oldest(LocalDate.of(2024, 3, 1)).newest(LocalDate.of(2024, 3, 10)).lastStripNumber(5).build();
+        facade.updateComic(1, comic);
+        Mockito.clearInvocations(configFacade);
+        LocalDate date = LocalDate.of(2024, 3, 11);
+        givenDownloadedStrip(comic, date, 6);
+
+        facade.downloadComicForDate(comic, date, true);
+
+        verify(configFacade).saveComicConfig(any());
+        ComicItem saved = facade.getComic(1).orElseThrow();
+        assertThat(saved.getNewest()).isEqualTo(date);
+        assertThat(saved.getLastStripNumber()).isEqualTo(6);
+    }
+
+    @Test
+    void downloadComicForDateWritesNothingWhenNothingChanged() {
+        ComicItem comic = testComic.toBuilder().oldest(LocalDate.of(2024, 3, 1)).newest(LocalDate.of(2024, 3, 10)).build();
+        facade.updateComic(1, comic);
+        Mockito.clearInvocations(configFacade);
+        LocalDate date = LocalDate.of(2024, 3, 5);
+        givenDownloadedStrip(comic, date, null);
+
+        facade.downloadComicForDate(comic, date, true);
+
+        verify(configFacade, never()).saveComicConfig(any());
     }
 }

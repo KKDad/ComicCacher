@@ -6,8 +6,11 @@ import { Button } from '@/components/ui/button';
 import { DayOutcome } from '@/generated/graphql';
 import { formatDuration, formatFullDate, formatShortDate } from '@/lib/date-utils';
 import { formatBytes } from '@/lib/format';
+import { isAdmin } from '@/lib/roles';
+import { useUser } from '@/contexts/user-context';
+import { useRetryStrip } from '@/hooks/use-retry-strip';
 import { StatusBadge } from './status-badge';
-import { describeDay, type ComicHealth } from './health';
+import { describeDay, type ComicHealth, type RetrievalDay } from './health';
 
 /** "gocomics · numbered strips · inactive · hidden from readers" */
 export function describeComic(comic: ComicHealth): string {
@@ -33,6 +36,9 @@ const LONG_ERROR = 160;
 export function ComicRetrievalDetail({ comic }: { comic: ComicHealth }) {
   const [allDays, setAllDays] = useState(false);
   const [openErrors, setOpenErrors] = useState<ReadonlySet<string>>(new Set());
+  const user = useUser();
+  // A numbered source only fetches its latest strip, so there is no one day to retry
+  const canRetry = isAdmin(user?.roles ?? []) && !comic.indexed;
   const days = comic.days.filter((d) => d.record != null || d.outcome === DayOutcome.Missing).toReversed();
   const visible = allDays ? days : days.slice(0, DAYS_SHOWN);
   const toggleError = (date: string) =>
@@ -73,6 +79,7 @@ export function ComicRetrievalDetail({ comic }: { comic: ComicHealth }) {
                   <span className="font-medium text-ink">{formatShortDate(day.date)}</span>
                   {day.record && <StatusBadge status={day.record.status} />}
                   <span className="min-w-0 wrap-anywhere text-ink-subtle">{describeDay(day)}</span>
+                  {canRetry && day.outcome === DayOutcome.Missing && <RetryButton comic={comic} day={day} />}
                 </div>
                 {day.record && (
                   <>
@@ -102,6 +109,24 @@ export function ComicRetrievalDetail({ comic }: { comic: ComicHealth }) {
         )}
       </section>
     </div>
+  );
+}
+
+/** One per row, so each row knows whether its own request is in flight. */
+function RetryButton({ comic, day }: { comic: ComicHealth; day: RetrievalDay }) {
+  const { retry, isRetrying } = useRetryStrip();
+  const busy = day.retryPending || isRetrying;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="ml-auto"
+      disabled={busy}
+      aria-label={`Retry ${comic.comicName} for ${formatShortDate(day.date)}`}
+      onClick={() => retry(comic.comicId, day.date)}
+    >
+      {busy ? 'Retrying…' : 'Retry'}
+    </Button>
   );
 }
 

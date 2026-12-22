@@ -34,17 +34,18 @@ describe('describeDay', () => {
       date: TARGET_DATE,
       outcome: DayOutcome.Missing,
       recovered: false,
+      retryPending: false,
       record: record(TARGET_DATE, RetrievalStatusEnum.RateLimited, { httpStatusCode: 429 }),
     };
     expect(describeDay(day)).toBe('missing: RATE LIMITED (HTTP 429)');
   });
 
   it('says a missing day without a record was not attempted', () => {
-    expect(describeDay({ date: TARGET_DATE, outcome: DayOutcome.Missing, recovered: false, record: null })).toBe('missing: not attempted');
+    expect(describeDay({ date: TARGET_DATE, outcome: DayOutcome.Missing, recovered: false, retryPending: false, record: null })).toBe('missing: not attempted');
   });
 
   it('says what a recovered strip got over', () => {
-    const day = { date: TARGET_DATE, outcome: DayOutcome.OnDisk, recovered: true, record: record(TARGET_DATE, RetrievalStatusEnum.NetworkError) };
+    const day = { date: TARGET_DATE, outcome: DayOutcome.OnDisk, recovered: true, retryPending: false, record: record(TARGET_DATE, RetrievalStatusEnum.NetworkError) };
     expect(describeDay(day)).toBe('on disk, recovered after NETWORK ERROR');
   });
 
@@ -53,7 +54,7 @@ describe('describeDay', () => {
     [DayOutcome.OffDay, 'no strip expected'],
     [DayOutcome.Pending, 'waiting for today’s run'],
   ])('labels %s', (outcome, label) => {
-    expect(describeDay({ date: TARGET_DATE, outcome, recovered: false, record: null })).toBe(label);
+    expect(describeDay({ date: TARGET_DATE, outcome, recovered: false, retryPending: false, record: null })).toBe(label);
   });
 });
 

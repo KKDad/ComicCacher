@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import org.stapledon.engine.batch.BatchJobMonitoringService;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripRetryService;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -55,6 +57,8 @@ class RetrievalHealthServiceTest {
     private BatchJobMonitoringService monitoringService;
     @Mock
     private DownloaderFacade downloaderFacade;
+    @Mock
+    private StripRetryService stripRetryService;
 
     private final List<ComicItem> comics = new ArrayList<>();
     private final List<ComicRetrievalRecord> records = new ArrayList<>();
@@ -66,7 +70,7 @@ class RetrievalHealthServiceTest {
     @BeforeEach
     void setUp() {
         service = new RetrievalHealthService(managementFacade, storageFacade, retrievalStatusService, monitoringService,
-                downloaderFacade, CLOCK, 30);
+                downloaderFacade, stripRetryService, CLOCK, 30);
         lastRun = run(TODAY, true);
         lenient().when(managementFacade.getAllComics()).thenAnswer(i -> comics);
         lenient().when(retrievalStatusService.getRetrievalRecords(any(), any(), any(), any(), anyInt())).thenAnswer(i -> records);
@@ -296,6 +300,17 @@ class RetrievalHealthServiceTest {
 
         assertThat(health.lastRun()).isNull();
         assertThat(dayOf(health.comics().getFirst(), TODAY).outcome()).isEqualTo(DayOutcome.PENDING);
+    }
+
+    @Test
+    void daysSayWhetherARetryIsPending() {
+        comic(-1, "Daily", "gocomics", null);
+        when(stripRetryService.isPending(anyInt(), any(LocalDate.class)))
+                .thenAnswer(i -> i.<Integer>getArgument(0) == -1 && TODAY.minusDays(2).equals(i.getArgument(1)));
+
+        ComicRetrievalHealth health = only(service.getHealth(7, 20));
+
+        assertThat(health.days()).filteredOn(RetrievalDay::retryPending).extracting(RetrievalDay::date).containsExactly(TODAY.minusDays(2));
     }
 
     private ComicItem comic(int id, String name, String source, List<DayOfWeek> publicationDays) {

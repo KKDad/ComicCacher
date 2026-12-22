@@ -55,6 +55,15 @@ class RetrievalResolverIT extends AbstractHttpGraphQlIntegrationTest {
             }
             """;
 
+    private static final String MUTATION_RETRY = """
+            mutation Retry($comicId: Int!, $date: Date!) {
+                retryComicRetrieval(comicId: $comicId, date: $date) {
+                    queued
+                    errors { message code field }
+                }
+            }
+            """;
+
     @BeforeEach
     void authenticate() {
         authenticateAsOperator();
@@ -101,5 +110,29 @@ class RetrievalResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .document(QUERY_RETRIEVAL_HEALTH)
                 .execute()
                 .errors().satisfy(errors -> assertThat(errors).anyMatch(e -> e.getMessage().contains("permission")));
+    }
+
+    @Test
+    void retryComicRetrieval_rejectsUserRole() {
+        authenticateUser();
+        getGraphQlTester()
+                .document(MUTATION_RETRY)
+                .variable("comicId", 1)
+                .variable("date", "2024-01-15")
+                .execute()
+                .errors().satisfy(errors -> assertThat(errors).anyMatch(e -> e.getMessage().contains("permission")));
+    }
+
+    @Test
+    void retryComicRetrieval_reportsAnUnknownComic() {
+        authenticateAsAdmin();
+        getGraphQlTester()
+                .document(MUTATION_RETRY)
+                .variable("comicId", 987654321)
+                .variable("date", "2024-01-15")
+                .execute()
+                .errors().verify()
+                .path("retryComicRetrieval.queued").entity(Boolean.class).isEqualTo(false)
+                .path("retryComicRetrieval.errors[0].code").entity(String.class).isEqualTo("COMIC_NOT_FOUND");
     }
 }

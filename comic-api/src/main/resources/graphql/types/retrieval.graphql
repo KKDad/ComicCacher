@@ -287,6 +287,11 @@ type RetrievalDay {
     recovered: Boolean!
 
     """
+    Whether a retry of this strip is queued or running.
+    """
+    retryPending: Boolean!
+
+    """
     The day's retrieval record, if there is one.
     """
     record: RetrievalRecord

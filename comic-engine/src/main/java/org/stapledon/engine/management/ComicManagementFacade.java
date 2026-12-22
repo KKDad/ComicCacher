@@ -657,15 +657,7 @@ public class ComicManagementFacade implements ManagementFacade {
                 return Optional.of(result);
             }
 
-            // Update oldest date if this is earlier than known
-            LocalDate currentOldest = comic.getOldest();
-            if (currentOldest == null || saveDate.isBefore(currentOldest)) {
-                ComicItem updated = comic.toBuilder().oldest(saveDate).build();
-                updateComic(comic.getId(), updated);
-            }
-
-            // Update strip number tracking for indexed comics
-            updateStripNumberTracking(comic, result);
+            recordSavedStrip(comic, saveDate, result.getStripNumber());
         }
 
         return Optional.of(result);
@@ -771,15 +763,27 @@ public class ComicManagementFacade implements ManagementFacade {
     }
 
     /**
-     * Updates strip number tracking on the comic if the result contains strip number info.
+     * Widens the comic's stored date range and last strip number to cover a newly saved strip, writing once and only if something changed. Starts from
+     * the current comic, not the argument: a caller such as the backfill passes one snapshot for many strips.
      */
-    private void updateStripNumberTracking(ComicItem comic, ComicDownloadResult result) {
-        if (result.getStripNumber() != null) {
-            Integer currentLast = comic.getLastStripNumber();
-            if (currentLast == null || result.getStripNumber() > currentLast) {
-                updateComic(comic.getId(),
-                        comic.toBuilder().lastStripNumber(result.getStripNumber()).build());
-            }
+    private void recordSavedStrip(ComicItem comic, LocalDate date, Integer stripNumber) {
+        ComicItem current = getComic(comic.getId()).orElse(comic);
+        ComicItem.ComicItemBuilder builder = current.toBuilder();
+        boolean changed = false;
+        if (current.getOldest() == null || date.isBefore(current.getOldest())) {
+            builder.oldest(date);
+            changed = true;
+        }
+        if (current.getNewest() == null || date.isAfter(current.getNewest())) {
+            builder.newest(date);
+            changed = true;
+        }
+        if (stripNumber != null && (current.getLastStripNumber() == null || stripNumber > current.getLastStripNumber())) {
+            builder.lastStripNumber(stripNumber);
+            changed = true;
+        }
+        if (changed) {
+            updateComic(current.getId(), builder.build());
         }
     }
 

@@ -5,13 +5,19 @@ import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
+import org.stapledon.api.dto.ErrorCode;
 import org.stapledon.api.dto.payload.MutationPayloads.DeleteRetrievalRecordPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.PurgeRetrievalRecordsPayload;
+import org.stapledon.api.dto.payload.MutationPayloads.QueueComicTaskPayload;
+import org.stapledon.api.dto.payload.UserError;
+import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.core.comic.service.RetrievalHealthService;
 import org.stapledon.core.comic.service.RetrievalHealthService.RetrievalHealth;
+import org.stapledon.engine.management.ManagementFacade;
+import org.stapledon.engine.management.StripRetryService;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -32,6 +38,8 @@ public class RetrievalResolver {
 
     private final RetrievalStatusService retrievalStatusService;
     private final RetrievalHealthService retrievalHealthService;
+    private final StripRetryService stripRetryService;
+    private final ManagementFacade managementFacade;
 
     // =========================================================================
     // Queries
@@ -145,6 +153,28 @@ public class RetrievalResolver {
         log.info("Purging retrieval records older than {} days", days);
         int purged = retrievalStatusService.purgeOldRecords(days);
         return new PurgeRetrievalRecordsPayload(purged, List.of());
+    }
+
+    /**
+     * Queues another download of one comic's missing strip.
+     */
+    @MutationMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public QueueComicTaskPayload retryComicRetrieval(@Argument int comicId, @Argument LocalDate date) {
+        StripRetryService.Outcome outcome = stripRetryService.request(comicId, date);
+        ComicItem comic = managementFacade.getComic(comicId).orElse(null);
+        log.info("AUDIT strip retry requested: id={}, name={}, date={}, outcome={}", comicId, comic != null ? comic.getName() : null, date, outcome);
+        List<UserError> errors = switch (outcome) {
+            case ALREADY_ON_DISK -> List.of(new UserError("That strip is already on disk", "date", ErrorCode.VALIDATION_ERROR));
+            case COMIC_NOT_FOUND -> List.of(new UserError("Comic " + comicId + " not found", "comicId", ErrorCode.COMIC_NOT_FOUND));
+            case FUTURE_DATE -> List.of(new UserError("That date is in the future", "date", ErrorCode.VALIDATION_ERROR));
+            case NO_SOURCE -> List.of(new UserError("This comic has no source to download from", "comicId", ErrorCode.VALIDATION_ERROR));
+            case NUMBERED_SOURCE -> List.of(new UserError("Its source numbers strips, so one date can't be retried", "comicId",
+                    ErrorCode.VALIDATION_ERROR));
+            case QUEUED -> List.of();
+            case QUEUE_FULL -> List.of(new UserError("The work queue is full; try again shortly", "comicId", null));
+        };
+        return new QueueComicTaskPayload(outcome == StripRetryService.Outcome.QUEUED, comic, errors);
     }
 
     // =========================================================================
