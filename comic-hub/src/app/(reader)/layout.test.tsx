@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getSession } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
-import { headers } from 'next/headers';
-import { createMockUser } from '@/test/test-utils';
+import { cookies, headers } from 'next/headers';
+import { useGetUserPreferencesQuery } from '@/generated/graphql';
+import { mockCookieStore } from '@/test/mock-cookies';
+import { createMockUser, render, screen } from '@/test/test-utils';
 
 vi.mock('@/lib/auth/session', () => ({
   getSession: vi.fn(),
@@ -14,6 +16,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('next/headers', () => ({
   headers: vi.fn(),
+  cookies: vi.fn(),
 }));
 
 vi.mock('@/contexts/user-context', () => ({
@@ -28,13 +31,66 @@ vi.mock('@/components/theme/preferences-sync', () => ({
   PreferencesSync: () => <div data-testid="preferences-sync" />,
 }));
 
+// Not renderWithProviders: UserProvider is mocked here, and it would add a second one
+function renderInQueryClient(ui: React.ReactElement) {
+  const queryClient = new QueryClient();
+  render(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
+  return queryClient;
+}
+
 function requestHeaders(init: Record<string, string> = {}) {
   vi.mocked(headers).mockResolvedValue(new Headers(init) as Awaited<ReturnType<typeof headers>>);
 }
 
+const preferences = { preferences: { favoriteComics: [1] } };
+
 describe('ReaderLayout', () => {
+  beforeEach(() => {
+    mockCookieStore({ 'comic-hub-jwt': 'test-jwt' });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(global, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ data: preferences })));
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(cookies).mockReset();
+    vi.mocked(redirect).mockClear();
+  });
+
+  async function renderLayout() {
+    const { default: Layout } = await import('./layout');
+    const queryClient = renderInQueryClient(await Layout({ children: <div>page content</div> }));
+    return queryClient.getQueryData(useGetUserPreferencesQuery.getKey());
+  }
+
+  it('hydrates the preferences query', async () => {
+    vi.mocked(getSession).mockResolvedValue(createMockUser());
+
+    expect(await renderLayout()).toEqual(preferences);
+  });
+
+  it.each([
+    ['the API answers with an error', () => Promise.resolve(new Response('down', { status: 500 }))],
+    ['the API is unreachable', () => Promise.reject(new Error('ECONNREFUSED'))],
+  ])('renders without hydrating preferences when %s', async (_name, respond) => {
+    vi.mocked(getSession).mockResolvedValue(createMockUser());
+    vi.mocked(global.fetch).mockImplementation(respond);
+
+    expect(await renderLayout()).toBeUndefined();
+    expect(screen.getByText('page content')).toBeInTheDocument();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for preferences without a token', async () => {
+    mockCookieStore({});
+    vi.mocked(getSession).mockResolvedValue(null);
+    requestHeaders();
+
+    const { default: Layout } = await import('./layout');
+    await Layout({ children: <div>content</div> });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(redirect).toHaveBeenCalledWith('/login');
   });
 
   it('renders children wrapped in UserProvider when session exists', async () => {
@@ -42,8 +98,7 @@ describe('ReaderLayout', () => {
     vi.mocked(getSession).mockResolvedValue(mockUser);
 
     const { default: ReaderLayout } = await import('./layout');
-    const result = await ReaderLayout({ children: <div>reader content</div> });
-    render(result);
+    renderInQueryClient(await ReaderLayout({ children: <div>reader content</div> }));
 
     expect(screen.getByTestId('user-provider')).toBeInTheDocument();
     expect(screen.getByTestId('preferences-sync')).toBeInTheDocument();
