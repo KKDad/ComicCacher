@@ -28,17 +28,14 @@ import org.stapledon.engine.storage.ComicIndexService;
  * <p>
  * Intelligently determines which dates to scan based on:
  * <ul>
- * <li>Comic's known publication date range (oldest to newest)</li>
+ * <li>Where the comic starts at its source, or else its oldest stored strip</li>
  * <li>Comic's publication days schedule</li>
- * <li>Whether the comic is active or discontinued</li>
  * <li>Source-specific per-run budgets and history depth</li>
  * <li>What earlier runs learned: given-up dates and how far back each source serves strips</li>
  * <li>What strips are already cached</li>
  * </ul>
  * <p>
- * This service pre-filters comics once upfront rather than logging skip
- * messages
- * during each date iteration, significantly reducing log noise.
+ * Only active comics whose source has backfill enabled are scanned.
  */
 @Slf4j
 @Service
@@ -402,7 +399,7 @@ public class ComicBackfillService {
      * <p>
      * A comic is eligible if:
      * <ul>
-     * <li>It is active (not discontinued)</li>
+     * <li>It is active (new strips are downloaded)</li>
      * <li>It has a valid source configured</li>
      * <li>Its source is enabled for backfill</li>
      * <li>Its source matches the sourceFilter (if provided and not "ALL")</li>
@@ -449,30 +446,24 @@ public class ComicBackfillService {
      * <li>Today's date (don't scan future dates)</li>
      * <li>Comic's first strip at its source ({@code sourceStartDate}) when known, otherwise its oldest stored strip</li>
      * <li>Source-specific max-days-back limit</li>
-     * <li>Comic's newest date (for discontinued comics)</li>
+     * <li>Comic's newest date (for inactive comics)</li>
      * <li>The comic's or source's learned history horizon</li>
      * </ul>
-     *
-     * @param comic the comic to calculate range for
-     * @param today today's date in {@code batch.timezone}
-     * @return DateRange to scan (start is most recent, end is oldest), or null if
-     *         no valid range
+     * The range starts at the most recent date and ends at the oldest. Returns null when there is nothing to scan.
      */
     private DateRange calculateScanRange(ComicItem comic, LocalDate today) {
 
         // Start from today (scan backwards from most recent)
         LocalDate scanStart = today;
 
-        // If comic is discontinued and has a newest date, don't scan after it
+        // If the comic is inactive and has a newest date, don't scan after it
         if (!comic.isActive() && comic.getNewest() != null
                 && comic.getNewest().isBefore(scanStart)) {
             scanStart = comic.getNewest();
         }
 
-        // Calculate the earliest allowed date based on source limits
-
         // End at the source limit, or later where the comic starts. A known start date lets backfill reach past the oldest stored strip;
-        // without one, the oldest stored strip is the floor, as before.
+        // without one, the oldest stored strip is the floor.
         LocalDate scanEnd = config.getEarliestAllowedDate(comic.getSource(), today);
 
         LocalDate comicStart = comic.getSourceStartDate() != null ? comic.getSourceStartDate() : comic.getOldest();
@@ -557,10 +548,6 @@ public class ComicBackfillService {
     /**
      * Determines if we should check for a comic on this date based on
      * publication schedule.
-     *
-     * @param comic the comic to check
-     * @param date  the date to check
-     * @return true if the comic potentially published on this date
      */
     private boolean shouldCheckDate(ComicItem comic, LocalDate date) {
         // If no publication days specified, assume daily publication

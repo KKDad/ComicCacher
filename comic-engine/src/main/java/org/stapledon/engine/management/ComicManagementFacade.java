@@ -81,7 +81,7 @@ public class ComicManagementFacade implements ManagementFacade {
      * IMPORTANT:
      * <ul>
      *   <li>If config file is modified externally, call {@link #refreshComicList()}</li>
-     *   <li>Multi-instance deployments should use distributed cache instead (Redis, Hazelcast, etc.)</li>
+     *   <li>Only one instance may use a cache root: a second one would keep serving, and saving, its own copy</li>
      *   <li>All mutation methods automatically update both cache and config file</li>
      * </ul>
      * </p>
@@ -208,8 +208,8 @@ public class ComicManagementFacade implements ManagementFacade {
 
     /**
      * Saves a comic to memory and to comics.json under {@link #configLock}, then drops the cached comic list. Every comic write goes through here, so
-     * the list never goes stale (the {@code @CacheEvict} annotations this replaces never fired for calls from inside this class). A start date that a
-     * stored strip proves wrong is corrected on the way (see {@link #correctStart(ComicItem)}).
+     * the list never goes stale ({@code @CacheEvict} would not fire for calls from inside this class). A start date that a stored strip proves wrong is
+     * corrected on the way (see {@link #correctStart(ComicItem)}).
      */
     private ComicItem persist(ComicItem comic) {
         ComicItem toSave = correctStart(comic);

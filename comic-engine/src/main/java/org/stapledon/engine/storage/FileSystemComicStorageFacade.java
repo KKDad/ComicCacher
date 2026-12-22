@@ -376,10 +376,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
 
     /**
      * Purges comic strip images older than the specified number of days.
-     * NOTE: This method is currently not called by any scheduled job or API
-     * endpoint. The application is configured to retain all historical comic strips
-     * indefinitely. This implementation is preserved for potential future use if
-     * retention policies change.
+     * Nothing calls this: strips are kept indefinitely.
      */
     @Override
     public boolean purgeOldImages(@lombok.NonNull ComicIdentifier comic, int daysToKeep) {

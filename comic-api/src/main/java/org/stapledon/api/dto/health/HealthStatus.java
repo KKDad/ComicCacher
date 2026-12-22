@@ -19,15 +19,9 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class HealthStatus {
 
-    /**
-     * Overall status of the application.
-     */
     @ToString.Include
     private Status status;
 
-    /**
-     * Current server time when check was performed.
-     */
     private OffsetDateTime timestamp;
 
     /**
@@ -35,24 +29,12 @@ public class HealthStatus {
      */
     private long uptime;
 
-    /**
-     * Application version and build information.
-     */
     private BuildInfo buildInfo;
 
-    /**
-     * System resource metrics (CPU, memory, etc.).
-     */
     private SystemResources systemResources;
 
-    /**
-     * Cache status information.
-     */
     private CacheStatus cacheStatus;
 
-    /**
-     * Status of individual components.
-     */
     private Map<String, ComponentHealth> components;
 
     /**

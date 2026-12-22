@@ -103,7 +103,7 @@ public class ImageMetadataBackfillJobConfig {
     public DailyJobScheduler imageMetadataBackfillJobScheduler(@Qualifier("imageMetadataBackfillJob") Job imageMetadataBackfillJob, JobOperator jobOperator,
             JsonBatchExecutionTracker tracker) {
         return new DailyJobScheduler(imageMetadataBackfillJob, cronExpression, timezone, jobOperator, tracker,
-                "Recalculates image dimensions and format metadata", IMAGE_BACKFILL_PARAMETERS);
+                "Adds missing metadata (dimensions, format, color) for stored images", IMAGE_BACKFILL_PARAMETERS);
     }
 
     /**

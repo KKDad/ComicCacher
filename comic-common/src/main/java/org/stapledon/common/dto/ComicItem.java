@@ -46,7 +46,7 @@ public class ComicItem implements Comparable<ComicItem> {
     List<DayOfWeek> publicationDays; // Days comic publishes (null/empty = daily)
 
     @Builder.Default
-    boolean active = true; // Whether comic is actively publishing (true = active, false = inactive/discontinued)
+    boolean active = true; // Whether new strips are downloaded and backfilled for this comic
 
     Integer firstStripNumber; // Lowest known strip number (for indexed comics, usually 1)
     Integer lastStripNumber; // Highest downloaded strip number (for indexed comics)

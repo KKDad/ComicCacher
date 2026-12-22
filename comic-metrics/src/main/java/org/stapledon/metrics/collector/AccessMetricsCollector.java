@@ -39,10 +39,7 @@ public class AccessMetricsCollector {
     private final int persistThreshold;
 
     /**
-     * Primary constructor with AccessMetricsRepository dependency.
-     *
-     * @param accessMetricsRepository Repository for persisting access metrics
-     * @param persistThreshold        Number of accesses before persisting (default 50)
+     * Creates a collector that persists to the given repository after every {@code persistThreshold} accesses.
      */
     public AccessMetricsCollector(AccessMetricsRepository accessMetricsRepository,
             @org.springframework.beans.factory.annotation.Value("${comics.metrics.persist-threshold:50}") int persistThreshold) {
@@ -109,10 +106,7 @@ public class AccessMetricsCollector {
 
     /**
      * Track access to a comic.
-     *
-     * @param comicName  the name of the comic being accessed
-     * @param isHit      whether this was a cache hit (true) or miss (false)
-     * @param accessTime time taken for the access in milliseconds
+     * {@code accessTime} is in milliseconds.
      */
     public void trackAccess(String comicName, boolean isHit, long accessTime) {
         accessCounters.computeIfAbsent(comicName, k -> new AtomicInteger(0)).incrementAndGet();
@@ -139,8 +133,6 @@ public class AccessMetricsCollector {
 
     /**
      * Get access count metrics for all comics.
-     *
-     * @return Map of comic name to access count
      */
     public Map<String, Integer> getAccessCounts() {
         Map<String, Integer> result = new HashMap<>();
@@ -150,8 +142,6 @@ public class AccessMetricsCollector {
 
     /**
      * Get last access time for all comics.
-     *
-     * @return Map of comic name to last access time
      */
     public Map<String, String> getLastAccessTimes() {
         return new HashMap<>(lastAccessTime);
@@ -159,8 +149,7 @@ public class AccessMetricsCollector {
 
     /**
      * Get average access time for all comics.
-     *
-     * @return Map of comic name to average access time in milliseconds
+     * Times are in milliseconds.
      */
     public Map<String, Double> getAverageAccessTimes() {
         Map<String, Double> result = new HashMap<>();
@@ -173,8 +162,7 @@ public class AccessMetricsCollector {
 
     /**
      * Get hit ratio for all comics.
-     *
-     * @return Map of comic name to hit ratio (0.0-1.0)
+     * Ratios are between 0.0 and 1.0.
      */
     public Map<String, Double> getHitRatios() {
         Map<String, Double> result = new HashMap<>();

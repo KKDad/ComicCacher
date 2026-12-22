@@ -36,8 +36,6 @@ public class ImageHasherFactory {
 
     /**
      * Gets the configured ImageHasher implementation based on the hash algorithm setting.
-     *
-     * @return The appropriate ImageHasher implementation
      */
     public ImageHasher getImageHasher() {
         HashAlgorithm algorithm = cacheProperties.getHashAlgorithm();

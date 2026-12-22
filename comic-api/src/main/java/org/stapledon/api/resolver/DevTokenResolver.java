@@ -32,10 +32,7 @@ public class DevTokenResolver {
 
     /**
      * Issue an access and refresh token for a user.
-     *
-     * @param secret   must match {@code comics.dev-token.secret}
-     * @param username user to issue for; defaults to {@code comics.dev-token.default-username}
-     * @return Authentication payload with JWT tokens
+     * {@code secret} must match {@code comics.dev-token.secret}; {@code username} defaults to {@code comics.dev-token.default-username}.
      */
     @MutationMapping
     public AuthResponse devToken(@Argument String secret, @Argument String username) {

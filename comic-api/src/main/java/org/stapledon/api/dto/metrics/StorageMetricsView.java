@@ -4,8 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * Typed wrapper for StorageMetrics data from CombinedMetrics.
- * Eliminates the need for instanceof checks in StorageMetricsTypeResolver.
+ * The storage half of CombinedMetrics, as the source of the GraphQL {@code StorageMetrics} type.
  */
 public record StorageMetricsView(
         double totalBytes,

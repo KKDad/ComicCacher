@@ -31,9 +31,6 @@ public class JwtTokenUtil {
 
     /**
      * Generate a JWT token for a user.
-     *
-     * @param user User to generate token for
-     * @return JWT token
      */
     public String generateToken(User user) {
         Map<String, Object> claims = new HashMap<>();
@@ -53,9 +50,6 @@ public class JwtTokenUtil {
 
     /**
      * Generate a refresh token for a user.
-     *
-     * @param user User to generate refresh token for
-     * @return Refresh token
      */
     public String generateRefreshToken(User user) {
         Instant now = Instant.now();
@@ -71,9 +65,6 @@ public class JwtTokenUtil {
 
     /**
      * Create JWT token DTO with token details.
-     *
-     * @param user User to create token for
-     * @return JWT token DTO
      */
     public JwtTokenDto createToken(User user) {
         String token = generateToken(user);
@@ -90,10 +81,6 @@ public class JwtTokenUtil {
 
     /**
      * Validate token against user details.
-     *
-     * @param token       JWT token
-     * @param userDetails User details
-     * @return true if token is valid, false otherwise
      */
     public boolean validateToken(String token, UserDetails userDetails) {
         final String username = extractUsername(token);
@@ -102,9 +89,6 @@ public class JwtTokenUtil {
 
     /**
      * Extract username from token.
-     *
-     * @param token JWT token
-     * @return Username
      */
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
@@ -112,9 +96,6 @@ public class JwtTokenUtil {
 
     /**
      * Extract expiration date from token.
-     *
-     * @param token JWT token
-     * @return Expiration date
      */
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
@@ -122,9 +103,6 @@ public class JwtTokenUtil {
 
     /**
      * Extract issued-at date from token.
-     *
-     * @param token JWT token
-     * @return Issued-at date
      */
     public Date extractIssuedAt(String token) {
         return extractClaim(token, Claims::getIssuedAt);
@@ -134,10 +112,6 @@ public class JwtTokenUtil {
      * Returns true if the token was issued before the given cutoff (e.g., a user's
      * tokensInvalidatedBefore timestamp). Returns false if cutoff is null (no logout
      * has occurred) or if the token's iat is at or after the cutoff.
-     *
-     * @param token  JWT token
-     * @param cutoff Cutoff instant — tokens issued before this are invalid
-     * @return true if the token must be rejected due to logout invalidation
      */
     public boolean isTokenInvalidatedByLogout(String token, OffsetDateTime cutoff) {
         if (cutoff == null) {
@@ -157,9 +131,7 @@ public class JwtTokenUtil {
 
     /**
      * Extract roles from token.
-     *
-     * @param token JWT token
-     * @return List of roles (empty list if no roles found)
+     * Empty when the token has none.
      */
     @SuppressWarnings("unchecked")
     public java.util.List<String> extractRoles(String token) {
@@ -170,10 +142,6 @@ public class JwtTokenUtil {
 
     /**
      * Extract claim from token.
-     *
-     * @param token          JWT token
-     * @param claimsResolver Claims resolver
-     * @return Claim
      */
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
         final Claims claims = extractAllClaims(token);
@@ -228,9 +196,6 @@ public class JwtTokenUtil {
 
     /**
      * Check if token is expired.
-     *
-     * @param token JWT token
-     * @return true if expired, false otherwise
      */
     private boolean isTokenExpired(String token) {
         return extractExpiration(token).before(new Date());
@@ -238,9 +203,6 @@ public class JwtTokenUtil {
 
     /**
      * Extract all claims from token.
-     *
-     * @param token JWT token
-     * @return Claims
      */
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
@@ -252,8 +214,6 @@ public class JwtTokenUtil {
 
     /**
      * Get signing key from secret.
-     *
-     * @return Signing key
      */
     private SecretKey getSigningKey() {
         byte[] keyBytes = jwtProperties.getSecret().getBytes(StandardCharsets.UTF_8);

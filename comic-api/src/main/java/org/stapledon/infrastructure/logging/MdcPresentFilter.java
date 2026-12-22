@@ -6,7 +6,6 @@ import ch.qos.logback.core.spi.FilterReply;
 
 /**
  * Logback filter that accepts events only when a specified MDC key is present and not equal to a default value.
- * Replaces JaninoEventEvaluator which was removed in Logback 1.5.
  */
 public class MdcPresentFilter extends Filter<ILoggingEvent> {
 

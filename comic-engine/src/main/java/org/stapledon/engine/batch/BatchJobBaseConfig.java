@@ -1,7 +1,7 @@
 package org.stapledon.engine.batch;
 
 /**
- * Base configuration for Spring Batch jobs. Provides shared configuration, utilities, and conventions for all batch jobs.
+ * Base configuration for Spring Batch jobs. Holds the names and conventions the batch jobs share.
  *
  * <p>
  * All batch jobs in ComicCacher follow these conventions:
@@ -9,15 +9,14 @@ package org.stapledon.engine.batch;
  * <li>Job names end with "Job" suffix (e.g., ComicDownloadJob)</li>
  * <li>All jobs run in {@code batch.timezone} (cron schedules, and what "today" is via the application Clock)</li>
  * <li>All jobs use JsonBatchExecutionTracker for execution history</li>
- * <li>Jobs are scheduled via @Scheduled with cron expressions</li>
- * <li>Jobs can be enabled/disabled via application.properties</li>
+ * <li>Each job has a DailyJobScheduler bean, which SchedulerTriggers calls at the job's cron times</li>
  * </ul>
  *
  * <p>
  * Timezone Configuration: {@code @Scheduled} triggers set {@code zone = "${batch.timezone}"}; never rely on the JVM's default zone.
  *
  * <p>
- * Execution Tracking: All jobs automatically export execution summaries to: {@code ${cacher.cache-location}/batch-executions.json}
+ * Execution Tracking: All jobs automatically export execution summaries to: {@code ${comics.cache.location}/batch-executions.json}
  *
  * <p>
  * Example Job Configuration:

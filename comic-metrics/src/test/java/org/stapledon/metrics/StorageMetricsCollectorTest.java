@@ -52,7 +52,7 @@ class StorageMetricsCollectorTest {
         createDummyImage(year2020, "2020-01-01.png", 1024 * 20);
         createDummyImage(year2020, "2020-12-31.png", 1024 * 25);
 
-        // Initialize the cache stats updater (no longer requires StatsWriter)
+        // Initialize the cache stats updater
         cacheStatsUpdater = new StorageMetricsCollector(cacheRoot.getAbsolutePath());
     }
 

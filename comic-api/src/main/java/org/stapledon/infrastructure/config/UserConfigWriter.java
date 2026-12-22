@@ -20,9 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.mindrot.jbcrypt.BCrypt;
 
 /**
- * Configuration writer for user-related data.
- * This implementation now delegates to ApplicationConfigurationFacade for most
- * operations.
+ * Loads, authenticates and saves the users in {@code users.json}, through {@link ConfigurationFacade}.
  */
 @Slf4j
 @ToString
@@ -38,9 +36,6 @@ public class UserConfigWriter {
 
     /**
      * Save a user to the users.json file.
-     *
-     * @param user The user to save
-     * @return true if successful, false otherwise
      */
     public boolean saveUser(User user) {
         if (user == null || user.getUsername() == null || user.getUsername().isEmpty()) {
@@ -66,9 +61,6 @@ public class UserConfigWriter {
 
     /**
      * Register a new user.
-     *
-     * @param registrationDto User registration data
-     * @return The created user if successful, empty otherwise
      */
     public Optional<User> registerUser(UserRegistrationDto registrationDto) {
         // Validate input
@@ -115,10 +107,6 @@ public class UserConfigWriter {
 
     /**
      * Authenticate a user.
-     *
-     * @param username Username
-     * @param password Raw password
-     * @return The authenticated user if successful, empty otherwise
      */
     public Optional<User> authenticateUser(String username, String password) {
         // Validate input
@@ -167,9 +155,6 @@ public class UserConfigWriter {
 
     /**
      * Get a user by username.
-     *
-     * @param username Username
-     * @return The user if found, empty otherwise
      */
     public Optional<User> getUser(String username) {
         // Validate input
@@ -195,9 +180,6 @@ public class UserConfigWriter {
 
     /**
      * Update a user's profile.
-     *
-     * @param user Updated user data
-     * @return The updated user if successful, empty otherwise
      */
     public Optional<User> updateUser(User user) {
         // Validate input
@@ -252,10 +234,6 @@ public class UserConfigWriter {
 
     /**
      * Update a user's password.
-     *
-     * @param username    Username
-     * @param newPassword New password
-     * @return The updated user if successful, empty otherwise
      */
     public Optional<User> updatePassword(String username, String newPassword) {
         // Validate input
@@ -294,9 +272,7 @@ public class UserConfigWriter {
     /**
      * Load users from the users.json file.
      *
-     * @return UserConfig containing users
-     * @throws JsonParseException if the file is malformed JSON (for testing
-     *                            purposes)
+     * @throws JsonParseException if the file is malformed JSON
      */
     public UserConfig loadUsers() throws JsonParseException {
         // Return cached config if already loaded and valid

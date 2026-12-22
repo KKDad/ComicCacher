@@ -20,7 +20,7 @@ import org.stapledon.common.dto.StripText;
 import org.stapledon.common.service.AnalysisService;
 
 /**
- * Implementation of ImageAnalysisService that analyzes images for metadata.
+ * Reads a strip's format, dimensions and color mode into {@link ImageMetadata}.
  * Uses pixel sampling to determine if an image is grayscale or color.
  */
 @Slf4j

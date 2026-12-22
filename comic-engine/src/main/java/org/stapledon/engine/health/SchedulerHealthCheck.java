@@ -26,7 +26,7 @@ import org.stapledon.engine.batch.scheduler.AbstractJobScheduler;
  * <li>Dynamically discovers all AbstractJobScheduler beans</li>
  * <li>Compares against BatchJobBaseConfig.KNOWN_JOBS</li>
  * <li>Reports missing or unexpected schedulers</li>
- * <li>Exposes health status via /actuator/health endpoint</li>
+ * <li>Exposes health status via /actuator/health, which shows only the overall status</li>
  * </ul>
  */
 @Slf4j
@@ -104,8 +104,6 @@ public class SchedulerHealthCheck implements HealthIndicator {
 
     /**
      * Checks if all expected schedulers are present.
-     *
-     * @return true if all expected jobs have schedulers, false otherwise
      */
     public boolean isHealthy() {
         return missingJobs == null || missingJobs.isEmpty();

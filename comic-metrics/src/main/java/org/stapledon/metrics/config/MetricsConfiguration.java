@@ -21,11 +21,10 @@ import lombok.extern.slf4j.Slf4j;
  * Configuration for metrics system. Conditionally creates metrics beans based
  * on comics.metrics.enabled property.
  *
- * When metrics are enabled (default): - Creates collectors, repositories, and
- * services - Enables scheduled metrics updates and archiving
+ * Enabled (default): creates the collectors, repositories and services.
  *
- * When metrics are disabled: - Creates NoOpMetricsService that returns empty
- * data - Skips all collector and repository beans
+ * Disabled: creates NoOpMetricsService, which returns empty data, and skips the
+ * collectors and repositories.
  */
 @Slf4j
 @ToString

@@ -22,12 +22,8 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * REST Controller for binary image endpoints.
  *
- * This controller serves binary image data (avatars) that cannot be efficiently
- * served via GraphQL due to base64 encoding overhead.
- *
- * For comic metadata and strip navigation, use the GraphQL API (ComicResolver).
- * Strip images are served via URL references in GraphQL, with the actual binary
- * data fetched via the image URL.
+ * Serves avatars and strip images, which the GraphQL API (ComicResolver) refers to
+ * by URL rather than carrying them as base64.
  */
 @Slf4j
 @RestController

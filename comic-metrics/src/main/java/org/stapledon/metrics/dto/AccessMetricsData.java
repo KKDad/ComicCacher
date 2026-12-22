@@ -61,8 +61,7 @@ public class AccessMetricsData {
 
         /**
          * Calculate average access time.
-         *
-         * @return Average access time in milliseconds
+         * In milliseconds.
          */
         public double getAverageAccessTime() {
             return accessCount > 0 ? (double) totalAccessTimeMs / accessCount : 0.0;
@@ -70,8 +69,7 @@ public class AccessMetricsData {
 
         /**
          * Calculate hit ratio.
-         *
-         * @return Hit ratio as a value between 0.0 and 1.0
+         * Between 0.0 and 1.0.
          */
         public double getHitRatio() {
             int total = cacheHits + cacheMisses;

@@ -144,8 +144,6 @@ public class SystemHealthService implements HealthService {
         ComponentHealth cacheHealth = checkCacheHealth();
         components.put("cache", cacheHealth);
 
-        // Additional components can be added here
-
         return components;
     }
 

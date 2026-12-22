@@ -22,9 +22,6 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class ComicNavigationResult {
 
-    /**
-     * Whether the requested image was found.
-     */
     @ToString.Include
     private boolean found;
 
@@ -39,9 +36,6 @@ public class ComicNavigationResult {
      */
     private String reason;
 
-    /**
-     * The date that was requested.
-     */
     private LocalDate requestedDate;
 
     /**

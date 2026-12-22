@@ -23,44 +23,24 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class GlobalMetrics {
 
-    /**
-     * Path to the oldest cached comic image.
-     */
+    // Paths of the oldest and newest image
     @ToString.Include
     private String oldestImage;
 
-    /**
-     * Path to the newest cached comic image.
-     */
     @ToString.Include
     private String newestImage;
 
-    /**
-     * List of all years that have cached content.
-     */
     private List<String> years;
 
-    /**
-     * Total storage bytes across all comics.
-     */
     @ToString.Include
     @Builder.Default
     private long totalStorageBytes = 0;
 
-    /**
-     * Total image count across all comics.
-     */
     @ToString.Include
     @Builder.Default
     private int totalImageCount = 0;
 
-    /**
-     * Storage bytes aggregated by year.
-     */
     private Map<String, Long> storageByYear;
 
-    /**
-     * Image count aggregated by year.
-     */
     private Map<String, Integer> imageCountByYear;
 }

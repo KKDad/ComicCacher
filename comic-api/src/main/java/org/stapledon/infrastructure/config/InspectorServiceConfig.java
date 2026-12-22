@@ -13,8 +13,6 @@ public class InspectorServiceConfig {
 
     /**
      * Creates a InspectorService bean for dependency injection.
-     *
-     * @return Configured InspectorService instance
      */
     @Bean
     public InspectorService webInspector() {

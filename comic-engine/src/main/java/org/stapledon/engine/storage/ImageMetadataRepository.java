@@ -60,12 +60,8 @@ public class ImageMetadataRepository {
      * Validates that metadata contains useful information.
      * Metadata is considered invalid if:
      * - Format is UNKNOWN
-     * - ColorMode is UNKNOWN
      * - Dimensions are 0 or negative
      * - File size is 0
-     *
-     * @param metadata The metadata to validate
-     * @return true if metadata is valid, false otherwise
      */
     private boolean isValidMetadata(ImageMetadata metadata) {
         if (metadata == null) {

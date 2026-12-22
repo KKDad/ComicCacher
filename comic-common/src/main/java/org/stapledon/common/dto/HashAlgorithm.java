@@ -7,7 +7,6 @@ public enum HashAlgorithm {
     /**
      * MD5 cryptographic hash - fast, byte-exact matching only.
      * Good for detecting exact duplicates but won't catch re-encoded images.
-     * Recommended default.
      */
     MD5,
 
@@ -27,7 +26,7 @@ public enum HashAlgorithm {
     /**
      * Difference Hash (dHash) - perceptual hash using pixel gradients.
      * Fast, lightweight, no external dependencies. More robust than aHash to slight modifications.
-     * Best balance of speed and duplicate detection for comics.
+     * Best balance of speed and duplicate detection for comics, and the default.
      */
     DIFFERENCE_HASH
 }

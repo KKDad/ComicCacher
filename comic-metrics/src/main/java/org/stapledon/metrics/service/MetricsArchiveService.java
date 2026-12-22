@@ -12,8 +12,7 @@ import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Service for scheduled metrics archiving.
- * Creates daily snapshots of combined metrics for historical analysis.
+ * Creates snapshots of combined metrics for historical analysis; MetricsArchiveJob takes one a day.
  * Metrics are built on demand from storage and access data at archive time.
  */
 @Slf4j
@@ -30,9 +29,6 @@ public class MetricsArchiveService {
     /**
      * Archive current combined metrics under the given date, then prune archives
      * older than the configured retention. Called by MetricsArchiveJob.
-     *
-     * @param date Date to archive metrics for
-     * @return true if successful, false otherwise
      */
     public boolean archiveMetricsForDate(LocalDate date) {
         try {

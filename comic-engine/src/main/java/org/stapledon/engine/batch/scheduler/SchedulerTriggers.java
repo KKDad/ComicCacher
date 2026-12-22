@@ -10,19 +10,14 @@ import org.springframework.stereotype.Component;
  * Centralized scheduling triggers for all batch jobs. Uses @Scheduled to call the appropriate job scheduler at the configured times.
  *
  * <p>
- * This separation allows:
- * <ul>
- * <li>Job configuration to focus on job/step definitions</li>
- * <li>Scheduler beans to encapsulate execution logic</li>
- * <li>Triggers to be enabled/disabled via properties</li>
- * </ul>
+ * Every scheduler bean must exist, so a job switched off with {@code batch.<job>.enabled=false} stops the application from starting. Only
+ * {@code batch.comic-download.enabled=false} is safe: it removes this class, and with it every scheduled trigger.
  */
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "batch.comic-download.enabled", havingValue = "true", matchIfMissing = true)
 public class SchedulerTriggers {
 
-    // Daily job schedulers
     private final DailyJobScheduler avatarBackfillJobScheduler;
     private final DailyJobScheduler comicBackfillJobScheduler;
     private final DailyJobScheduler comicDownloadJobScheduler;
@@ -50,7 +45,6 @@ public class SchedulerTriggers {
         this.sourceCatalogJobScheduler = sourceCatalogJobScheduler;
     }
 
-    // ==================== Daily Job Triggers ====================
     @Scheduled(cron = "${batch.avatar-backfill.cron}", zone = "${batch.timezone}")
     @ConditionalOnProperty(name = "batch.avatar-backfill.enabled", havingValue = "true", matchIfMissing = false)
     public void triggerAvatarBackfill() {

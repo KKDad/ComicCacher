@@ -32,8 +32,9 @@ import org.stapledon.engine.batch.JsonBatchExecutionTracker;
  *
  * <pre>
  * &#64;Bean
- * public DailyJobScheduler myJobScheduler(Job myJob, JobOperator operator, JsonBatchExecutionTracker tracker) {
- *     return new DailyJobScheduler(myJob, "${batch.my-job.cron}", "${batch.timezone}", operator, tracker);
+ * public DailyJobScheduler myJobScheduler(&#64;Qualifier("myJob") Job myJob, JobOperator operator, JsonBatchExecutionTracker tracker,
+ *         &#64;Value("${batch.my-job.cron}") String cron, &#64;Value("${batch.timezone}") String timezone) {
+ *     return new DailyJobScheduler(myJob, cron, timezone, operator, tracker);
  * }
  * </pre>
  */
@@ -114,7 +115,7 @@ public class DailyJobScheduler extends AbstractJobScheduler {
     }
 
     /**
-     * Scheduled execution method - to be called by @Scheduled in config beans. Checks pause state and duplicate execution before running.
+     * Scheduled execution method - called by {@link SchedulerTriggers}. Checks pause state and duplicate execution before running.
      */
     public void executeScheduled() {
         if (isPaused()) {
@@ -137,8 +138,7 @@ public class DailyJobScheduler extends AbstractJobScheduler {
 
     /**
      * Manually triggers the job (e.g., via API) in the background.
-     *
-     * @return the execution ID of the started run, or null if it didn't start
+     * Returns the execution id, or null when it didn't start.
      */
     public Long triggerManually() {
         return runJobInBackground("MANUAL", Map.of());

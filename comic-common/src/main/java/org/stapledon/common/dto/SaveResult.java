@@ -62,8 +62,6 @@ public class SaveResult {
 
     /**
      * Checks if the save operation was successful (either saved or duplicate was properly detected).
-     *
-     * @return true if outcome is SAVED or DUPLICATE_SKIPPED, false otherwise
      */
     public boolean isSuccess() {
         return outcome == Outcome.SAVED || outcome == Outcome.DUPLICATE_SKIPPED;
@@ -71,8 +69,6 @@ public class SaveResult {
 
     /**
      * Checks if the image was actually written to disk (not skipped as duplicate).
-     *
-     * @return true only if outcome is SAVED
      */
     public boolean wasSaved() {
         return outcome == Outcome.SAVED;
@@ -80,8 +76,6 @@ public class SaveResult {
 
     /**
      * Factory method to create a successful save result.
-     *
-     * @return A SaveResult indicating the image was successfully saved
      */
     public static SaveResult saved() {
         return SaveResult.builder()
@@ -91,9 +85,6 @@ public class SaveResult {
 
     /**
      * Factory method to create a result indicating the save was skipped due to duplicate detection.
-     *
-     * @param existingDate The date of the existing duplicate image
-     * @return A SaveResult indicating a duplicate was found
      */
     public static SaveResult duplicateSkipped(LocalDate existingDate) {
         return SaveResult.builder()
@@ -105,9 +96,6 @@ public class SaveResult {
 
     /**
      * Factory method to create a result indicating validation failure.
-     *
-     * @param errorMessage Description of the validation error
-     * @return A SaveResult indicating validation failure
      */
     public static SaveResult validationFailed(String errorMessage) {
         return SaveResult.builder()
@@ -118,9 +106,6 @@ public class SaveResult {
 
     /**
      * Factory method to create a result indicating I/O error.
-     *
-     * @param errorMessage Description of the I/O error
-     * @return A SaveResult indicating I/O failure
      */
     public static SaveResult ioError(String errorMessage) {
         return SaveResult.builder()

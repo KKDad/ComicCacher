@@ -177,8 +177,6 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
      * Fetches the latest strip from the source.
      * Concrete strategies implement this to handle source-specific page fetching and parsing.
      *
-     * @param comic The comic to fetch the latest strip for
-     * @return The fetched strip data including image, date, strip number, and text
      * @throws Exception If an error occurs during fetching
      */
     protected abstract IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception;
@@ -187,9 +185,6 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
      * Fetches a specific strip by number from the source.
      * Concrete strategies implement this to handle source-specific page fetching and parsing.
      *
-     * @param comic The comic to fetch a strip for
-     * @param stripNumber The strip number to fetch
-     * @return The fetched strip data including image, date, strip number, and text
      * @throws Exception If an error occurs during fetching
      */
     protected abstract IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception;

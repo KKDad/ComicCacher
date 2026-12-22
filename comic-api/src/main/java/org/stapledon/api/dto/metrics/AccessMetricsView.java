@@ -4,8 +4,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * Typed wrapper for AccessMetrics data from CombinedMetrics.
- * Eliminates the need for instanceof checks in AccessMetricsTypeResolver.
+ * The access half of CombinedMetrics, as the source of the GraphQL {@code AccessMetrics} type.
  */
 public record AccessMetricsView(
         int totalAccesses,

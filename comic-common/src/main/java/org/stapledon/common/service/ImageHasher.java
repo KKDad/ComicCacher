@@ -7,9 +7,7 @@ package org.stapledon.common.service;
 public interface ImageHasher {
     /**
      * Calculates a hash for the given image data.
-     *
-     * @param imageData The raw image bytes
-     * @return The calculated hash as a hexadecimal string, or null if hashing fails
+     * The hash is a hexadecimal string, or null when hashing fails.
      */
     String calculateHash(byte[] imageData);
 }

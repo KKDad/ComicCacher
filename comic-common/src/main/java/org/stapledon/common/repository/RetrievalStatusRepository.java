@@ -27,7 +27,7 @@ public interface RetrievalStatusRepository {
      * All parameters are optional:
      * - When comicName or status are null, no filtering is applied for that field
      * - When fromDate or toDate are null, no date filtering is applied
-     * - Records are limited to the available 7-day window regardless of date parameters
+     * - Only records RetrievalRecordPurgeJob hasn't purged yet are available, whatever the date parameters
      */
     List<ComicRetrievalRecord> getRecords(
             String comicName,

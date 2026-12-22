@@ -47,8 +47,7 @@ public class BrowserFetcher {
 
     /**
      * Fetches and parses an HTML page, as a top-level Chrome navigation.
-     *
-     * @param maxBodyBytes the most to read, or 0 for no limit
+     * {@code maxBodyBytes} is the most to read; 0 means no limit.
      */
     public Document fetchDocument(String source, String url, int timeoutMs, int maxBodyBytes) throws IOException {
         Connection.Response response = execute(source, url, "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
@@ -60,8 +59,7 @@ public class BrowserFetcher {
 
     /**
      * Fetches a JSON (or other text) resource, as a script on the source's own site would.
-     *
-     * @param maxBodyBytes the most to read, or 0 for no limit
+     * {@code maxBodyBytes} is the most to read; 0 means no limit.
      */
     public String fetchJson(String source, String url, int timeoutMs, int maxBodyBytes) throws IOException {
         Connection.Response response = execute(source, url, "application/json", false, timeoutMs, maxBodyBytes);
@@ -75,9 +73,7 @@ public class BrowserFetcher {
      * Fetches a Next.js page's React Server Components payload ({@code text/x-component}), as the site's own router does when a reader clicks
      * through to {@code url} from {@code fromPath}: an {@code RSC: 1} request with {@code Next-Url}, and the {@code _rsc} cache-busting parameter
      * computed the way the router computes it.
-     *
-     * @param fromPath the site path the navigation starts from, such as {@code /garfield}
-     * @param maxBodyBytes the most to read, or 0 for no limit
+     * {@code fromPath} is a site path such as {@code /garfield}; {@code maxBodyBytes} is the most to read, 0 for no limit.
      */
     public String fetchNextJsFlight(String source, String url, String fromPath, int timeoutMs, int maxBodyBytes) throws IOException {
         URI uri = URI.create(url);

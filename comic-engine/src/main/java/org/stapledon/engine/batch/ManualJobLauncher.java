@@ -32,9 +32,7 @@ public class ManualJobLauncher {
 
     /**
      * Creates the job's execution and runs it in the background.
-     *
-     * @param onEnd runs once the job has ended, or when it couldn't be queued; not when this method throws before queuing it
-     * @return the new execution, usually still STARTING
+     * {@code onEnd} runs once the job has ended, or when it couldn't be queued; not when this method throws before queuing it. The returned execution is usually still STARTING.
      */
     public JobExecution start(Job job, JobParameters parameters, Runnable onEnd) throws Exception {
         TaskExecutorJobOperator operator = new TaskExecutorJobOperator();

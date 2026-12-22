@@ -106,9 +106,6 @@ public class ComicsKingdomDownloaderStrategy extends AbstractDailyDownloaderStra
 
     /**
      * Determines which links represent the comic image that we should cache.
-     *
-     * @param media list of image links to choose from
-     * @return filtered list of elements containing only the comic images
      */
     private Elements pickImages(Elements media) {
         var elements = new Elements();

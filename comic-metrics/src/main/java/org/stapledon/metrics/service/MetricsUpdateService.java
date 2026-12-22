@@ -21,8 +21,8 @@ import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Service for scheduled metrics updates. Periodically persists access metrics
- * and rebuilds combined metrics.
+ * Refreshes metrics on request and joins storage and access metrics into the combined view. Nothing here runs on a schedule:
+ * AccessMetricsCollector persists itself, and MetricsArchiveJob takes the daily snapshot.
  */
 @Slf4j
 @ToString
@@ -66,8 +66,6 @@ public class MetricsUpdateService {
      * <p>
      * Until the first storage scan finishes (it runs in the background at startup), this returns the latest daily snapshot from
      * {@code metrics-history/} instead of waiting for the scan; its {@code lastUpdated} says how old it is. With no snapshot, it scans.
-     *
-     * @return Combined metrics data, or empty data if an error occurs
      */
     public CombinedMetricsData buildCombinedMetrics() {
         if (storageMetricsUpdater.currentStats().isEmpty()) {
@@ -119,7 +117,6 @@ public class MetricsUpdateService {
                 }
             });
 
-            // Build combined metrics (no longer saved to disk)
             CombinedMetricsData combinedData = CombinedMetricsData.builder().globalMetrics(globalMetrics)
                     .perComicMetrics(perComicMetrics).lastUpdated(java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC)).build();
 

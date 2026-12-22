@@ -33,9 +33,6 @@ public final class ImageUtils {
 
     /**
      * Load an image from the filesystem and return a ImageDto object.
-     *
-     * @param image Image to Load
-     * @return ImageDto object
      */
     public static ImageDto getImageDto(File image) throws IOException {
         byte[] media = Files.readAllBytes(image.toPath());
@@ -55,8 +52,6 @@ public final class ImageUtils {
     /**
      * Read an image's size from its header, without reading or decoding the rest of the file.
      *
-     * @param image Image to read
-     * @return its width and height
      * @throws IOException when it can't be read or no ImageIO reader knows its format
      */
     public static Dimensions readDimensions(File image) throws IOException {
@@ -93,9 +88,6 @@ public final class ImageUtils {
     /**
      * Return a file name without its last extension ({@code 2026-09-28.png} becomes {@code 2026-09-28}).
      * A name with no dot is returned unchanged.
-     *
-     * @param fileName file name, without a directory
-     * @return the name up to its last dot
      */
     public static String stripExtension(String fileName) {
         int dot = fileName.lastIndexOf('.');

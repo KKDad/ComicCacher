@@ -16,39 +16,30 @@ public interface MetricsService {
     /**
      * Get current storage metrics for all comics.
      * These metrics are computed from filesystem scans.
-     *
-     * @return Storage metrics including size and comic counts
      */
     ImageCacheStats getStorageMetrics();
 
     /**
      * Get access metrics for all comics.
      * These metrics track API access patterns and cache hit/miss rates.
-     *
-     * @return Access metrics data
      */
     AccessMetricsData getAccessMetrics();
 
     /**
      * Get combined metrics including both storage and access data.
-     * This is a pre-computed aggregation for efficient retrieval.
-     *
-     * @return Combined metrics data
+     * Joined on demand from the in-memory storage and access metrics.
      */
     CombinedMetricsData getCombinedMetrics();
 
     /**
      * Force an immediate refresh of storage metrics.
      * Triggers a filesystem scan to update storage statistics.
-     *
-     * @return Updated storage metrics
      */
     ImageCacheStats refreshStorageMetrics();
 
     /**
      * Force an immediate refresh of all metrics.
-     * This includes storage metrics scan, access metrics persistence,
-     * and combined metrics rebuild.
+     * Scans storage and persists the access metrics.
      */
     void refreshAllMetrics();
 }

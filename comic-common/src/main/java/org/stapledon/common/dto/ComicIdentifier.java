@@ -37,7 +37,6 @@ public record ComicIdentifier(int id, String name) {
 
     /**
      * Returns the comic ID.
-     * Provided for backward compatibility with code expecting getId().
      */
     public int getId() {
         return id;
@@ -45,7 +44,6 @@ public record ComicIdentifier(int id, String name) {
 
     /**
      * Returns the comic name.
-     * Provided for backward compatibility with code expecting getName().
      */
     public String getName() {
         return name;

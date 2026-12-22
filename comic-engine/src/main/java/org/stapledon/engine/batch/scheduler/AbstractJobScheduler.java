@@ -15,19 +15,15 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Abstract base class for job schedulers. Provides common functionality for all batch job schedulers using the modern JobOperator API.
+ * Abstract base class for job schedulers. Provides common functionality for all batch job schedulers using JobOperator.
  *
  * <p>
- * Subclasses must implement:
- * <ul>
- * <li>{@link #getJobName()} - Returns the Spring Batch job name</li>
- * <li>{@link #buildJobParameters(String)} - Builds job parameters for execution</li>
- * </ul>
+ * Subclasses must implement {@link #getScheduleType()}, and can override {@link #buildJobParameters(String)}.
  *
  * <p>
  * All schedulers automatically:
  * <ul>
- * <li>Use JobOperator for job execution (Spring Batch 6 compliant)</li>
+ * <li>Use JobOperator for job execution</li>
  * <li>Log execution start/completion</li>
  * <li>Run manual triggers in the background through {@link ManualJobLauncher}, and scheduled ones on the scheduler thread</li>
  * <li>Handle exceptions gracefully</li>
@@ -61,8 +57,7 @@ public abstract class AbstractJobScheduler {
 
     /**
      * Returns the Spring Batch job name this scheduler manages.
-     *
-     * @return the job name (must match the @Bean name in job configuration)
+     * Must match the {@code @Bean} name in the job configuration.
      */
     public String getJobName() {
         return job.getName();
@@ -70,16 +65,11 @@ public abstract class AbstractJobScheduler {
 
     /**
      * Returns the scheduling type for this scheduler.
-     *
-     * @return DAILY for cron-based or PERIODIC for fixed-delay
      */
     public abstract ScheduleType getScheduleType();
 
     /**
      * Builds job parameters for execution. Subclasses can override to add custom parameters.
-     *
-     * @param trigger the trigger source (e.g., "SCHEDULED", "MANUAL", "STARTUP")
-     * @return JobParameters to pass to the job
      */
     protected JobParameters buildJobParameters(String trigger) {
         return buildJobParameters(trigger, Map.of());
@@ -97,10 +87,8 @@ public abstract class AbstractJobScheduler {
     }
 
     /**
-     * Executes the job with the given trigger source. Uses JobOperator.start(Job, JobParameters) which is the modern Spring Batch 6 approach.
-     *
-     * @param trigger source of the trigger ("SCHEDULED", "MANUAL", "STARTUP")
-     * @return the job execution ID, or null if execution failed to start or the job was already running
+     * Executes the job with the given trigger source.
+     * Returns the execution id, or null when the job failed to start or was already running.
      */
     protected Long runJob(String trigger) {
         return runJob(trigger, Map.of());
@@ -175,8 +163,6 @@ public abstract class AbstractJobScheduler {
 
     /**
      * Logs scheduler initialization details. Called by subclasses in their @PostConstruct methods.
-     *
-     * @param scheduleDescription human-readable schedule description
      */
     protected void logInitialization(String scheduleDescription) {
         log.info("======== INITIALIZING SCHEDULER: {} ========", getClass().getSimpleName());

@@ -29,7 +29,7 @@ public class GmailMailService implements MailService {
     public GmailMailService(@Nullable JavaMailSender mailSender) {
         this.mailSender = mailSender;
         if (mailSender == null) {
-            log.warn("JavaMailSender not configured — password reset emails will be logged only");
+            log.warn("JavaMailSender not configured — password reset emails will not be sent");
         }
     }
 

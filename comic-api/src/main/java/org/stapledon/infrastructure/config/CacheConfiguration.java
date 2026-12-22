@@ -11,8 +11,7 @@ import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Configuration for cache directory setup.
- * Note: Metrics-related beans have been moved to MetricsConfiguration.
+ * Resolves the cache root directory and creates it at startup.
  */
 @Slf4j
 @ToString

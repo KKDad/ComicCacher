@@ -34,10 +34,6 @@ public class PeriodicJobScheduler extends AbstractJobScheduler {
 
     /**
      * Creates a new PeriodicJobScheduler.
-     *
-     * @param job the Spring Batch Job bean
-     * @param fixedDelayMs fixed delay in milliseconds between executions
-     * @param jobOperator Spring Batch JobOperator
      */
     public PeriodicJobScheduler(Job job, long fixedDelayMs, JobOperator jobOperator) {
         super(job, jobOperator);
@@ -77,8 +73,7 @@ public class PeriodicJobScheduler extends AbstractJobScheduler {
 
     /**
      * Manually triggers the job (e.g., via API) in the background.
-     *
-     * @return the execution ID of the started run, or null if it didn't start
+     * Returns the execution id, or null when it didn't start.
      */
     public Long triggerManually() {
         return runJobInBackground("MANUAL", Map.of());

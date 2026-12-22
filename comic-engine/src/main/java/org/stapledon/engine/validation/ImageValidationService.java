@@ -105,9 +105,7 @@ public class ImageValidationService implements ValidationService {
      * Determines the image format by inspecting the image readers registered with ImageIO.
      * This works for standard formats (PNG, JPEG, GIF) and any additional formats
      * registered via ImageIO plugins (e.g., WebP through TwelveMonkeys).
-     *
-     * @param imageData The raw image bytes
-     * @return The detected ImageFormat, or UNKNOWN if format cannot be determined
+     * Returns UNKNOWN when no reader recognises the data.
      */
     private ImageFormat determineFormat(byte[] imageData) {
         try (ByteArrayInputStream bis = new ByteArrayInputStream(imageData);
