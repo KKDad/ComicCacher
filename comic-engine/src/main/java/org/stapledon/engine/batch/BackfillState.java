@@ -77,20 +77,24 @@ public class BackfillState {
 
         /** Failures by ISO date. */
         @Builder.Default
-        private Map<String, DateFailure> failures = new HashMap<>();
+        private Map<String, Failure> failures = new HashMap<>();
+
+        /** Failures by strip number, for a numbered comic. */
+        @Builder.Default
+        private Map<String, Failure> stripFailures = new HashMap<>();
     }
 
     /**
-     * Repeated failures for one comic on one date.
+     * Repeated failures for one comic on one date or strip number.
      */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
-    public static class DateFailure {
+    public static class Failure {
         private int count;
 
-        /** UNAVAILABLE or DUPLICATE. */
+        /** UNAVAILABLE, DUPLICATE or (strip numbers only) ERROR. */
         private String lastOutcome;
 
         private OffsetDateTime lastAttempt;

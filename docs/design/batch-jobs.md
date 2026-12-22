@@ -128,8 +128,10 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 - A date that comes back unavailable, or as a duplicate of another date's image, `give-up-after` times (default 2) is skipped.
 - `horizon-consecutive-failures` (default 3) different dates in a row, older than the recent window, coming back unavailable set a **comic horizon**: dates on or before the newest of them are no longer scanned.
 - When `horizon-min-comics` (default 3) comics on one source have horizons within `horizon-tolerance-days` (default 2) of each other, that age becomes the **source horizon**, for example a paywall after about 7 days.
-- Given-up dates and horizons expire after `retry-given-up-after-days` (default 30). A successful download older than a horizon clears it.
-- Transient errors and 429s are never recorded. An HTTP 404 or 410 counts as unavailable.
+- A numbered comic's strip is given up the same way, when it is unavailable, its image is another date's, or its date already has a strip. The walk back passes over it without counting it towards `max-consecutive-failures`, so strips that can't be saved don't end the walk.
+- Any other error on a numbered strip counts too, once a day at most, so a strip that always errors is also passed over while a short outage gives nothing up. HTTP 429 and 403 are never counted.
+- Given-up dates and strips, and horizons, expire after `retry-given-up-after-days` (default 30). A successful download older than a horizon clears it.
+- For dates, transient errors and 429s are never recorded. An HTTP 404 or 410 counts as unavailable.
 - The state is kept in memory and written once per chunk; expired entries are dropped when it is written.
 
 **Data source:** `ComicBackfillService` identifies gaps; `StripDownloadService` downloads individual strips; `BackfillStateService` remembers what didn't work

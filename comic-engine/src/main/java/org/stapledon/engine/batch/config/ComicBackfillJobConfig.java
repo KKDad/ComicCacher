@@ -32,6 +32,7 @@ import java.util.Set;
 
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
+import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.SaveResult;
 import org.stapledon.common.util.LogContext;
@@ -164,6 +165,7 @@ public class ComicBackfillJobConfig {
      * <li>A 429 fails at once (the source still backs off) and stops that source's remaining tasks for this run; so do
      * {@link DownloaderConstants#BLOCKED_IN_A_ROW_TO_STOP_SOURCE} 403s in a row.</li>
      * <li>Unavailable and duplicate results are recorded so later runs can give up on the date or learn the source's history horizon.</li>
+     * <li>A numbered strip's failures are recorded so later runs can give up on it and carry on to older ones.</li>
      * </ul>
      */
     @Bean
@@ -198,6 +200,7 @@ public class ComicBackfillJobConfig {
                         log.info("Backfilling {} for strip #{}", comic.getName(), stripNumber);
                         ComicDownloadResult result = stripDownloads.downloadComicByStripNumber(comic, stripNumber).orElse(null);
                         backfillState.recordAttempt(source);
+                        recordStripOutcome(comic, stripNumber, result);
                         noteSourceResponse(source, result, stoppedSources, blockedInARow);
                         yield result;
                     }
@@ -264,6 +267,24 @@ public class ComicBackfillJobConfig {
             backfillState.recordUnavailable(task.comic(), task.date(), BackfillStateService.OUTCOME_UNAVAILABLE);
         }
         // Other failures (network errors, exceptions) are transient: retry next run
+    }
+
+    /**
+     * Feeds one numbered task's result to the backfill state.
+     */
+    private void recordStripOutcome(ComicItem comic, int stripNumber, ComicDownloadResult result) {
+        if (result == null || result.isRateLimited() || result.isBlocked()) {
+            // The save failed, or the source turned us away: nothing learned about the strip
+            return;
+        }
+        if (result.isSuccessful() && result.getSaveOutcome() == SaveResult.Outcome.DUPLICATE_SKIPPED) {
+            backfillState.recordStripFailure(comic, stripNumber, BackfillStateService.OUTCOME_DUPLICATE);
+        } else if (result.isSuccessful()) {
+            backfillState.recordStripSuccess(comic, stripNumber);
+        } else {
+            backfillState.recordStripFailure(comic, stripNumber,
+                    result.getFailureKind() == FailureKind.UNAVAILABLE ? BackfillStateService.OUTCOME_UNAVAILABLE : BackfillStateService.OUTCOME_ERROR);
+        }
     }
 
     /**

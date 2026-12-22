@@ -2,6 +2,7 @@ package org.stapledon.engine.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
@@ -25,6 +26,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.stapledon.common.dto.ComicIdentifier;
@@ -32,6 +34,7 @@ import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.batch.ComicBackfillService.BackfillTask;
 import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
+import org.stapledon.engine.batch.ComicBackfillService.StripBackfillTask;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripDownloadService;
@@ -595,6 +598,24 @@ class ComicBackfillServiceTest {
         List<LocalDate> dates = service.findMissingStrips(null, null).stream().map(task -> ((DateBackfillTask) task).date()).toList();
 
         assertThat(dates).contains(today.minusDays(10)).noneMatch(date -> date.isBefore(today.minusDays(10)));
+    }
+
+    @Test
+    void findMissingStrips_walksPastNumberedStripsItHasGivenUpOn() {
+        sourceIsEnabled();
+        when(configService.getMaxPerRunForSource("freefall")).thenReturn(DEFAULT_MAX_PER_RUN);
+        when(configService.getMaxConsecutiveFailures()).thenReturn(3);
+        ComicItem comic = createComic(1, "Indexed", true);
+        comic.setSource("freefall");
+        comic.setLastStripNumber(10);
+        when(comicRecords.getAllComics()).thenReturn(List.of(comic));
+        when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
+        when(stripNumberIndexService.getDownloadedStripNumbers(1, "Indexed")).thenReturn(Set.of(10));
+        when(backfillState.isStripGivenUp(eq(comic), anyInt())).thenAnswer(invocation -> invocation.<Integer>getArgument(1) >= 7);
+
+        List<Integer> numbers = service.findMissingStrips(null, null).stream().map(task -> ((StripBackfillTask) task).stripNumber()).toList();
+
+        assertThat(numbers).containsExactly(6, 5, 4);
     }
 
     private void sourceIsEnabled() {

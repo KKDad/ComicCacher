@@ -3,6 +3,7 @@ package org.stapledon.engine.batch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -14,6 +15,9 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.job.Job;
@@ -220,6 +224,45 @@ class ComicBackfillJobConfigTest {
         assertThat(processor.process(new StripBackfillTask(freefall, 100)).isRateLimited()).isTrue();
         assertThat(processor.process(new StripBackfillTask(freefall, 99))).isNull();
         verify(stripDownloads, never()).downloadComicByStripNumber(freefall, 99);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"UNAVAILABLE, UNAVAILABLE", "ERROR, ERROR"})
+    void backfillTaskProcessor_recordsAFailedStrip(FailureKind kind, String outcome) throws Exception {
+        ComicItem comic = createComic(1, "Freefall");
+        when(stripDownloads.downloadComicByStripNumber(comic, 42))
+                .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, LocalDate.of(2025, 1, 1)), "failed", kind)));
+
+        config.backfillTaskProcessor().process(new StripBackfillTask(comic, 42));
+
+        verify(backfillState).recordStripFailure(comic, 42, outcome);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = FailureKind.class, names = {"RATE_LIMITED", "BLOCKED"})
+    void backfillTaskProcessor_learnsNothingAboutAStripTheSourceRefused(FailureKind kind) throws Exception {
+        ComicItem comic = createComic(1, "Freefall");
+        when(stripDownloads.downloadComicByStripNumber(comic, 42))
+                .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, LocalDate.of(2025, 1, 1)), "refused", kind)));
+
+        config.backfillTaskProcessor().process(new StripBackfillTask(comic, 42));
+
+        verify(backfillState, never()).recordStripFailure(any(), anyInt(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(SaveResult.Outcome.class)
+    void backfillTaskProcessor_recordsWhetherADownloadedStripWasKept(SaveResult.Outcome saveOutcome) throws Exception {
+        ComicItem comic = createComic(1, "Freefall");
+        ComicDownloadResult result = ComicDownloadResult.success(request(comic, LocalDate.of(2025, 1, 1)), new byte[0]).toBuilder()
+                .saveOutcome(saveOutcome).build();
+        when(stripDownloads.downloadComicByStripNumber(comic, 42)).thenReturn(Optional.of(result));
+
+        config.backfillTaskProcessor().process(new StripBackfillTask(comic, 42));
+
+        boolean duplicate = saveOutcome == SaveResult.Outcome.DUPLICATE_SKIPPED;
+        verify(backfillState, times(duplicate ? 1 : 0)).recordStripFailure(comic, 42, BackfillStateService.OUTCOME_DUPLICATE);
+        verify(backfillState, times(duplicate ? 0 : 1)).recordStripSuccess(comic, 42);
     }
 
     @Test
