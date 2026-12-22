@@ -13,6 +13,7 @@ import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
+import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.core.comic.service.RetrievalHealthService;
 import org.stapledon.core.comic.service.RetrievalHealthService.RetrievalHealth;
@@ -193,7 +194,9 @@ public class RetrievalResolver {
                 record.getImageSize() != null ? record.getImageSize().doubleValue() : null,
                 record.getHttpStatusCode(),
                 record.getComicId(),
-                record.getAttemptedAt());
+                record.getAttemptedAt(),
+                record.getAttempts(),
+                record.getFirstFailure());
     }
 
     @SuppressWarnings("unchecked")
@@ -256,7 +259,9 @@ public class RetrievalResolver {
             Double imageSize,
             Integer httpStatusCode,
             Integer comicId,
-            OffsetDateTime attemptedAt) {
+            OffsetDateTime attemptedAt,
+            Integer attempts,
+            FirstFailure firstFailure) {
     }
 
     public record RetrievalSummaryDto(

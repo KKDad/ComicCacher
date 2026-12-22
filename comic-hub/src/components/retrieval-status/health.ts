@@ -47,7 +47,8 @@ export function describeDay(day: RetrievalDay): string {
   const label = outcomeLabels[day.outcome];
   const record = day.record;
   if (day.outcome === DayOutcome.OnDisk) {
-    return day.recovered && record ? `${label}, recovered after ${statusLabel(record.status)}` : label;
+    // Records written before firstFailure was kept only say so through their own status
+    return day.recovered && record ? `${label}, recovered after ${statusLabel(record.firstFailure?.status ?? record.status)}` : label;
   }
   if (day.outcome === DayOutcome.Missing) {
     if (!record) return `${label}: not attempted`;

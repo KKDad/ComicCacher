@@ -4,6 +4,7 @@ import { DayOfWeek, DayOutcome, RetrievalStatusEnum } from '@/generated/graphql'
 import { comic, days, record } from '@/test/retrieval-health';
 import { UserProvider } from '@/contexts/user-context';
 import { useRetryStrip } from '@/hooks/use-retry-strip';
+import { formatAbsoluteTime } from '@/lib/date-utils';
 import { ComicRetrievalDetail, describeComic } from './comic-retrieval-detail';
 
 vi.mock('@/hooks/use-retry-strip', () => ({ useRetryStrip: vi.fn() }));
@@ -52,6 +53,26 @@ describe('ComicRetrievalDetail', () => {
       'gocomics · numbered strips · inactive · hidden from readers',
     );
     expect(describeComic(comic(1, 'A'))).toBe('gocomics');
+  });
+
+  const firstFailed = { status: RetrievalStatusEnum.RateLimited, attemptedAt: '2026-10-06T11:01:00Z' };
+
+  it.each([
+    [3, firstFailed, `3 attempts, first failed ${formatAbsoluteTime(firstFailed.attemptedAt)}: RATE LIMITED`],
+    [3, { ...firstFailed, attemptedAt: null }, '3 attempts, first failed: RATE LIMITED'],
+    [2, null, '2 attempts'],
+  ])('says how %i attempts went', (attempts, firstFailure, text) => {
+    const day = record('2026-10-08', RetrievalStatusEnum.Success, { attempts, firstFailure });
+    render(<ComicRetrievalDetail comic={comic(1, 'Garfield', { days: days(1, { '2026-10-08': { record: day } }) })} />);
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([1, null])('says nothing about attempts when the count is %s', (attempts) => {
+    const day = record('2026-10-08', RetrievalStatusEnum.Success, { attempts, firstFailure: firstFailed });
+    render(<ComicRetrievalDetail comic={comic(1, 'Garfield', { days: days(1, { '2026-10-08': { record: day } }) })} />);
+
+    expect(screen.queryByText(/attempts?, first failed|\d attempts?$/)).not.toBeInTheDocument();
   });
 
   it('lists the six newest days until asked for the rest', async () => {

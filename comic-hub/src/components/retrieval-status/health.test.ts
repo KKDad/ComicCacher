@@ -49,6 +49,15 @@ describe('describeDay', () => {
     expect(describeDay(day)).toBe('on disk, recovered after NETWORK ERROR');
   });
 
+  it('names the first failure of a strip a retry recovered', () => {
+    const retried = record(TARGET_DATE, RetrievalStatusEnum.Success, {
+      attempts: 2,
+      firstFailure: { status: RetrievalStatusEnum.RateLimited, attemptedAt: null },
+    });
+    const day = { date: TARGET_DATE, outcome: DayOutcome.OnDisk, recovered: true, retryPending: false, record: retried };
+    expect(describeDay(day)).toBe('on disk, recovered after RATE LIMITED');
+  });
+
   it.each([
     [DayOutcome.OnDisk, 'on disk'],
     [DayOutcome.OffDay, 'no strip expected'],

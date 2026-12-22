@@ -14,6 +14,8 @@ export function record(comicDate: string, status: RetrievalStatusEnum, extra: Pa
     retrievalDurationMs: 120,
     imageSize: status === RetrievalStatusEnum.Success ? 2048 : null,
     attemptedAt: `${comicDate}T11:00:00Z`,
+    attempts: 1,
+    firstFailure: null,
     ...extra,
   };
 }

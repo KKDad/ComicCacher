@@ -62,6 +62,31 @@ type RetrievalRecord {
     When the attempt was made (null on records written before it was kept).
     """
     attemptedAt: DateTime
+
+    """
+    How many attempts have been made at this strip (null on records written before it was kept).
+    """
+    attempts: Int
+
+    """
+    The first failed attempt, kept across retries (null if none failed, and on records written before it was kept).
+    """
+    firstFailure: FirstRetrievalFailure
+}
+
+"""
+The first failed attempt at a strip.
+"""
+type FirstRetrievalFailure {
+    """
+    How it failed.
+    """
+    status: RetrievalStatusEnum!
+
+    """
+    When it was made (null if its record was written before attempt times were kept).
+    """
+    attemptedAt: DateTime
 }
 
 """
@@ -282,7 +307,7 @@ type RetrievalDay {
     outcome: DayOutcome!
 
     """
-    Whether the strip is on disk although the day's retrieval record says it failed.
+    Whether the strip is on disk although an attempt at it failed: the day's record, or an earlier one it replaced.
     """
     recovered: Boolean!
 

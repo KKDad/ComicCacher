@@ -10,12 +10,15 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
+import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.core.comic.service.RetrievalHealthService.ComicRetrievalHealth;
@@ -96,6 +99,18 @@ class RetrievalHealthServiceTest {
         assertThat(health.missingStreak()).isZero();
         assertThat(health.stale()).isFalse();
         assertThat(health.latestError()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, true", "false, false"})
+    void successAfterAFailureIsRecoveredOnlyWithTheStripOnDisk(boolean onDisk, boolean recovered) {
+        comic(1, "Daily", "gocomics", null);
+        dates.put(1, range(TODAY.minusDays(40), onDisk ? TODAY : TODAY.minusDays(1)));
+        records.add(ComicRetrievalRecord.success(1, "Daily", TODAY, "gocomics", 100L, 1000L).toBuilder()
+                .firstFailure(new FirstFailure(ComicRetrievalStatus.RATE_LIMITED, null))
+                .build());
+
+        assertThat(dayOf(only(service.getHealth(7, 20)), TODAY).recovered()).isEqualTo(recovered);
     }
 
     @Test

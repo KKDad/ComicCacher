@@ -20,12 +20,14 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalRecordStorage;
 import org.stapledon.common.dto.ComicRetrievalStatus;
+import org.stapledon.common.dto.FirstFailure;
 import org.stapledon.common.repository.RetrievalStatusRepository;
 import org.stapledon.common.util.NfsFileOperations;
 
@@ -104,7 +106,8 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
 
     /**
      * Saves the record, stamping {@code attemptedAt} when it has none, and replaces the record for the same comic and date. Matching by
-     * name and date as well as by id replaces records written before ids used the comic id.
+     * name and date as well as by id replaces records written before ids used the comic id. The saved record's {@code attempts} and
+     * {@code firstFailure} carry on from the one it replaces.
      */
     @Override
     public synchronized void saveRecord(ComicRetrievalRecord record) {
@@ -112,10 +115,38 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
 
         ComicRetrievalRecord stamped = record.getAttemptedAt() != null ? record
                 : record.toBuilder().attemptedAt(OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC)).build();
-        storage.getRecords().removeIf(r -> r.getId().equals(stamped.getId())
-                || Objects.equals(r.getComicName(), stamped.getComicName()) && Objects.equals(r.getComicDate(), stamped.getComicDate()));
-        storage.getRecords().add(stamped);
+        Predicate<ComicRetrievalRecord> sameStrip = r -> r.getId().equals(stamped.getId())
+                || Objects.equals(r.getComicName(), stamped.getComicName()) && Objects.equals(r.getComicDate(), stamped.getComicDate());
+        Optional<ComicRetrievalRecord> previous = storage.getRecords().stream()
+                .filter(sameStrip)
+                .findFirst();
+        ComicRetrievalRecord merged = withHistory(stamped, previous);
+        storage.getRecords().removeIf(sameStrip);
+        storage.getRecords().add(merged);
         saveRecords();
+    }
+
+    private static ComicRetrievalRecord withHistory(ComicRetrievalRecord record, Optional<ComicRetrievalRecord> previous) {
+        int attempts = previous.map(p -> {
+            int earlier = Optional.ofNullable(p.getAttempts()).orElse(1);
+            // ComicManagementFacade records a failed save over the SUCCESS the downloader has just recorded: one attempt, not two
+            boolean sameAttempt = record.getStatus() == ComicRetrievalStatus.STORAGE_ERROR && p.getStatus() == ComicRetrievalStatus.SUCCESS;
+            return sameAttempt ? earlier : earlier + 1;
+        }).orElse(1);
+        FirstFailure firstFailure = previous.map(ComicRetrievalRecord::getFirstFailure)
+                .or(() -> previous.flatMap(JsonRetrievalStatusRepository::asFailure))
+                .or(() -> asFailure(record))
+                .orElse(null);
+        return record.toBuilder()
+                .attempts(attempts)
+                .firstFailure(firstFailure)
+                .build();
+    }
+
+    private static Optional<FirstFailure> asFailure(ComicRetrievalRecord record) {
+        return Optional.of(record)
+                .filter(r -> r.getStatus() != ComicRetrievalStatus.SUCCESS)
+                .map(r -> new FirstFailure(r.getStatus(), r.getAttemptedAt()));
     }
 
     @Override
