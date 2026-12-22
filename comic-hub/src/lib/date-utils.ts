@@ -46,6 +46,17 @@ export function formatShortDate(dateStr: string): string {
   });
 }
 
+/** "Wed, Mar 18" — the reader bar's date, with the year when it isn't this one. */
+export function formatPickerDate(dateStr: string): string {
+  const date = parseDate(dateStr);
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  });
+}
+
 /** "Wed, March 18, 2026" — full date for reader strips. */
 export function formatFullDate(dateStr: string): string {
   return parseDate(dateStr).toLocaleDateString('en-US', {

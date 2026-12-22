@@ -4,12 +4,15 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  useInfiniteGetComicsForDateQuery,
   useGetComicsForDateQuery,
   useGetUserPreferencesQuery,
+  type GetComicsForDateQuery,
 } from '@/generated/graphql';
 import { usePreferencesStore } from '@/stores/preferences-store';
 import { shiftIsoDate, todayIsoDate } from '@/lib/date-utils';
 import { compareByName } from '@/lib/sort';
+import { useRandomStrip } from './use-random-strip';
 import type { LightboxItem } from '@/components/grid-reader/lightbox';
 
 export interface GridComic {
@@ -29,6 +32,20 @@ export interface GridComic {
   } | null;
 }
 
+/** The backend caps `comics(first:)` at 50, so the Daily Reader pages through them. */
+const PAGE_SIZE = 50;
+
+/** Every page of a date's comics, however many that is. */
+function comicsPaging(date: string) {
+  return {
+    queryKey: useInfiniteGetComicsForDateQuery.getKey({ first: PAGE_SIZE, date }),
+    initialPageParam: {} as { after?: string | null },
+    getNextPageParam: (lastPage: GetComicsForDateQuery) =>
+      lastPage.comics.pageInfo.hasNextPage ? { after: lastPage.comics.pageInfo.endCursor } : undefined,
+    staleTime: 5 * 60 * 1000,
+  };
+}
+
 interface UseGridReaderOptions {
   initialDate?: string;
 }
@@ -37,12 +54,28 @@ interface UseGridReaderReturn {
   date: string;
   comics: GridComic[];
   isLoading: boolean;
+  /** The earliest strip date of the comics shown, or null until they load. */
+  oldest: string | null;
+  /** The newest date the reader goes to. */
+  today: string;
+  canGoPrevious: boolean;
+  canGoNext: boolean;
   goToDate: (date: string) => void;
   goToNextDate: () => void;
   goToPreviousDate: () => void;
   goToToday: () => void;
   /** Goes to the earliest strip date of the comics shown; does nothing until they load. */
   goToOldest: () => void;
+  /** Goes to a random strip date of one comic. */
+  goToRandomOfComic: (comicId: number) => void;
+  /** Goes to a random strip date of a random comic shown. */
+  goToRandom: () => void;
+  isLoadingRandom: boolean;
+}
+
+/** Whether a comic has an image to show for the date. */
+export function hasStripImage(comic: GridComic): boolean {
+  return Boolean(comic.strip?.available && comic.strip.imageUrl);
 }
 
 /** The comics' strips in the shape the lightbox shows. */
@@ -63,12 +96,25 @@ export function useGridReader({ initialDate }: UseGridReaderOptions = {}): UseGr
   const queryClient = useQueryClient();
   const navMode = usePreferencesStore((s) => s.settings.readerNavMode);
 
-  const date = searchParams.get('date') ?? initialDate ?? todayIsoDate();
+  const today = todayIsoDate();
+  const requested = searchParams.get('date') ?? initialDate ?? today;
+  // A future date in the URL shows today
+  const date = requested > today ? today : requested;
 
-  const { data: comicsData, isLoading: comicsLoading } = useGetComicsForDateQuery(
-    { first: 200, date },
-    { staleTime: 5 * 60 * 1000 },
-  );
+  const {
+    data: comicsData,
+    error: comicsError,
+    isLoading: comicsLoading,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfiniteGetComicsForDateQuery({ first: PAGE_SIZE, date }, comicsPaging(date));
+
+  useEffect(() => {
+    if (hasNextPage && !isFetchingNextPage && !comicsError) {
+      fetchNextPage();
+    }
+  }, [hasNextPage, isFetchingNextPage, comicsError, fetchNextPage]);
 
   const { data: prefsData, isLoading: prefsLoading } = useGetUserPreferencesQuery(
     undefined,
@@ -76,11 +122,12 @@ export function useGridReader({ initialDate }: UseGridReaderOptions = {}): UseGr
   );
 
   const comics = useMemo((): GridComic[] => {
-    if (!comicsData?.comics?.edges || !prefsData?.preferences) return [];
+    if (!comicsData || !prefsData?.preferences) return [];
 
     const favorites = new Set(prefsData.preferences.favoriteComics ?? []);
 
-    const allComics: GridComic[] = comicsData.comics.edges
+    const allComics: GridComic[] = comicsData.pages
+      .flatMap((page) => page.comics.edges)
       .map((edge) => {
         const node = edge.node;
         return {
@@ -112,59 +159,81 @@ export function useGridReader({ initialDate }: UseGridReaderOptions = {}): UseGr
 
   // Prefetch adjacent dates for instant Left/Right navigation
   useEffect(() => {
-    const prevDate = shiftIsoDate(date, -1);
-    const nextDate = shiftIsoDate(date, 1);
-
     const prefetchDate = (d: string) => {
-      queryClient.prefetchQuery({
-        queryKey: useGetComicsForDateQuery.getKey({ first: 200, date: d }),
-        queryFn: () => useGetComicsForDateQuery.fetcher({ first: 200, date: d })(),
-        staleTime: 5 * 60 * 1000,
+      queryClient.prefetchInfiniteQuery({
+        ...comicsPaging(d),
+        queryFn: ({ pageParam }) =>
+          useGetComicsForDateQuery.fetcher({ first: PAGE_SIZE, date: d, ...pageParam })(),
+        pages: Number.MAX_SAFE_INTEGER,
       });
     };
 
-    prefetchDate(prevDate);
-    prefetchDate(nextDate);
+    prefetchDate(shiftIsoDate(date, -1));
+    if (date < todayIsoDate()) prefetchDate(shiftIsoDate(date, 1));
   }, [date, queryClient]);
 
   const goToDate = useCallback(
     (newDate: string) => {
-      router.replace(`/read?date=${newDate}`, { scroll: false });
+      const latest = todayIsoDate();
+      router.replace(`/read?date=${newDate > latest ? latest : newDate}`, { scroll: false });
     },
     [router],
   );
 
+  const oldest = useMemo(
+    () =>
+      comics
+        .map((c) => c.oldest)
+        .filter((d): d is string => d !== null)
+        .sort()[0] ?? null,
+    [comics],
+  );
+  const canGoPrevious = !oldest || date > oldest;
+  const canGoNext = date < today;
+
   const goToNextDate = useCallback(() => {
-    goToDate(shiftIsoDate(date, 1));
-  }, [date, goToDate]);
+    if (canGoNext) goToDate(shiftIsoDate(date, 1));
+  }, [canGoNext, date, goToDate]);
 
   const goToPreviousDate = useCallback(() => {
-    goToDate(shiftIsoDate(date, -1));
-  }, [date, goToDate]);
+    if (canGoPrevious) goToDate(shiftIsoDate(date, -1));
+  }, [canGoPrevious, date, goToDate]);
 
   const goToToday = useCallback(() => {
     goToDate(todayIsoDate());
   }, [goToDate]);
 
   const goToOldest = useCallback(() => {
-    const oldest = comics
-      .map((c) => c.oldest)
-      .filter((d): d is string => d !== null)
-      .sort()[0];
     if (oldest) goToDate(oldest);
-  }, [comics, goToDate]);
+  }, [oldest, goToDate]);
+
+  const { goToRandom: goToRandomOfComic, isLoadingRandom } = useRandomStrip(goToDate);
+  const goToRandom = useCallback(() => {
+    const comic = comics[Math.floor(Math.random() * comics.length)];
+    if (comic) goToRandomOfComic(comic.id);
+  }, [comics, goToRandomOfComic]);
+
+  // Partial lists would make comics appear one page at a time
+  const isLoading = prefsLoading || (!comicsError && (comicsLoading || !!hasNextPage));
 
   return useMemo(
     () => ({
       date,
       comics,
-      isLoading: comicsLoading || prefsLoading,
+      isLoading,
+      oldest,
+      today,
+      canGoPrevious,
+      canGoNext,
       goToDate,
       goToNextDate,
       goToPreviousDate,
       goToToday,
       goToOldest,
+      goToRandomOfComic,
+      goToRandom,
+      isLoadingRandom,
     }),
-    [date, comics, comicsLoading, prefsLoading, goToDate, goToNextDate, goToPreviousDate, goToToday, goToOldest],
+    [date, comics, isLoading, oldest, today, canGoPrevious, canGoNext, goToDate, goToNextDate, goToPreviousDate, goToToday, goToOldest, goToRandomOfComic, goToRandom, isLoadingRandom],
   );
 }

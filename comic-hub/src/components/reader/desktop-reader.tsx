@@ -7,12 +7,13 @@ import type { useReader } from '@/hooks/use-reader';
 import { ReaderHeader } from './reader-header';
 import { StripCard } from './strip-card';
 import { StripSkeleton } from './strip-skeleton';
-import { DatePickerPopover } from './date-picker-popover';
+import { ReaderBar, READER_BAR_CLEARANCE } from './reader-bar';
 import { FavoriteButton } from './favorite-button';
 import { Lightbox } from '@/components/grid-reader/lightbox';
 import { useLightbox } from '@/hooks/use-lightbox';
 import { useGoBack } from '@/lib/navigation-history';
 import { useNewestFirst } from '@/hooks/use-newest-first';
+import { isKeyHandledElsewhere } from '@/lib/reader-keys';
 
 const HEADER_HEIGHT = 56; // h-14 = 3.5rem = 56px
 const STRIP_PADDING = 80; // date label, mat and vertical padding
@@ -102,6 +103,9 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   // Date of the strip the view was last scrolled to (or scrolled onto by the reader)
   const scrolledToDate = useRef<string | null>(null);
+  // Whether the reader has scrolled since the view was last moved to a strip. The newest and
+  // oldest strips can't be centred, so tracking our own scroll would pick their neighbour.
+  const userScrolled = useRef(false);
 
   // TanStack Virtual returns functions the React Compiler can't memoize safely, so it skips this component
   // eslint-disable-next-line react-hooks/incompatible-library -- no compiler-compatible virtualizer API yet
@@ -122,7 +126,7 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
     },
     overscan: 3,
     paddingStart: HEADER_HEIGHT,
-    paddingEnd: 32,
+    paddingEnd: READER_BAR_CLEARANCE,
   });
 
   // Scroll to the current strip on initial load and after goToFirst/goToLast/goToDate.
@@ -139,6 +143,7 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
     // Focus the scroll area so PageDown, Space and the arrow keys scroll the strips
     if (isInitial) scrollContainerRef.current?.focus({ preventScroll: true });
     scrolledToDate.current = currentDate;
+    userScrolled.current = false;
   }, [currentDate, currentListIndex, virtualizer]);
 
   // Track current strip from scroll position
@@ -149,9 +154,18 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
     const scrollEl = scrollContainerRef.current;
     if (!scrollEl) return;
 
+    // Wheel, touch, scrollbar and scroll keys: any of them means the next scroll is the reader's
+    const inputEvents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    const handleInput = () => {
+      userScrolled.current = true;
+    };
+
     const handleScroll = () => {
+      if (!userScrolled.current) return;
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {
+        // A jump made while this was waiting wins
+        if (!userScrolled.current) return;
         const items = virtualizer.getVirtualItems();
         if (items.length === 0) return;
 
@@ -173,7 +187,9 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
     };
 
     scrollEl.addEventListener('scroll', handleScroll, { passive: true });
+    for (const type of inputEvents) scrollEl.addEventListener(type, handleInput, { passive: true });
     return () => {
+      for (const type of inputEvents) scrollEl.removeEventListener(type, handleInput);
       scrollEl.removeEventListener('scroll', handleScroll);
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     };
@@ -206,7 +222,10 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
     }
   }, [firstRenderedIndex, lastRenderedIndex, currentListIndex, strips.length, newestFirst, hasOlder, hasNewer, isFetchingPage, loadOlder, loadNewer]);
 
-  // Keyboard navigation. Home/End and J/K move to the top/bottom of the list and down/up it,
+  const canGoOlder = currentIndex > 0 || hasOlder;
+  const canGoNewer = currentIndex < strips.length - 1 || hasNewer;
+
+  // Keyboard navigation. Left is older and right is newer. Home/End and J/K move to the top/bottom of the list and down/up it,
   // so they follow the scroll order.
   const goToTop = newestFirst ? handleGoToLast : handleGoToFirst;
   const goToBottom = newestFirst ? handleGoToFirst : handleGoToLast;
@@ -214,12 +233,8 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
   const goUp = newestFirst ? goNewer : goOlder;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Popovers, menus and the calendar mark the keys they handle (e.g. the
-      // Escape that closes them); modifier combos belong to the browser.
-      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       // The lightbox handles its own keys while it's open
-      if (isLightboxOpen) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (isLightboxOpen || isKeyHandledElsewhere(e)) return;
 
       switch (e.key) {
         case 'Home':
@@ -234,6 +249,14 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
         case 'R':
           e.preventDefault();
           goToRandom();
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          goOlder();
+          break;
+        case 'ArrowRight':
+          e.preventDefault();
+          goNewer();
           break;
         case 'j':
         case 'J':
@@ -259,31 +282,14 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToTop, goToBottom, goToRandom, goDown, goUp, openFullscreen, currentDate, goBack, isLightboxOpen]);
+  }, [goToTop, goToBottom, goToRandom, goDown, goUp, goOlder, goNewer, openFullscreen, currentDate, goBack, isLightboxOpen]);
 
   return (
     <div ref={scrollContainerRef} tabIndex={-1} className="h-dvh overflow-y-auto bg-canvas outline-none">
       <ReaderHeader
         comicName={comicName}
-        onFirst={handleGoToFirst}
-        onLast={handleGoToLast}
-        onRandom={goToRandom}
-        isLoadingRandom={isLoadingRandom}
-        onOlder={goOlder}
-        onNewer={goNewer}
-        canGoOlder={currentIndex > 0 || hasOlder}
-        canGoNewer={currentIndex < strips.length - 1 || hasNewer}
         onFullscreen={viewable.length > 0 ? () => openFullscreen(currentDate ?? undefined) : undefined}
-        newestFirst={newestFirst}
         favoriteButton={<FavoriteButton comicId={comicId} comicName={comicName} />}
-        datePicker={
-          <DatePickerPopover
-            oldest={oldest}
-            newest={newest}
-            currentDate={strips[currentIndex]?.date ?? null}
-            onSelectDate={goToDate}
-          />
-        }
       />
 
       <main className="px-4">
@@ -327,6 +333,25 @@ export function DesktopReader({ comicId, reader }: DesktopReaderProps) {
           )}
         </div>
       </main>
+
+      <ReaderBar
+        unit="strip"
+        comicId={comicId}
+        date={currentDate}
+        oldest={oldest}
+        newest={newest}
+        canPrevious={canGoOlder}
+        canNext={canGoNewer}
+        onPrevious={goOlder}
+        onNext={goNewer}
+        onFirst={handleGoToFirst}
+        onRandom={goToRandom}
+        onLatest={handleGoToLast}
+        onSelectDate={goToDate}
+        isLoadingRandom={isLoadingRandom}
+        // Home and End follow the scroll order, so they swap with "Newest first"
+        shortcuts={{ first: newestFirst ? 'End' : 'Home', random: 'R', latest: newestFirst ? 'Home' : 'End' }}
+      />
 
       {lightbox.isOpen && (
         <Lightbox
