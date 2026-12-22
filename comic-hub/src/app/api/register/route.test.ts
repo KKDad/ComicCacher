@@ -93,6 +93,14 @@ describe('POST /api/register', () => {
     expect(response.cookies.get('comic-hub-refresh')?.value).toBe('refresh-token');
   });
 
+  it('keeps the session past a browser restart, as signing in does by default', async () => {
+    const response = await POST(createRequest(validInput));
+    expect(response.cookies.get('comic-hub-remember')?.value).toBe('1');
+    for (const { maxAge } of response.cookies.getAll()) {
+      expect(maxAge).toBe(604800);
+    }
+  });
+
   it('returns user data on success', async () => {
     const request = createRequest(validInput);
     const response = await POST(request);

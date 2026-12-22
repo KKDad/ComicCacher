@@ -58,6 +58,14 @@ describe('POST /api/reset-password', () => {
     expect(response.cookies.get('comic-hub-jwt')?.httpOnly).toBe(true);
   });
 
+  it('keeps the session past a browser restart, as signing in does by default', async () => {
+    const response = await POST(createRequest(validInput));
+    expect(response.cookies.get('comic-hub-remember')?.value).toBe('1');
+    for (const { maxAge } of response.cookies.getAll()) {
+      expect(maxAge).toBe(604800);
+    }
+  });
+
   it('reports an expired link on GraphQL errors', async () => {
     vi.mocked(global.fetch).mockResolvedValue(
       new Response(JSON.stringify({ errors: [{ message: 'Password reset failed' }] })),

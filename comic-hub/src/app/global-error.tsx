@@ -25,7 +25,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <div style={{ maxWidth: 420, textAlign: 'center' }}>
           <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Something broke badly</h1>
           <p style={{ marginBottom: '1.5rem', opacity: 0.8 }}>
-            ComicCacher hit an error it couldn&apos;t recover from. Reload to try again.
+            Comics Hub hit an error it couldn&apos;t recover from. Reload to try again.
           </p>
           <button
             type="button"

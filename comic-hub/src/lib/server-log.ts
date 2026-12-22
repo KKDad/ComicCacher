@@ -48,16 +48,20 @@ function withRequestId(headers: HeadersInit | undefined, requestId: string): Hea
   return { ...headers, [REQUEST_ID_HEADER]: requestId };
 }
 
-// A timing line must never fail the call it measures: Next's console patching can throw outside a request scope
-function logTiming(line: string, ms: number) {
+/** Logs a line about an API call without ever failing it: Next's console patching can throw outside a request scope. */
+export function logSafely(level: 'log' | 'warn', line: string) {
   try {
-    if (ms >= slowFetchMs()) {
-      console.warn(`Slow request: ${line}`);
-    } else {
-      console.log(line);
-    }
+    console[level](line);
   } catch {
-    // Nothing to do: the call itself succeeded
+    // Nothing to do: the line is lost, the call isn't
+  }
+}
+
+function logTiming(line: string, ms: number) {
+  if (ms >= slowFetchMs()) {
+    logSafely('warn', `Slow request: ${line}`);
+  } else {
+    logSafely('log', line);
   }
 }
 
