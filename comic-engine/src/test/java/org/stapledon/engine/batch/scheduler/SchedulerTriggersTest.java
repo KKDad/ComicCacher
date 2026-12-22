@@ -47,6 +47,7 @@ import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.common.service.ValidationService;
 import org.stapledon.engine.batch.BackfillStateService;
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.BatchJobBaseConfig;
 import org.stapledon.engine.batch.ComicBackfillService;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
@@ -57,9 +58,11 @@ import org.stapledon.engine.health.SchedulerHealthCheck;
 import org.stapledon.engine.management.ComicAvatarService;
 import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.promotion.DevPromotionService;
+import org.stapledon.engine.source.CatalogDetailsService;
+import org.stapledon.engine.source.CatalogRefreshService;
 import org.stapledon.engine.source.CatalogThumbnailService;
-import org.stapledon.engine.source.SourceCatalogService;
 import org.stapledon.engine.source.SourceRegistry;
+import org.stapledon.engine.source.StartDetectionService;
 import org.stapledon.engine.storage.ImageMetadataRepository;
 import org.stapledon.metrics.service.MetricsArchiveService;
 
@@ -188,11 +191,13 @@ class SchedulerTriggersTest {
 
     private static ApplicationContextRunner jobContext() {
         List<String> keys = jobKeys().toList();
-        return withMocks(new ApplicationContextRunner(), AnalysisService.class, BackfillStateService.class, BatchJobLogService.class, CacheProperties.class,
-                CatalogThumbnailService.class, ComicAvatarService.class, ComicBackfillService.class, ComicConfigurationService.class, DevPromotionService.class,
-                ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class,
-                MetricsArchiveService.class, PlatformTransactionManager.class, RetrievalStatusService.class, SchedulerStateService.class, SourceCatalogService.class,
-                SourceRegistry.class, StripDownloadService.class, StripTextMigrationService.class, ValidationService.class)
+        return withMocks(new ApplicationContextRunner(), AnalysisService.class, BackfillStateService.class, BatchExecutionHistory.class,
+                BatchJobLogService.class, CacheProperties.class, CatalogDetailsService.class, CatalogRefreshService.class,
+                CatalogThumbnailService.class, ComicAvatarService.class, ComicBackfillService.class, ComicConfigurationService.class,
+                DevPromotionService.class, ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class,
+                MetricsArchiveService.class, PlatformTransactionManager.class, RetrievalStatusService.class, SchedulerStateService.class,
+                SourceRegistry.class, StartDetectionService.class, StripDownloadService.class, StripTextMigrationService.class,
+                ValidationService.class)
                 .withBean(Clock.class, Clock::systemUTC)
                 .withConfiguration(AutoConfigurations.of(TaskSchedulingAutoConfiguration.class))
                 .withUserConfiguration(JobConfigurations.class)

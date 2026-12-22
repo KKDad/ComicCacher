@@ -21,29 +21,35 @@ import java.util.List;
 import java.util.Optional;
 
 import org.stapledon.engine.batch.config.SourceCatalogJobConfig;
+import org.stapledon.engine.source.CatalogDetailsService;
+import org.stapledon.engine.source.CatalogRefreshService;
+import org.stapledon.engine.source.CatalogRefreshService.RefreshResult;
+import org.stapledon.engine.source.CatalogRefreshService.RefreshStatus;
 import org.stapledon.engine.source.CatalogThumbnailService;
 import org.stapledon.engine.source.ComicSource;
 import org.stapledon.engine.source.SourceCatalog;
-import org.stapledon.engine.source.SourceCatalogService;
-import org.stapledon.engine.source.SourceCatalogService.RefreshResult;
-import org.stapledon.engine.source.SourceCatalogService.RefreshStatus;
 import org.stapledon.engine.source.SourceRegistry;
+import org.stapledon.engine.source.StartDetectionService;
 
 class SourceCatalogJobConfigTest {
 
     private SourceRegistry registry;
-    private SourceCatalogService catalogService;
+    private CatalogRefreshService refreshes;
+    private StartDetectionService startDetection;
+    private CatalogDetailsService details;
     private CatalogThumbnailService thumbnails;
     private SourceCatalogJobConfig config;
 
     @BeforeEach
     void setUp() {
         registry = mock(SourceRegistry.class);
-        catalogService = mock(SourceCatalogService.class);
+        refreshes = mock(CatalogRefreshService.class);
+        startDetection = mock(StartDetectionService.class);
+        details = mock(CatalogDetailsService.class);
         thumbnails = mock(CatalogThumbnailService.class);
         List<ComicSource> sources = List.of(source("alpha"), source("beta"));
         when(registry.all()).thenReturn(sources);
-        config = new SourceCatalogJobConfig(registry, catalogService, thumbnails);
+        config = new SourceCatalogJobConfig(registry, refreshes, startDetection, details, thumbnails);
         setField(config, "maxAgeDays", 7);
         setField(config, "startDetectPerRun", 5);
         setField(config, "thumbnailMaxAgeDays", 30);
@@ -68,16 +74,16 @@ class SourceCatalogJobConfigTest {
 
     @Test
     void refreshesOnlyDueCatalogs() throws Exception {
-        when(catalogService.isStale("alpha", Duration.ofDays(7))).thenReturn(true);
-        when(catalogService.isStale("beta", Duration.ofDays(7))).thenReturn(false);
-        when(catalogService.refresh("alpha")).thenReturn(refreshed());
+        when(refreshes.isStale("alpha", Duration.ofDays(7))).thenReturn(true);
+        when(refreshes.isStale("beta", Duration.ofDays(7))).thenReturn(false);
+        when(refreshes.refresh("alpha")).thenReturn(refreshed());
 
         assertThat(run(config.sourceCatalogTasklet(null, null))).isEqualTo(RepeatStatus.FINISHED);
 
-        verify(catalogService).refresh("alpha");
-        verify(catalogService, never()).refresh("beta");
-        verify(catalogService).detectMissingStarts(5);
-        verify(catalogService).fetchDueDetails(100);
+        verify(refreshes).refresh("alpha");
+        verify(refreshes, never()).refresh("beta");
+        verify(startDetection).detectMissingStarts(5);
+        verify(details).fetchDueDetails(100);
         verify(thumbnails).purge(Duration.ofDays(30));
         verify(thumbnails).prefetchDue(50);
     }
@@ -86,32 +92,32 @@ class SourceCatalogJobConfigTest {
     void aScheduledRunIsDueForACatalogOrForBackgroundWork() {
         assertThat(config.anyWorkDue()).isFalse();
 
-        when(catalogService.hasDueBackgroundWork()).thenReturn(true);
+        when(details.hasDueBackgroundWork()).thenReturn(true);
         assertThat(config.anyWorkDue()).isTrue();
 
-        when(catalogService.hasDueBackgroundWork()).thenReturn(false);
-        when(catalogService.isStale("beta", Duration.ofDays(7))).thenReturn(true);
+        when(details.hasDueBackgroundWork()).thenReturn(false);
+        when(refreshes.isStale("beta", Duration.ofDays(7))).thenReturn(true);
         assertThat(config.anyWorkDue()).isTrue();
     }
 
     @Test
     void forceRefreshesTheNamedSourceOnly() throws Exception {
-        when(catalogService.refresh("beta")).thenReturn(refreshed());
+        when(refreshes.refresh("beta")).thenReturn(refreshed());
 
         run(config.sourceCatalogTasklet("beta", "true"));
 
-        verify(catalogService).refresh("beta");
-        verify(catalogService, never()).refresh("alpha");
-        verify(catalogService, never()).isStale(anyString(), any());
+        verify(refreshes).refresh("beta");
+        verify(refreshes, never()).refresh("alpha");
+        verify(refreshes, never()).isStale(anyString(), any());
     }
 
     @Test
     void aFailedRefreshFailsTheStepAfterTheRest() {
-        when(catalogService.refresh(anyString())).thenReturn(new RefreshResult(RefreshStatus.FAILED, null, "HTTP 503"));
+        when(refreshes.refresh(anyString())).thenReturn(new RefreshResult(RefreshStatus.FAILED, null, "HTTP 503"));
 
         assertThatThrownBy(() -> run(config.sourceCatalogTasklet("ALL", "true"))).isInstanceOf(IllegalStateException.class);
-        verify(catalogService).refresh("alpha");
-        verify(catalogService).refresh("beta");
-        verify(catalogService).detectMissingStarts(anyInt());
+        verify(refreshes).refresh("alpha");
+        verify(refreshes).refresh("beta");
+        verify(startDetection).detectMissingStarts(anyInt());
     }
 }

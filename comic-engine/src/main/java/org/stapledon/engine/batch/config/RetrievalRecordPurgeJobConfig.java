@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.stapledon.common.service.RetrievalStatusService;
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.logging.BatchJobLogService;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
@@ -58,8 +59,8 @@ public class RetrievalRecordPurgeJobConfig {
      * Scheduler for RetrievalRecordPurgeJob - runs daily at configured cron time. Triggered by SchedulerTriggers component.
      */
     @Bean
-    public DailyJobScheduler retrievalRecordPurgeJobScheduler(@Qualifier("retrievalRecordPurgeJob") Job retrievalRecordPurgeJob, JobOperator jobOperator, JsonBatchExecutionTracker tracker) {
-        return new DailyJobScheduler(retrievalRecordPurgeJob, cronExpression, timezone, jobOperator, tracker,
+    public DailyJobScheduler retrievalRecordPurgeJobScheduler(@Qualifier("retrievalRecordPurgeJob") Job retrievalRecordPurgeJob, JobOperator jobOperator, BatchExecutionHistory history) {
+        return new DailyJobScheduler(retrievalRecordPurgeJob, cronExpression, timezone, jobOperator, history,
                 "Purges old retrieval records and batch log files beyond the retention window", PURGE_PARAMETERS);
     }
 

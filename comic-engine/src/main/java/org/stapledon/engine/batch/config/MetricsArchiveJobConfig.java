@@ -20,6 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import java.time.Clock;
 import java.time.LocalDate;
 
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
 import org.stapledon.metrics.service.MetricsArchiveService;
@@ -46,8 +47,8 @@ public class MetricsArchiveJobConfig {
      * Scheduler for MetricsArchiveJob - runs daily at configured cron time. Triggered by SchedulerTriggers component.
      */
     @Bean
-    public DailyJobScheduler metricsArchiveJobScheduler(@Qualifier("metricsArchiveJob") Job metricsArchiveJob, JobOperator jobOperator, JsonBatchExecutionTracker tracker) {
-        return new DailyJobScheduler(metricsArchiveJob, cronExpression, timezone, jobOperator, tracker, "Archives access and storage metrics to persistent storage");
+    public DailyJobScheduler metricsArchiveJobScheduler(@Qualifier("metricsArchiveJob") Job metricsArchiveJob, JobOperator jobOperator, BatchExecutionHistory history) {
+        return new DailyJobScheduler(metricsArchiveJob, cronExpression, timezone, jobOperator, history, "Archives access and storage metrics to persistent storage");
     }
 
     /**

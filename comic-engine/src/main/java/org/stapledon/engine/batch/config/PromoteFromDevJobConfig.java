@@ -20,6 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import java.util.List;
 
+import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.CatchUpWeight;
 import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
@@ -62,12 +63,12 @@ public class PromoteFromDevJobConfig {
     @Bean
     @CatchUpWeight(-10)
     public DailyJobScheduler promoteFromDevJobScheduler(@Qualifier("promoteFromDevJob") Job promoteFromDevJob, JobOperator jobOperator,
-            JsonBatchExecutionTracker tracker) {
+            BatchExecutionHistory history) {
         List<JobParameterDefinition> parameters = List.of(
                 new JobParameterDefinition("days", "Days back, including today", "INTEGER", false, String.valueOf(defaultDays), null),
                 new JobParameterDefinition("source", "Source Filter", "ENUM", false, "ALL", sourceRegistry.jobSourceOptions()),
                 new JobParameterDefinition("comic", "Comic ID (blank for all)", "INTEGER", false, null, null));
-        DailyJobScheduler scheduler = new DailyJobScheduler(promoteFromDevJob, cronExpression, timezone, jobOperator, tracker,
+        DailyJobScheduler scheduler = new DailyJobScheduler(promoteFromDevJob, cronExpression, timezone, jobOperator, history,
                 "Copies the strips dev already downloaded that this instance is missing", parameters);
         scheduler.setPrecondition(promotionService::isConfigured, "promotion isn't configured (comics.promotion.source-url and token)");
         return scheduler;

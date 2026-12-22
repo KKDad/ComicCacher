@@ -1,7 +1,9 @@
 package org.stapledon.engine.source;
 
 import java.time.DayOfWeek;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -40,6 +42,18 @@ public interface ComicSource {
      * match configured comics to catalog entries.
      */
     String identifierFor(ComicItem comic);
+
+    /** The comics in {@code comics} that come from this source. */
+    default List<ComicItem> comicsIn(List<ComicItem> comics) {
+        return comics.stream().filter(comic -> id().equals(comic.getSource())).toList();
+    }
+
+    /** The comics in {@code comics} that come from this source, by {@link #identifierFor identifier}. The first one wins when two share an identifier. */
+    default Map<String, ComicItem> comicsByIdentifier(List<ComicItem> comics) {
+        Map<String, ComicItem> byIdentifier = new HashMap<>();
+        comicsIn(comics).forEach(comic -> byIdentifier.putIfAbsent(identifierFor(comic), comic));
+        return byIdentifier;
+    }
 
     /** A link to the comic's page at the source, for people. */
     String comicPageUrl(String identifier);

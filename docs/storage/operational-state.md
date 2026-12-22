@@ -6,7 +6,7 @@ Six JSON files and the daily metrics snapshots track runtime state, job history 
 
 | File | Purpose | Module | Responsible Class | Atomic Write |
 |:---|:---|:---|:---|:---|
-| `batch-executions.json` | Spring Batch job execution history | `comic-engine` | `JsonBatchExecutionTracker` | Yes |
+| `batch-executions.json` | Spring Batch job execution history | `comic-engine` | `BatchExecutionHistory` | Yes |
 | `retrieval-status.json` | Comic retrieval attempt records | `comic-engine` | `JsonRetrievalStatusRepository` | Yes |
 | `scheduler-state.json` | Scheduler pause/resume state | `comic-engine` | `SchedulerStateService` | Yes |
 | `backfill-state.json` | What the comic backfill learned: given-up dates, history horizons, daily attempt counts | `comic-engine` | `BackfillStateService` | Yes |
@@ -417,7 +417,7 @@ Every source's catalog as `SourceCatalogJob` last read it. Created by the first 
 
 | File | Module |
 |:---|:---|
-| `JsonBatchExecutionTracker.java` | `comic-engine` |
+| `BatchExecutionHistory.java` (written through `JsonBatchExecutionTracker.java`) | `comic-engine` |
 | `BatchExecutionSummary.java` / `BatchStepSummary.java` | `comic-engine` |
 | `JsonRetrievalStatusRepository.java` | `comic-engine` |
 | `ComicRetrievalRecord.java` / `ComicRetrievalRecordStorage.java` | `comic-common` |

@@ -69,6 +69,9 @@ class FileSystemComicStorageFacadeTest {
     @Mock
     private ComicIndexService comicIndexService;
 
+    @Mock
+    private StripNumberIndexService stripNumberIndexService;
+
     private FileSystemComicStorageFacade storageFacade;
     private File cacheRoot;
     private static final int COMIC_ID = 42;
@@ -86,7 +89,7 @@ class FileSystemComicStorageFacadeTest {
 
         storageFacade = new FileSystemComicStorageFacade(cacheProperties, imageValidationService,
                 duplicateValidationService, duplicateHashCacheService, imageAnalysisService, imageMetadataRepository,
-                comicIndexService);
+                comicIndexService, stripNumberIndexService);
 
         // Create test directory structure
         createTestDirectoryStructure();
@@ -325,6 +328,7 @@ class FileSystemComicStorageFacadeTest {
         assertThat(comicDir).doesNotExist();
         assertThat(new File(cacheRoot, "tmp")).isEmptyDirectory();
         verify(comicIndexService).invalidateCache(COMIC_ID);
+        verify(stripNumberIndexService).invalidateCache(COMIC_ID);
         verify(duplicateHashCacheService).invalidateCache(COMIC_ID);
     }
 
@@ -333,6 +337,7 @@ class FileSystemComicStorageFacadeTest {
         assertThat(storageFacade.deleteComic(new ComicIdentifier(7, "NeverDownloaded"))).isTrue();
 
         verify(comicIndexService).invalidateCache(7);
+        verify(stripNumberIndexService).invalidateCache(7);
         verify(duplicateHashCacheService).invalidateCache(7);
     }
 
@@ -346,6 +351,7 @@ class FileSystemComicStorageFacadeTest {
         assertThat(tempDir.resolve(COMIC_NAME_PARSED).resolve("avatar.png")).exists();
         assertThat(tempDir.resolve(COMIC_NAME_PARSED).resolve(YEAR_2023).toFile().list((_, name) -> name.endsWith(".png"))).hasSize(3);
         verify(comicIndexService, never()).invalidateCache(anyInt());
+        verify(stripNumberIndexService, never()).invalidateCache(anyInt());
     }
 
     private ImageMetadata createTestMetadata() {
