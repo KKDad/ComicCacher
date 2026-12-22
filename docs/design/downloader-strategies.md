@@ -92,6 +92,11 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class SmbcDownloaderStrategy {
+        +downloadStrip(request) DownloadedStrip
+        +downloadAvatarImage(...) byte[]
+    }
+
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
     ComicDownloaderStrategy <|.. AbstractComicDownloaderStrategy
@@ -104,6 +109,7 @@ classDiagram
     AbstractDailyDownloaderStrategy <|-- KevinAndKellDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- PennyArcadeDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- CyanideAndHappinessDownloaderStrategy
+    AbstractDailyDownloaderStrategy <|-- SmbcDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- FreefallDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- QuestionableContentDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
@@ -118,7 +124,7 @@ Comics fall into two categories based on how they are addressed:
 Date-based comics publish one strip per calendar date. The download request carries a `LocalDate` and the strategy builds a URL from it (e.g., `gocomics.com/{slug}/2026/03/22/`). Backfill walks a date range.
 
 **Interface:** `DailyComicDownloaderStrategy`
-**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade, Cyanide & Happiness
+**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade, Cyanide & Happiness, SMBC
 
 ### Indexed Comics
 
@@ -176,6 +182,7 @@ A strip with no image, or an invalid one, is `UNAVAILABLE` too. A failed result 
 | Kevin and Kell | — | — (only the image is fetched) |
 | Penny Arcade | — | — (the page has none) |
 | Questionable Content | — | — |
+| SMBC | — | The image's title |
 | xkcd | The JSON's `transcript`, which only older strips fill | The JSON's `alt` |
 
 ### AbstractDailyDownloaderStrategy
@@ -271,6 +278,7 @@ Additional facade methods for indexed comics:
 | `questionablecontent` | `QuestionableContentDownloaderStrategy` | Indexed | Jsoup | `img#strip` on the strip's page |
 | `pennyarcade` | `PennyArcadeDownloaderStrategy` | Daily | Jsoup | `og:image` on the date's page |
 | `cyanideandhappiness` | `CyanideAndHappinessDownloaderStrategy` | Daily | Jsoup | Image file named by the archive on `/comics` |
+| `smbc` | `SmbcDownloaderStrategy` | Daily | Jsoup | `img#cc-comic` on the page the archive names |
 
 ### FreefallDownloaderStrategy Details
 
@@ -311,6 +319,15 @@ Freefall is the first indexed comic source. Notable implementation details:
 - **Same day:** a date with two strips gets the later one. A few early entries are Flash animations, which fail image validation (`UNAVAILABLE`).
 - **First strip:** 2005-01-26.
 - **Avatar:** the site's 180×180 touch icon.
+
+### SmbcDownloaderStrategy Details
+
+- **Archive:** older strips are at their date and newer ones at a title, so `https://www.smbc-comics.com/comic/archive` (every strip's date and page) says where a date's strip is. The site answers that page with HTTP 500 and the whole list, so 500 is accepted there; a list with no strips is an error. It is reused for `remember-archive-minutes`.
+- **Image:** `img#cc-comic`; its `title` is the hover text, stored as alt text. The bonus panel is not downloaded.
+- **Guard:** the page's "Posted" date must be the requested date, else nothing is stored (`UNAVAILABLE`) and the remembered archive is dropped.
+- **Same day:** a date with two strips gets the later one.
+- **First strip:** 2002-09-05.
+- **Avatar:** the site's mobile logo.
 
 ### XkcdDownloaderStrategy Details
 

@@ -121,6 +121,7 @@ graph TD
     DF --> KK[KevinAndKellDownloaderStrategy\nDaily]
     DF --> PA[PennyArcadeDownloaderStrategy\nDaily]
     DF --> CH[CyanideAndHappinessDownloaderStrategy\nDaily]
+    DF --> SM[SmbcDownloaderStrategy\nDaily]
     SF --> IV[ImageValidationService]
     SF --> DV[DuplicateImageValidationService]
     SF --> IA[ImageAnalysisService]
