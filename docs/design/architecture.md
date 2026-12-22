@@ -124,6 +124,7 @@ graph TD
     DF --> SM[SmbcDownloaderStrategy\nDaily]
     DF --> WL[WildeLifeDownloaderStrategy\nIndexed]
     DF --> GWS[GirlsWithSlingshotsDownloaderStrategy\nIndexed]
+    DF --> CAD[CtrlAltDelDownloaderStrategy\nDaily]
     SF --> IV[ImageValidationService]
     SF --> DV[DuplicateImageValidationService]
     SF --> IA[ImageAnalysisService]

@@ -15,6 +15,7 @@ classDiagram
     class DailyComicDownloaderStrategy {
         <<interface>>
         +downloadComic(request) ComicDownloadResult
+        +releaseDelayDays() int
     }
 
     class IndexedComicDownloaderStrategy {
@@ -109,6 +110,11 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class CtrlAltDelDownloaderStrategy {
+        +downloadStrip(request) DownloadedStrip
+        +downloadAvatarImage(...) byte[]
+    }
+
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
     ComicDownloaderStrategy <|.. AbstractComicDownloaderStrategy
@@ -122,6 +128,7 @@ classDiagram
     AbstractDailyDownloaderStrategy <|-- PennyArcadeDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- CyanideAndHappinessDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- SmbcDownloaderStrategy
+    AbstractDailyDownloaderStrategy <|-- CtrlAltDelDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- FreefallDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- QuestionableContentDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
@@ -138,7 +145,7 @@ Comics fall into two categories based on how they are addressed:
 Date-based comics publish one strip per calendar date. The download request carries a `LocalDate` and the strategy builds a URL from it (e.g., `gocomics.com/{slug}/2026/03/22/`). Backfill walks a date range.
 
 **Interface:** `DailyComicDownloaderStrategy`
-**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade, Cyanide & Happiness, SMBC
+**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade, Cyanide & Happiness, SMBC, Ctrl+Alt+Del
 
 ### Indexed Comics
 
@@ -191,6 +198,7 @@ A strip with no image, or an invalid one, is `UNAVAILABLE` too. A failed result 
 |--------|------------|----------|
 | GoComics | — | — (the page data has none) |
 | Comics Kingdom | — | — (the page has none) |
+| Ctrl+Alt+Del | — | — (the page has none) |
 | Cyanide & Happiness | — | — (the archive has none) |
 | Freefall | From the page | — |
 | Girls with Slingshots | — | The image's title, unless it is just the file name |
@@ -297,6 +305,7 @@ Additional facade methods for indexed comics:
 | `smbc` | `SmbcDownloaderStrategy` | Daily | Jsoup | `img#cc-comic` on the page the archive names |
 | `wildelife` | `WildeLifeDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the page the archive names |
 | `girlswithslingshots` | `GirlsWithSlingshotsDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the strip's page |
+| `ctrlaltdel` | `CtrlAltDelDownloaderStrategy` | Daily | Jsoup | The page's `/comic-image/` image |
 
 ### FreefallDownloaderStrategy Details
 
@@ -368,6 +377,15 @@ Both sites run on the ComicControl CMS, and `ComicControlPages` reads their page
 - **Date:** the page's "Posted" date. A date with two strips keeps the one stored first.
 - **Text:** `img#cc-comic`'s `title` as alt text, except where it only names the file (`GWS500`).
 - **Avatar:** the site's header logo.
+
+### CtrlAltDelDownloaderStrategy Details
+
+- **Early access:** patrons get each strip months before it is free (126 to 186 days in December 2026). Only strips the site marks `unlocked` are downloaded; a locked one is `UNAVAILABLE` without its page being requested. A strip is filed under the date the site shows for it, not the day it was freed.
+- **Release delay:** `releaseDelayDays()` is 190, so the daily download doesn't ask for newer dates and the health report doesn't expect them. The backfill fetches freed strips: its `recent-days` (210) covers the delay, so locked dates are retried instead of counting towards the history horizon.
+- **Archive:** `/comic/?comic_month=yyyyMM` lists a month's strips with their date, page and lock state. Each month is reused for `remember-archive-minutes`.
+- **Image:** the page's `/comic-image/` image. The page's shown date must be the requested one.
+- **Schedule:** Monday, Wednesday and Friday, from 2002-10-23. Strips on other days (some Saturdays in the early years) are skipped.
+- **Avatar:** the site's touch icon.
 
 ### XkcdDownloaderStrategy Details
 

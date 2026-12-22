@@ -38,6 +38,11 @@ public interface DownloaderFacade {
     boolean isIndexedSource(String source);
 
     /**
+     * The source's {@link DailyComicDownloaderStrategy#releaseDelayDays()}; zero for any other source.
+     */
+    int releaseDelayDays(String source);
+
+    /**
      * Registers a new comic downloader strategy for a specific source.
      */
     void registerDownloaderStrategy(String source, ComicDownloaderStrategy strategy);

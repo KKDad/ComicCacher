@@ -19,7 +19,7 @@ import java.util.Optional;
 final class StripArchive<T> {
 
     /**
-     * Reads the list from the source.
+     * Reads the list from the source, throwing when the page isn't the list expected.
      */
     @FunctionalInterface
     interface Reader<T> {
@@ -47,7 +47,7 @@ final class StripArchive<T> {
     /**
      * What the list says about {@code date}, reading the list first when the remembered one is too old to answer.
      *
-     * @throws IOException if the list can't be read, or lists nothing (the page's layout has likely changed)
+     * @throws IOException if the list can't be read
      */
     synchronized Optional<T> find(LocalDate date) throws IOException {
         return Optional.ofNullable(entries(date).get(date));
@@ -63,13 +63,9 @@ final class StripArchive<T> {
             log.info("Using the {} archive read {} minute(s) ago ({} dates) for {}", name, Duration.between(readAt, clock.instant()).toMinutes(), entries.size(),
                     date);
         } else {
-            NavigableMap<LocalDate, T> read = reader.read();
-            if (read.isEmpty()) {
-                throw new IOException("The " + name + " archive lists no strips");
-            }
-            entries = read;
+            entries = reader.read();
             readAt = clock.instant();
-            log.info("Read the {} archive for {}: {} dates from {} to {}", name, date, read.size(), read.firstKey(), read.lastKey());
+            log.info("Read the {} archive for {}: {} dates", name, date, entries.size());
         }
         return entries;
     }
@@ -87,6 +83,7 @@ final class StripArchive<T> {
     private boolean isUsableFor(LocalDate date) {
         return entries != null
                 && clock.instant().isBefore(readAt.plus(maxAge))
-                && !date.isAfter(entries.lastKey());
+                // An empty list is only ever a whole period with nothing in it
+                && (entries.isEmpty() || !date.isAfter(entries.lastKey()));
     }
 }

@@ -132,6 +132,15 @@ class WildeLifeDownloaderStrategyTest {
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.ERROR);
     }
 
+    @Test
+    void reportsAnArchiveListingNothingAsAnError() {
+        strategy.archive = "<title>Something else</title>";
+
+        ComicDownloadResult result = strategy.downloadStrip(COMIC, 1);
+
+        assertThat(result.getFailureKind()).isEqualTo(FailureKind.ERROR);
+    }
+
     private void validImage() {
         when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 900, 1300, IMAGE.length));
     }
@@ -145,6 +154,7 @@ class WildeLifeDownloaderStrategyTest {
 
         private final List<String> urls = new ArrayList<>();
         private String html;
+        private String archive = ARCHIVE;
 
         StubbedStrategy(InspectorService webInspector, ValidationService imageValidationService, UserAgentService userAgentService,
                 SourceThrottleService throttleService, DownloaderProperties properties, Clock clock) {
@@ -154,7 +164,7 @@ class WildeLifeDownloaderStrategyTest {
         @Override
         Document fetchPage(String url) throws IOException {
             urls.add(url);
-            return Jsoup.parse(url.equals(ARCHIVE_URL) ? ARCHIVE : html, url);
+            return Jsoup.parse(url.equals(ARCHIVE_URL) ? archive : html, url);
         }
 
         @Override

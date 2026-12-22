@@ -142,6 +142,20 @@ class StripDownloadServiceTest {
         verify(downloaderFacade, times(downloaded ? 1 : 0)).downloadComic(any());
     }
 
+    @ParameterizedTest(name = "held back {0} days, {1} days old: asked for = {2}")
+    @CsvSource({"0, 0, true", "190, 0, false", "190, 189, false", "190, 190, true"})
+    void updateComicsForDateSkipsDatesTheSourceStillHoldsBack(int releaseDelay, int age, boolean downloaded) {
+        LocalDate date = LocalDate.now().minusDays(age);
+        when(downloaderFacade.releaseDelayDays(any())).thenReturn(releaseDelay);
+        if (downloaded) {
+            when(downloaderFacade.downloadComic(any())).thenAnswer(invocation -> ComicDownloadResult.failure(invocation.getArgument(0), "HTTP 503"));
+        }
+
+        service.updateComicsForDate(date, null);
+
+        verify(downloaderFacade, times(downloaded ? 1 : 0)).downloadComic(any());
+    }
+
     @Test
     void updateComicsForDateStopsASourceAfterThreeBlockedInARow() {
         LocalDate date = LocalDate.of(2026, 10, 8);

@@ -3,6 +3,7 @@ package org.stapledon.engine.downloader;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -32,12 +33,17 @@ final class ComicControlPages {
 
     /**
      * The archive page's strip pages by date. A date with two strips gets the later one.
+     *
+     * @throws IOException if it lists none (the page's layout has likely changed)
      */
-    static NavigableMap<LocalDate, String> stripPages(Document archive, String baseUrl) {
+    static NavigableMap<LocalDate, String> stripPages(Document archive, String baseUrl) throws IOException {
         NavigableMap<LocalDate, String> pages = new TreeMap<>();
         // Listed oldest first, so a later strip of the same day replaces an earlier one
         for (Element option : archive.select("option[value^=comic/]")) {
             siteDate(option.text()).ifPresent(date -> pages.put(date, baseUrl + "/" + option.attr("value")));
+        }
+        if (pages.isEmpty()) {
+            throw new IOException("No strips listed on " + archive.location());
         }
         return pages;
     }

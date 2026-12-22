@@ -73,16 +73,17 @@ public class RetrievalHealthService {
     }
 
     /**
-     * When a comic is expected to have a strip: active, dated (not numbered), on a publication day, and not before its first
-     * strip on disk.
+     * When a comic is expected to have a strip: active, dated (not numbered), on a publication day, not before its first
+     * strip on disk, and not after {@code lastReleased}, when its source holds newer strips back (null otherwise).
      */
-    record Schedule(boolean active, boolean indexed, List<DayOfWeek> publicationDays, LocalDate firstStrip) {
+    record Schedule(boolean active, boolean indexed, List<DayOfWeek> publicationDays, LocalDate firstStrip, LocalDate lastReleased) {
         boolean publishesOn(LocalDate date) {
             return publicationDays == null || publicationDays.isEmpty() || publicationDays.contains(date.getDayOfWeek());
         }
 
         boolean expects(LocalDate date) {
-            return active && !indexed && (firstStrip == null || !date.isBefore(firstStrip)) && publishesOn(date);
+            return active && !indexed && (firstStrip == null || !date.isBefore(firstStrip)) && (lastReleased == null || !date.isAfter(lastReleased))
+                    && publishesOn(date);
         }
     }
 
@@ -153,7 +154,9 @@ public class RetrievalHealthService {
         boolean indexed = comic.getSource() != null && downloaderFacade.isIndexedSource(comic.getSource());
         LocalDate firstStrip = available.isEmpty() ? null : available.getFirst();
         LocalDate newest = available.isEmpty() ? null : available.getLast();
-        Schedule schedule = new Schedule(comic.isActive(), indexed, comic.getPublicationDays(), firstStrip);
+        int releaseDelay = comic.getSource() != null ? downloaderFacade.releaseDelayDays(comic.getSource()) : 0;
+        LocalDate lastReleased = releaseDelay > 0 ? today.minusDays(releaseDelay) : null;
+        Schedule schedule = new Schedule(comic.isActive(), indexed, comic.getPublicationDays(), firstStrip, lastReleased);
 
         Set<LocalDate> onDisk = new HashSet<>();
         for (int i = available.size() - 1; i >= 0 && !available.get(i).isBefore(from); i--) {
@@ -228,6 +231,9 @@ public class RetrievalHealthService {
             return null;
         }
         LocalDate date = runFinishedToday ? today : today.minusDays(1);
+        if (schedule.lastReleased() != null && date.isAfter(schedule.lastReleased())) {
+            date = schedule.lastReleased();
+        }
         for (int i = 0; i < 7; i++, date = date.minusDays(1)) {
             if (schedule.publishesOn(date)) {
                 return schedule.firstStrip() != null && date.isBefore(schedule.firstStrip()) ? null : date;

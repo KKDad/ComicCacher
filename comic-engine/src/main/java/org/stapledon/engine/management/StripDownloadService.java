@@ -219,6 +219,12 @@ public class StripDownloadService {
             log.info("Skipping comic '{}' - not published on {} (publishes: {})", comic.getName(), dayOfWeek, comic.getPublicationDays());
             return false;
         }
+        int releaseDelay = downloaderFacade.releaseDelayDays(comic.getSource());
+        if (releaseDelay > 0 && date.isAfter(LocalDate.now(clock).minusDays(releaseDelay))) {
+            log.info("Skipping comic '{}' for {} - its source may hold strips back for {} days; the backfill fetches them once free",
+                    comic.getName(), date, releaseDelay);
+            return false;
+        }
         if (storageFacade.comicStripExists(ComicIdentifier.from(comic), date)) {
             log.info("Skipping comic '{}' for {} - already cached", comic.getName(), date);
             return false;
