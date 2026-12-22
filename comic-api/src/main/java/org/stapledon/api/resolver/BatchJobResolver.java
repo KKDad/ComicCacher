@@ -236,7 +236,7 @@ public class BatchJobResolver {
     @PreAuthorize("hasRole('ADMIN')")
     @SuppressWarnings("unchecked")
     public TriggerBatchJobPayload triggerJob(@Argument String jobName, @Argument Map<String, Object> parameters) {
-        log.info("GraphQL: Triggering {} with parameters {}", jobName, parameters);
+        log.info("AUDIT job trigger requested: job={}, parameters={}", jobName, parameters);
 
         Optional<DailyJobScheduler> schedulerOpt = schedulers.stream()
                 .filter(s -> s.getJobName().equals(jobName))
@@ -275,8 +275,6 @@ public class BatchJobResolver {
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ToggleJobSchedulerPayload toggleJobScheduler(@Argument String jobName, @Argument boolean paused) {
-        log.info("GraphQL: {} job {}", paused ? "Pausing" : "Resuming", jobName);
-
         Optional<DailyJobScheduler> schedulerOpt = schedulers.stream()
                 .filter(s -> s.getJobName().equals(jobName))
                 .findFirst();
@@ -287,6 +285,7 @@ public class BatchJobResolver {
 
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         schedulerStateService.setPaused(jobName, paused, username);
+        log.info("AUDIT job scheduler changed: job={}, paused={}", jobName, paused);
 
         return new ToggleJobSchedulerPayload(mapSchedulerInfo(schedulerOpt.get()), List.of());
     }

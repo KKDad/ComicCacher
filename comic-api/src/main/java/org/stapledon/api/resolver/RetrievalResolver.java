@@ -139,8 +139,8 @@ public class RetrievalResolver {
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public DeleteRetrievalRecordPayload deleteRetrievalRecord(@Argument String id) {
-        log.info("Deleting retrieval record: id={}", id);
         boolean deleted = retrievalStatusService.deleteRetrievalRecord(id);
+        log.info("AUDIT retrieval record delete: id={}, deleted={}", id, deleted);
         return new DeleteRetrievalRecordPayload(deleted, List.of());
     }
 
@@ -151,8 +151,8 @@ public class RetrievalResolver {
     @PreAuthorize("hasRole('ADMIN')")
     public PurgeRetrievalRecordsPayload purgeRetrievalRecords(@Argument Integer daysToKeep) {
         int days = Optional.ofNullable(daysToKeep).orElse(7);
-        log.info("Purging retrieval records older than {} days", days);
         int purged = retrievalStatusService.purgeOldRecords(days);
+        log.info("AUDIT retrieval records purged: olderThanDays={}, purged={}", days, purged);
         return new PurgeRetrievalRecordsPayload(purged, List.of());
     }
 
