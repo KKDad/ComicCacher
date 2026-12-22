@@ -121,8 +121,6 @@
   - robots.txt: `Crawl-delay: 10`
 - **Schlock Mercenary** — https://www.schlockmercenary.com. Science fiction, daily from 2000-06-12 until it ended in July 2020
   - One page per date (`/{yyyy-MM-dd}`). The archive never grows, so it needs one full backfill and no daily download (see "Backfill single-comic sources quickly, then stop")
-- **Wilde Life** — https://www.wildelifecomic.com. Supernatural slice of life
-  - Numbered pages (`/comic/1687`), like xkcd
 - **Girls with Slingshots** — https://www.girlswithslingshots.com. Slice of life. The story ended in 2015, and the site is posting it again with new comments
   - Pages are at a title that includes the number (`/comic/gws-chaser-1061`). Decide whether to take the original run, the repeats or both
 - **ArcaMax** — https://www.arcamax.com/comics. A syndicate site with about 95 comics, including Garfield, Beetle Bailey and The Family Circus. Can be a 3rd source for as backup for images from oComics or Comics Kingdom.

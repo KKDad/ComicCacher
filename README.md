@@ -65,6 +65,7 @@ Reading a four-panel strip online usually means autoplay video, cookie banners, 
 | [Penny Arcade](https://www.penny-arcade.com/comic) | 1 |
 | [Cyanide & Happiness](https://explosm.net) | 1 |
 | [Saturday Morning Breakfast Cereal](https://www.smbc-comics.com) | 1 |
+| [Wilde Life](https://www.wildelifecomic.com) | 1 |
 
 Adding a source means writing a downloader strategy; see [downloader strategies](docs/design/downloader-strategies.md).
 

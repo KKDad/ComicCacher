@@ -129,6 +129,12 @@ class SmbcDownloaderStrategyTest {
         assertThat(result.getHttpStatus()).isEqualTo(404);
     }
 
+    @ParameterizedTest
+    @CsvSource({"200, true", "500, true", "403, false", "404, false", "429, false"})
+    void acceptsTheErrorStatusItsArchiveComesWith(int status, boolean usable) {
+        assertThat(strategy.archiveStatusIsUsable(status)).isEqualTo(usable);
+    }
+
     private static String stripPage(String posted) {
         return "<img title=\"Hover text\" src=\"https://www.smbc-comics.com/comics/old strip.gif\" id=\"cc-comic\" />"
                 + "<div class=\"cc-publishtime\">Posted " + posted + " at 12:00 am</div>";
