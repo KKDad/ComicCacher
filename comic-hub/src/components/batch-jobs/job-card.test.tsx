@@ -223,28 +223,28 @@ describe('JobCard', () => {
     const { container } = renderWithProviders(
       <JobCard scheduler={createScheduler()} recentExecutions={[createExecution()]} />,
     );
-    expect(container.querySelector('.border-l-green-500')).toBeInTheDocument();
+    expect(container.querySelector('.border-l-success')).toBeInTheDocument();
   });
 
   it('applies red accent border for FAILED status', () => {
     const { container } = renderWithProviders(
       <JobCard scheduler={createScheduler()} recentExecutions={[createExecution({ status: 'FAILED' as BatchStatusEnum })]} />,
     );
-    expect(container.querySelector('.border-l-red-500')).toBeInTheDocument();
+    expect(container.querySelector('.border-l-error')).toBeInTheDocument();
   });
 
   it('applies blue accent border for STARTED status', () => {
     const { container } = renderWithProviders(
       <JobCard scheduler={createScheduler()} recentExecutions={[createExecution({ status: 'STARTED' as BatchStatusEnum })]} />,
     );
-    expect(container.querySelector('.border-l-blue-500')).toBeInTheDocument();
+    expect(container.querySelector('.border-l-info')).toBeInTheDocument();
   });
 
   it('applies yellow accent border for paused scheduler', () => {
     const { container } = renderWithProviders(
       <JobCard scheduler={createScheduler({ paused: true })} recentExecutions={[createExecution()]} />,
     );
-    expect(container.querySelector('.border-l-yellow-500')).toBeInTheDocument();
+    expect(container.querySelector('.border-l-warning')).toBeInTheDocument();
   });
 
   it('applies no accent border for UNKNOWN status', () => {

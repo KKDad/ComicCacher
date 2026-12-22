@@ -89,15 +89,15 @@ function getRunBadge(status: string, className?: string) {
 }
 
 function getStatusAccentClass(status: string, paused: boolean): string {
-  if (paused) return 'border-l-4 border-l-yellow-500';
+  if (paused) return 'border-l-4 border-l-warning';
   switch (status) {
     case 'COMPLETED':
-      return 'border-l-4 border-l-green-500';
+      return 'border-l-4 border-l-success';
     case 'FAILED':
-      return 'border-l-4 border-l-red-500';
+      return 'border-l-4 border-l-error';
     case 'STARTED':
     case 'STARTING':
-      return 'border-l-4 border-l-blue-500';
+      return 'border-l-4 border-l-info';
     default:
       return '';
   }
