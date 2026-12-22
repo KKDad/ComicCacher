@@ -1,26 +1,43 @@
 package org.stapledon.engine.downloader;
 
 import lombok.ToString;
+import lombok.extern.slf4j.Slf4j;
+import org.jsoup.Connection;
+import org.jsoup.HttpStatusException;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.util.NavigableMap;
+import java.util.Optional;
 
 import org.stapledon.common.config.properties.DownloaderProperties;
+import org.stapledon.common.dto.ComicDownloadRequest;
+import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.common.service.ValidationService;
 
 /**
  * Strategy implementation for downloading Saturday Morning Breakfast Cereal (smbc-comics.com). Older strips are at their date and newer ones at a title,
- * so only the archive says where a date's strip is.
+ * so the archive page, which lists every strip's date and page, says where a date's strip is. The strip's page is then checked to carry that date. A
+ * date with two strips gets the later one.
  */
+@Slf4j
 @ToString(callSuper = true)
 @Component
-public class SmbcDownloaderStrategy extends AbstractComicControlDownloaderStrategy {
+public class SmbcDownloaderStrategy extends AbstractDailyDownloaderStrategy {
 
     public static final String SOURCE_IDENTIFIER = "smbc";
     static final String BASE_URL = "https://www.smbc-comics.com";
+    static final String ARCHIVE_URL = BASE_URL + "/comic/archive";
+    private static final String AVATAR_URL = BASE_URL + "/images/moblogo.webp";
+
+    private final StripArchive<String> archive;
 
     /**
      * Creates a new SMBC downloader strategy.
@@ -31,15 +48,84 @@ public class SmbcDownloaderStrategy extends AbstractComicControlDownloaderStrate
             SourceThrottleService throttleService,
             DownloaderProperties properties,
             Clock clock) {
-        super(SOURCE_IDENTIFIER, "SMBC", BASE_URL, BASE_URL + "/images/moblogo.webp", webInspector, imageValidationService, userAgentService, throttleService, properties, clock);
+        super(SOURCE_IDENTIFIER, webInspector, imageValidationService, userAgentService, throttleService);
+        this.archive = new StripArchive<>("SMBC", properties.rememberArchiveFor(SOURCE_IDENTIFIER), clock, this::readArchive);
     }
 
     /**
      * {@inheritDoc}
-     * The site answers its archive page with HTTP 500 and the whole list all the same.
+     * The image's title is the strip's hover text; there is no transcript.
      */
     @Override
-    boolean archiveStatusIsUsable(int status) {
-        return status == HttpURLConnection.HTTP_INTERNAL_ERROR || super.archiveStatusIsUsable(status);
+    protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+        Optional<String> pageUrl = archive.find(request.getDate());
+        if (pageUrl.isEmpty()) {
+            log.warn("The SMBC archive has no strip for {}", request.getDate());
+            return null;
+        }
+
+        Document page = fetchListedPage(pageUrl.get());
+        ComicControlPages.Strip strip = ComicControlPages.strip(page)
+                .orElseThrow(() -> new IllegalStateException("No dated strip image on " + pageUrl.get()));
+        // A strip that has moved since the archive was read must not be stored under this date
+        if (!strip.posted().equals(request.getDate())) {
+            archive.forget(pageUrl.get() + " is dated " + strip.posted() + ", not " + request.getDate());
+            log.warn("No SMBC strip for {}: {} is dated {}", request.getDate(), pageUrl.get(), strip.posted());
+            return null;
+        }
+
+        log.debug("Downloading SMBC image from {}", strip.imageUrl());
+        return new DownloadedStrip(downloadImageData(strip.imageUrl()), new StripText(null, strip.altText()));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    protected byte[] downloadAvatarImage(int comicId, String comicName, String sourceIdentifier) throws Exception {
+        log.debug("Downloading SMBC avatar from {}", AVATAR_URL);
+        return downloadImageData(AVATAR_URL);
+    }
+
+    /**
+     * GETs a page of the site. Non-2xx answers throw Jsoup's {@code HttpStatusException}, so the base class classifies them.
+     */
+    Document fetchPage(String url) throws IOException {
+        return getPage(Jsoup.connect(url)
+                .userAgent(userAgentService.getUserAgent(SOURCE_IDENTIFIER)).timeout(DownloaderConstants.DEFAULT_TIMEOUT));
+    }
+
+    /**
+     * GETs the archive page. The site answers it with HTTP 500 and the whole list all the same, so that status is accepted; every other error is thrown.
+     */
+    Document fetchArchivePage(String url) throws IOException {
+        // No size limit: the list grows with every strip, and Jsoup would silently cut it off
+        Connection.Response response = Jsoup.connect(url)
+                .userAgent(userAgentService.getUserAgent(SOURCE_IDENTIFIER)).timeout(DownloaderConstants.DEFAULT_TIMEOUT)
+                .ignoreHttpErrors(true).maxBodySize(0).execute();
+        int status = response.statusCode();
+        log.debug("GET {} [{}] -> HTTP {}", url, SOURCE_IDENTIFIER, status);
+        if (status != HttpURLConnection.HTTP_OK && status != HttpURLConnection.HTTP_INTERNAL_ERROR) {
+            throw new HttpStatusException("HTTP error fetching URL", status, url);
+        }
+        return response.parse();
+    }
+
+    private Document fetchListedPage(String url) throws IOException {
+        try {
+            return fetchPage(url);
+        } catch (HttpStatusException e) {
+            if (e.getStatusCode() == HttpURLConnection.HTTP_NOT_FOUND) {
+                archive.forget("a page it lists is gone: " + url);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * The archive's strip pages by date.
+     */
+    private NavigableMap<LocalDate, String> readArchive() throws IOException {
+        return ComicControlPages.stripPages(fetchArchivePage(ARCHIVE_URL), BASE_URL);
     }
 }

@@ -50,6 +50,15 @@ final class StripArchive<T> {
      * @throws IOException if the list can't be read, or lists nothing (the page's layout has likely changed)
      */
     synchronized Optional<T> find(LocalDate date) throws IOException {
+        return Optional.ofNullable(entries(date).get(date));
+    }
+
+    /**
+     * The whole list, reading it first when the remembered one is too old or ends before {@code date}.
+     *
+     * @throws IOException as {@link #find}
+     */
+    synchronized NavigableMap<LocalDate, T> entries(LocalDate date) throws IOException {
         if (isUsableFor(date)) {
             log.info("Using the {} archive read {} minute(s) ago ({} dates) for {}", name, Duration.between(readAt, clock.instant()).toMinutes(), entries.size(),
                     date);
@@ -62,7 +71,7 @@ final class StripArchive<T> {
             readAt = clock.instant();
             log.info("Read the {} archive for {}: {} dates from {} to {}", name, date, read.size(), read.firstKey(), read.lastKey());
         }
-        return Optional.ofNullable(entries.get(date));
+        return entries;
     }
 
     /**

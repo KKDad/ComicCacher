@@ -33,10 +33,9 @@ class SingleComicSourceTest {
         LocalDate pennyArcadeStart = LocalDate.of(1998, 11, 18);
         LocalDate cyanideStart = LocalDate.of(2005, 1, 26);
         LocalDate smbcStart = LocalDate.of(2002, 9, 5);
-        LocalDate wildeLifeStart = LocalDate.of(2014, 8, 9);
         return Stream.of(
-                arguments(new WildeLifeSource(mock(WildeLifeDownloaderStrategy.class)), false, "https://www.wildelifecomic.com/", MON_WED_FRI,
-                        new SourceCatalogEntry("wildelife", "Wilde Life", "Pascalle Lepas", null, wildeLifeStart), StartInfo.ofDate(wildeLifeStart)),
+                arguments(new WildeLifeSource(mock(WildeLifeDownloaderStrategy.class)), true, "https://www.wildelifecomic.com/", List.of(),
+                        new SourceCatalogEntry("wildelife", "Wilde Life", "Pascalle Lepas", null, null), StartInfo.ofStripNumber(1)),
                 arguments(new SmbcSource(mock(SmbcDownloaderStrategy.class)), false, "https://www.smbc-comics.com/", List.of(),
                         new SourceCatalogEntry("smbc", "Saturday Morning Breakfast Cereal", "Zach Weinersmith", null, smbcStart), StartInfo.ofDate(smbcStart)),
                 arguments(new CyanideAndHappinessSource(mock(CyanideAndHappinessDownloaderStrategy.class)), false, "https://explosm.net/comics/latest", List.of(),

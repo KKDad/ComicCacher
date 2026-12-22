@@ -92,15 +92,16 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
-    class AbstractComicControlDownloaderStrategy {
-        <<abstract>>
+    class SmbcDownloaderStrategy {
         +downloadStrip(request) DownloadedStrip
         +downloadAvatarImage(...) byte[]
     }
 
-    class SmbcDownloaderStrategy
-
-    class WildeLifeDownloaderStrategy
+    class WildeLifeDownloaderStrategy {
+        +fetchLatestStrip(comic) IndexedStripData
+        +fetchStrip(comic, stripNumber) IndexedStripData
+        +downloadAvatarImage(...) byte[]
+    }
 
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
@@ -114,12 +115,11 @@ classDiagram
     AbstractDailyDownloaderStrategy <|-- KevinAndKellDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- PennyArcadeDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- CyanideAndHappinessDownloaderStrategy
-    AbstractDailyDownloaderStrategy <|-- AbstractComicControlDownloaderStrategy
-    AbstractComicControlDownloaderStrategy <|-- SmbcDownloaderStrategy
-    AbstractComicControlDownloaderStrategy <|-- WildeLifeDownloaderStrategy
+    AbstractDailyDownloaderStrategy <|-- SmbcDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- FreefallDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- QuestionableContentDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
+    AbstractIndexedDownloaderStrategy <|-- WildeLifeDownloaderStrategy
 ```
 
 ## Two Comic Models
@@ -131,14 +131,14 @@ Comics fall into two categories based on how they are addressed:
 Date-based comics publish one strip per calendar date. The download request carries a `LocalDate` and the strategy builds a URL from it (e.g., `gocomics.com/{slug}/2026/03/22/`). Backfill walks a date range.
 
 **Interface:** `DailyComicDownloaderStrategy`
-**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade, Cyanide & Happiness, SMBC, Wilde Life
+**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade, Cyanide & Happiness, SMBC
 
 ### Indexed Comics
 
 Strip-number-based comics are addressed by a sequential integer. The actual publication date is discovered from the source's response after fetching. Backfill walks a strip-number range.
 
 **Interface:** `IndexedComicDownloaderStrategy`
-**Sources:** Freefall, Questionable Content, xkcd
+**Sources:** Freefall, Questionable Content, xkcd, Wilde Life
 
 Key differences from daily comics:
 
@@ -287,7 +287,7 @@ Additional facade methods for indexed comics:
 | `pennyarcade` | `PennyArcadeDownloaderStrategy` | Daily | Jsoup | `og:image` on the date's page |
 | `cyanideandhappiness` | `CyanideAndHappinessDownloaderStrategy` | Daily | Jsoup | Image file named by the archive on `/comics` |
 | `smbc` | `SmbcDownloaderStrategy` | Daily | Jsoup | `img#cc-comic` on the page the archive names |
-| `wildelife` | `WildeLifeDownloaderStrategy` | Daily | Jsoup | `img#cc-comic` on the page the archive names |
+| `wildelife` | `WildeLifeDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the page the archive names |
 
 ### FreefallDownloaderStrategy Details
 
@@ -331,21 +331,26 @@ Freefall is the first indexed comic source. Notable implementation details:
 
 ### ComicControl Sites (SMBC, Wilde Life)
 
-`AbstractComicControlDownloaderStrategy` serves sites built on the ComicControl CMS.
+Both sites run on the ComicControl CMS, and `ComicControlPages` reads their pages.
 
 - **Archive:** `{site}/comic/archive` lists every strip's date and page, as strip pages are not all addressed by date. It is reused for `remember-archive-minutes`; a list with no strips is an error.
 - **Image:** `img#cc-comic`; its `title` is the hover text, stored as alt text.
-- **Guard:** the page's "Posted" date must be the requested date, else nothing is stored (`UNAVAILABLE`) and the remembered archive is dropped. A page without the image or the date is an error.
-- **Same day:** a date with two strips gets the later one.
+- **Guard:** the page's "Posted" date must be the listed date, else nothing is stored (`UNAVAILABLE`) and the remembered archive is dropped. A page without the image or the date is an error.
+- **Same day:** a date with several pages gets the last one.
 
-| | SMBC | Wilde Life |
-|---|---|---|
-| Archive status | HTTP 500 with the whole list, so 500 is accepted | 200 |
-| First strip | 2002-09-05 | 2014-08-09 |
-| Publication days | Daily | Monday, Wednesday, Friday (Sunday, Tuesday, Thursday in 2015–2018, which the backfill skips) |
-| Avatar | The mobile logo | The site's logo |
+#### SmbcDownloaderStrategy Details
 
-SMBC's bonus panel is not downloaded.
+- **Addressing:** by date. The site answers its archive page with HTTP 500 and the whole list, so 500 is accepted there.
+- **First strip:** 2002-09-05.
+- **Avatar:** the site's mobile logo.
+- SMBC's bonus panel is not downloaded.
+
+#### WildeLifeDownloaderStrategy Details
+
+- **Numbering:** the comic has changed its publication days several times (mostly Sunday, Tuesday and Thursday in 2015–2018), so it is indexed: strip `n` is the `n`th date in the archive. A date the site adds or removes in the past shifts the numbers after it.
+- **Launch pages:** three days in 2014 carry 43 pages between them, and only one per date is stored.
+- **First strip:** number 1 (2014-08-09).
+- **Avatar:** the site's logo.
 
 ### XkcdDownloaderStrategy Details
 
