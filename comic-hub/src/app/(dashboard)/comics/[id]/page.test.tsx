@@ -1,124 +1,90 @@
 import { render, screen } from '@testing-library/react';
 import ComicDetailPage from './page';
-import { useParams, useRouter } from 'next/navigation';
-import { useGetComicQuery } from '@/generated/graphql';
+import { getComic } from '@/lib/server-queries';
+import type { GetComicQuery } from '@/generated/graphql';
 import { imageSrc } from '@/test/test-utils';
-import { mockQueryResult } from '@/test/mock-query';
 
-vi.mock('@/generated/graphql', () => ({
-  useGetComicQuery: vi.fn(),
+vi.mock('@/lib/server-queries', () => ({
+  getComic: vi.fn(),
 }));
 
-const mockRouter = {
-  push: vi.fn(),
-  replace: vi.fn(),
-  prefetch: vi.fn(),
-  back: vi.fn(),
-  refresh: vi.fn(),
-  forward: vi.fn(),
-};
-
-const mockComic = {
+const comic: NonNullable<GetComicQuery['comic']> = {
   id: 1,
   name: 'Garfield',
   description: 'A lazy cat comic',
   author: 'Jim Davis',
   source: 'gocomics',
+  sourceIdentifier: 'garfield',
   oldest: '1978-06-19',
   newest: '2024-01-15',
   avatarUrl: 'https://example.com/garfield.png',
   lastStrip: {
     date: '2024-01-15',
     imageUrl: 'https://example.com/strip.png',
+    width: null,
+    height: null,
   },
+  firstStrip: null,
 };
+
+async function renderPage(id = '1') {
+  return render(await ComicDetailPage({ params: Promise.resolve({ id }) }));
+}
 
 describe('ComicDetailPage', () => {
   beforeEach(() => {
-    vi.mocked(useParams).mockReturnValue({ id: '1' });
-    vi.mocked(useRouter).mockReturnValue({ ...mockRouter, bfcacheId: 'test-bfcache-id' });
-    vi.mocked(useGetComicQuery).mockReturnValue(mockQueryResult({
-      data: { comic: mockComic },
-      isLoading: false,
-    }));
+    vi.mocked(getComic).mockResolvedValue({ comic });
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
-    Object.values(mockRouter).forEach((fn) => fn.mockClear());
+    vi.resetAllMocks();
   });
 
-  it('renders loading skeleton when loading', () => {
-    vi.mocked(useGetComicQuery).mockReturnValue(mockQueryResult({ data: undefined, isLoading: true }));
-    render(<ComicDetailPage />);
-    expect(screen.queryByText('Garfield')).not.toBeInTheDocument();
+  it('looks up the comic in the URL', async () => {
+    await renderPage('7');
+    expect(getComic).toHaveBeenCalledWith(7);
   });
 
-  it('renders not-found state when comic is null', () => {
-    vi.mocked(useGetComicQuery).mockReturnValue(mockQueryResult({ data: { comic: null }, isLoading: false }));
-    render(<ComicDetailPage />);
+  it.each([
+    ['the comic is unknown', '1', () => vi.mocked(getComic).mockResolvedValue({ comic: null })],
+    ['the lookup fails', '1', () => vi.mocked(getComic).mockRejectedValue(new Error('401'))],
+    ['the id is not a number', 'abc', () => {}],
+  ])('shows the failure card with a way back when %s', async (_case, id, arrange) => {
+    arrange();
+    await renderPage(id);
     expect(screen.getByText('Failed to load comic details')).toBeInTheDocument();
-  });
-
-  it('renders comic name', () => {
-    render(<ComicDetailPage />);
-    expect(screen.getByText('Garfield')).toBeInTheDocument();
-  });
-
-  it('renders author', () => {
-    render(<ComicDetailPage />);
-    expect(screen.getByText('Jim Davis')).toBeInTheDocument();
-  });
-
-  it('renders year range', () => {
-    render(<ComicDetailPage />);
-    expect(screen.getByText('1978–2024')).toBeInTheDocument();
-  });
-
-  it('renders description', () => {
-    render(<ComicDetailPage />);
-    expect(screen.getByText('A lazy cat comic')).toBeInTheDocument();
-  });
-
-  it('renders source', () => {
-    render(<ComicDetailPage />);
-    expect(screen.getByText(/gocomics/)).toBeInTheDocument();
-  });
-
-  it('renders avatar image', () => {
-    render(<ComicDetailPage />);
-    expect(imageSrc(screen.getByAltText('Garfield'))).toBe('https://example.com/garfield.png');
-  });
-
-  it('renders latest strip section', () => {
-    render(<ComicDetailPage />);
-    expect(screen.getByText('Latest Strip')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Read latest strip' })).toBeInTheDocument();
-  });
-
-  it('renders back link to /comics', () => {
-    render(<ComicDetailPage />);
-    const backLink = screen.getAllByRole('link').find((l) => l.getAttribute('href') === '/comics');
-    expect(backLink).toBeInTheDocument();
-  });
-
-  it('links to the comics list in not-found state', () => {
-    vi.mocked(useGetComicQuery).mockReturnValue(mockQueryResult({ data: { comic: null }, isLoading: false }));
-    render(<ComicDetailPage />);
     expect(screen.getByRole('link', { name: /browse comics/i })).toHaveAttribute('href', '/comics');
   });
 
-  it('labels the icon-only back link', () => {
-    render(<ComicDetailPage />);
+  it('makes no request for an id that is not a number', async () => {
+    await renderPage('abc');
+    expect(getComic).not.toHaveBeenCalled();
+  });
+
+  it.each(['Garfield', 'Jim Davis', '1978–2024', 'A lazy cat comic', 'gocomics'])('renders %s', async (text) => {
+    await renderPage();
+    expect(screen.getByText(text, { exact: false })).toBeInTheDocument();
+  });
+
+  it('renders avatar image', async () => {
+    await renderPage();
+    expect(imageSrc(screen.getByAltText('Garfield'))).toBe('https://example.com/garfield.png');
+  });
+
+  it('renders latest strip section', async () => {
+    await renderPage();
+    expect(screen.getByText('Latest Strip')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Read latest strip' })).toHaveAttribute('href', '/comics/1/read?date=2024-01-15');
+  });
+
+  it('labels the icon-only back link', async () => {
+    await renderPage();
     expect(screen.getByRole('link', { name: 'Back to comics list' })).toHaveAttribute('href', '/comics');
   });
 
-  it('renders initial fallback when no avatar', () => {
-    vi.mocked(useGetComicQuery).mockReturnValue(mockQueryResult({
-      data: { comic: { ...mockComic, avatarUrl: null } },
-      isLoading: false,
-    }));
-    render(<ComicDetailPage />);
+  it('renders initial fallback when no avatar', async () => {
+    vi.mocked(getComic).mockResolvedValue({ comic: { ...comic, avatarUrl: null } });
+    await renderPage();
     expect(screen.getByText('G')).toBeInTheDocument();
   });
 });

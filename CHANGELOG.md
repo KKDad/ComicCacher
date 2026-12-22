@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Retrieval records count the attempts at each strip and keep the first failure across retries (`attempts` and `firstFailure` on `RetrievalRecord`). The Retrieval Status page shows them in a comic's detail panel, and a strip stays marked as recovered after a retry succeeds
 
+### Changed
+- A server render looks up the signed-in user and a comic once, however many layouts, pages and titles need them. The comic detail page is rendered on the server, and the dashboard greeting no longer asks for the user again
+
 ## [2.7.2] - 2026-12-22
 ### Added
 - Penny Arcade (penny-arcade.com) as a comic source, published Monday, Wednesday and Friday, from 1998-11-18. It waits 1-3 s between requests and backfills 10 strips per run, up to 365 days back. The source download pool grows from 7 to 8 threads (#531)
