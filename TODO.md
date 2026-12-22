@@ -2,20 +2,13 @@
 
 ## Fetch page data on the server instead of after hydration
 
-- Most signed-in pages are `'use client'` and fetch through TanStack Query after the JavaScript loads: `comics`, `comics/[id]`, `metrics`, `retrieval-status`, `batch-jobs`, `preferences`, `sources`, `read` and `comics/[id]/read` (the dashboard home is a server page that renders only `DashboardClient`). A first load goes HTML with skeleton → JS → `/api/graphql` → backend, one step after another, and `loading.tsx` only covers `getSession()`
+- Most signed-in pages are `'use client'` and fetch through TanStack Query after the JavaScript loads: `comics`, `metrics`, `retrieval-status`, `batch-jobs`, `preferences`, `sources`, `read` and `comics/[id]/read` (the dashboard home is a server page that renders only `DashboardClient`). A first load goes HTML with skeleton → JS → `/api/graphql` → backend, one step after another, and `loading.tsx` only covers `getSession()`
 - This goes against "server components by default" in `comic-hub/CLAUDE.md`
 - Fix without losing the client cache: make each `page.tsx` a server component that prefetches its queries with `serverGraphql()` into a `QueryClient` and wraps the existing client component in `<HydrationBoundary state={dehydrate(queryClient)}>` (TanStack's Next.js App Router pattern). Start with the reader (`comics/[id]/read`: strip image is the LCP) and the dashboard home
 - Read `params` and `searchParams` from the page props (they're Promises in Next 16) instead of `useParams()` / `useSearchParams()` in the page. Where a client component still needs `useSearchParams()`, wrap it in `<Suspense>` as the `use-search-params` docs recommend (`comics/page.tsx` and `read/page.tsx` don't today)
 - `proxy.ts` (#397) already refreshes an expired access token before the render, so server fetches get a usable token
 - First step: measure the reader's and the dashboard's first load (LCP, and the `graphql … in …ms` lines), to see whether the extra round trip is worth removing
 - Priority: Medium. Scope the first pass to the reader and the dashboard home
-
-## Share server lookups within a request
-
-- Next's data-security guide wraps the current-user lookup in React `cache()` so every layout, page and `generateMetadata` in a render shares one call. `getSession()` (`lib/auth/session.ts`) and `comicTitle()` (`lib/comic-title.ts`) aren't wrapped
-- `DashboardClient` runs `useGetMeQuery()` only for `displayName`, which the server layout already put in `UserContext`. Use `useUser()` instead and drop the extra request
-- Once pages prefetch on the server (above), `comicTitle()` and the page both fetch `GetComic`; put them behind one `cache()`d `getComic(id)`
-- Priority: Low
 
 ## Generate missing transcripts with an LLM
 

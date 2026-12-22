@@ -1,11 +1,10 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { DashboardClient } from './dashboard-client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useGetMeQuery, useGetUserPreferencesQuery, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/generated/graphql';
+import { useGetUserPreferencesQuery, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/generated/graphql';
 import { usePreferencesStore } from '@/stores/preferences-store';
 import { DEFAULT_DISPLAY_SETTINGS } from '@/lib/preferences-defaults';
 import { useAllComics } from '@/hooks/use-all-comics';
-import { imageSrc, mockComic } from '@/test/test-utils';
+import { imageSrc, mockComic, renderWithProviders } from '@/test/test-utils';
 import { mockMutationResult, mockQueryResult, captureMutation } from '@/test/mock-query';
 
 vi.mock('@/hooks/use-all-comics', () => ({
@@ -13,16 +12,10 @@ vi.mock('@/hooks/use-all-comics', () => ({
 }));
 
 vi.mock('@/generated/graphql', () => ({
-  useGetMeQuery: vi.fn(),
   useGetUserPreferencesQuery: vi.fn(),
   useAddFavoriteMutation: vi.fn(),
   useRemoveFavoriteMutation: vi.fn(),
 }));
-
-function renderWithQuery(ui: React.ReactElement) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
-}
 
 const mockMutate = vi.fn();
 const mockMutation = { mutate: mockMutate, isPending: false };
@@ -57,7 +50,6 @@ describe('DashboardClient', () => {
       settings: DEFAULT_DISPLAY_SETTINGS,
       isHydrated: true,
     });
-    vi.mocked(useGetMeQuery).mockReturnValue(mockQueryResult({ data: { me: { displayName: 'Test User' } } }));
     mockAllComics(mockComics);
     vi.mocked(useGetUserPreferencesQuery).mockReturnValue(mockQueryResult({
       data: {
@@ -79,7 +71,7 @@ describe('DashboardClient', () => {
 
   it('renders error state when comics query fails', () => {
     mockAllComics([], { error: new Error('Network error') });
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByText('Failed to load dashboard')).toBeInTheDocument();
     expect(screen.getByText('Network error')).toBeInTheDocument();
   });
@@ -90,28 +82,28 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: new Error('Prefs error'),
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByText('Failed to load dashboard')).toBeInTheDocument();
   });
 
   it('renders page header with display name', () => {
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByText(/test user/i)).toBeInTheDocument();
   });
 
   it('renders favorites section with filtered favorites', () => {
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     // Garfield (id: 1) is in favoriteComics
     expect(screen.getByText('Your Favorites')).toBeInTheDocument();
   });
 
   it('renders continue reading section', () => {
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByText('Continue Where You Left Off')).toBeInTheDocument();
   });
 
   it('renders latest updates section', () => {
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByText('Latest Updates')).toBeInTheDocument();
   });
 
@@ -130,7 +122,7 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     // Most recent date is comicId 1 (2024-01-14) → Garfield should appear in continue-reading
     expect(screen.getByRole('link', { name: /continue reading garfield/i })).toBeInTheDocument();
     // Garfield appears in both sections; the "Continue Reading" button confirms lastRead was resolved
@@ -143,7 +135,7 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByText('No favorite comics yet')).toBeInTheDocument();
     expect(screen.getByText('No recent reading history')).toBeInTheDocument();
   });
@@ -159,13 +151,12 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByText('No recent reading history')).toBeInTheDocument();
   });
 
-  it('falls back to "there" when me query has no displayName', () => {
-    vi.mocked(useGetMeQuery).mockReturnValue(mockQueryResult({ data: { me: null } }));
-    renderWithQuery(<DashboardClient />);
+  it('falls back to "there" without a signed-in user', () => {
+    renderWithProviders(<DashboardClient />, { user: null });
     expect(screen.getByText(/there/i)).toBeInTheDocument();
   });
 
@@ -175,7 +166,7 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: new Error('Prefs failed'),
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByText('Prefs failed')).toBeInTheDocument();
   });
 
@@ -183,20 +174,20 @@ describe('DashboardClient', () => {
     mockAllComics([
       { id: 2, name: 'Peanuts', avatarUrl: 'https://example.com/peanuts.png', newest: '2024-01-15', lastStrip: null },
     ]);
-    const { container } = renderWithQuery(<DashboardClient />);
+    const { container } = renderWithProviders(<DashboardClient />);
     expect([...container.querySelectorAll('img')].map(imageSrc)).toContain('https://example.com/peanuts.png');
   });
 
   it('invokes addFavorite onSuccess callback', () => {
     const mutation = captureMutation(useAddFavoriteMutation, mockMutation);
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     // Calling onSuccess exercises the invalidateQueries branch
     expect(() => mutation.succeed({ addFavorite: { preference: null, errors: [] } }, { comicId: 1 })).not.toThrow();
   });
 
   it('invokes removeFavorite onSuccess callback', () => {
     const mutation = captureMutation(useRemoveFavoriteMutation, mockMutation);
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(() => mutation.succeed({ removeFavorite: { preference: null, errors: [] } }, { comicId: 1 })).not.toThrow();
   });
 
@@ -207,7 +198,7 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     // Should show empty states
     expect(screen.getByText('No new strips yet')).toBeInTheDocument();
   });
@@ -217,7 +208,7 @@ describe('DashboardClient', () => {
       settings: { ...DEFAULT_DISPLAY_SETTINGS, showContinueReading: false },
       isHydrated: true,
     });
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.queryByText('Continue Where You Left Off')).not.toBeInTheDocument();
   });
 
@@ -226,7 +217,7 @@ describe('DashboardClient', () => {
       settings: { ...DEFAULT_DISPLAY_SETTINGS, showFavorites: false },
       isHydrated: true,
     });
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.queryByText('Your Favorites')).not.toBeInTheDocument();
   });
 
@@ -235,7 +226,7 @@ describe('DashboardClient', () => {
       settings: { ...DEFAULT_DISPLAY_SETTINGS, showRecentlyAdded: false },
       isHydrated: true,
     });
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.queryByText('Latest Updates')).not.toBeInTheDocument();
   });
 
@@ -244,7 +235,7 @@ describe('DashboardClient', () => {
     vi.mocked(useRemoveFavoriteMutation).mockReturnValue(mockMutationResult({ mutate: removeMutate, isPending: false }));
     vi.mocked(useAddFavoriteMutation).mockReturnValue(mockMutationResult({ mutate: vi.fn(), isPending: false }));
 
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
 
     // Garfield (id: 1) is a favorite — clicking its favorite button should call removeFavorite
     screen.getByRole('button', { name: 'Remove Garfield from favorites' }).click();
@@ -257,7 +248,7 @@ describe('DashboardClient', () => {
     vi.mocked(useAddFavoriteMutation).mockReturnValue(mockMutationResult({ mutate: addMutate, isPending: false }));
     vi.mocked(useRemoveFavoriteMutation).mockReturnValue(mockMutationResult({ mutate: vi.fn(), isPending: false }));
 
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
 
     // Peanuts (id: 2) is not a favorite — clicking its favorite button should call addFavorite
     screen.getByRole('button', { name: 'Add Peanuts to favorites' }).click();
@@ -279,7 +270,7 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     const favorites = screen.getByText('Your Favorites').closest('section')!;
     expect(within(favorites).getByRole('link', { name: 'Comic 55' })).toHaveAttribute('href', '/comics/55');
     expect(screen.getByRole('link', { name: /continue reading comic 58/i })).toBeInTheDocument();
@@ -301,7 +292,7 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     const section = screen.getByText('Latest Updates').closest('section')!;
     const names = within(section).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(names).toHaveLength(12);
@@ -328,7 +319,7 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.getByRole('link', { name: /continue reading behind/i })).toHaveAttribute(
       'href',
       '/comics/2/read?date=2024-01-12',
@@ -354,7 +345,7 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
 
     const links = screen.getAllByRole('link', { name: /^continue reading/i });
     expect(links.map((l) => l.getAttribute('aria-label'))).toEqual(['Continue reading Behind', 'Continue reading Caught Up']);
@@ -380,14 +371,14 @@ describe('DashboardClient', () => {
       isLoading: false,
       error: null,
     }));
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
 
     expect(screen.getAllByText('New')).toHaveLength(1);
   });
 
   it('shows loading skeletons while comics are still paging in', () => {
     mockAllComics([], { isLoading: true });
-    renderWithQuery(<DashboardClient />);
+    renderWithProviders(<DashboardClient />);
     expect(screen.queryByText('No favorite comics yet')).not.toBeInTheDocument();
   });
 });

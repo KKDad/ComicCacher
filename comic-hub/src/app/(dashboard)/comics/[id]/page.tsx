@@ -1,47 +1,25 @@
-'use client';
-
-import { useParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useGetComicQuery } from '@/generated/graphql';
 import { formatFullDate, formatMediumDate, parseDate } from '@/lib/date-utils';
+import { getComic } from '@/lib/server-queries';
 
-export default function ComicDetailPage() {
-  const params = useParams();
-  const comicId = parseInt(params.id as string);
-
-  const { data, isLoading } = useGetComicQuery({ id: comicId });
-  const comic = data?.comic ?? null;
-
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-48" />
-        <div className="grid md:grid-cols-2 gap-6">
-          <Card>
-            <CardContent className="p-6">
-              <Skeleton className="aspect-square w-full mb-4" />
-              <Skeleton className="h-6 w-3/4 mb-2" />
-              <Skeleton className="h-4 w-1/2" />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <Skeleton className="h-6 w-32 mb-2" />
-              <Skeleton className="h-4 w-full" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-20 w-full" />
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
+/** Null for a bad id, an unknown comic or a failed lookup, which all show the same card. */
+async function findComic(id: number) {
+  if (Number.isNaN(id)) return null;
+  try {
+    return (await getComic(id)).comic;
+  } catch {
+    return null;
   }
+}
+
+export default async function ComicDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const comicId = Number.parseInt(id, 10);
+  const comic = await findComic(comicId);
 
   if (!comic) {
     return (

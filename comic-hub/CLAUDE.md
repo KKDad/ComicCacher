@@ -26,6 +26,7 @@ Next.js 16 / React 19 frontend. Server-rendered by default with TanStack Query f
 - All GraphQL traffic goes through `src/app/api/graphql/route.ts`. The route handler injects the JWT from httpOnly cookies, forwards to the backend, and rotates refresh tokens on 401 / `UNAUTHENTICATED` errors, using the shared helpers in `src/lib/auth/tokens.ts`. Clone this pattern for any new authenticated route handler.
 - Auth cookies: `httpOnly: true`, `secure: process.env.NODE_ENV === 'production'`, `sameSite: 'lax'`. Never expose tokens to client JavaScript.
 - Session validation in server layouts uses `cache: 'no-store'` to ensure fresh JWT verification on every render.
+- Server lookups shared by layouts, pages and `generateMetadata` go through React `cache()`d functions (`getSession`, `src/lib/server-queries.ts`), so one render makes one request. `cache()` only works within a server render, not in route handlers.
 - **Server Actions are intentionally NOT adopted.** Mutations route through `/api/*` handlers because token refresh logic lives there. `proxy.ts` refreshes only for page renders, so this still holds.
 - **Logout flow:** `/api/logout` calls the GraphQL `logout` mutation before clearing cookies. The backend sets the user's `tokensInvalidatedBefore` timestamp; the JWT filter and refresh path reject any token issued before the cutoff. The mutation is best-effort — if it fails, cookies are still cleared client-side.
 

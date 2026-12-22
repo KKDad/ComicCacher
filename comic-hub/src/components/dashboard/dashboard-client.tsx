@@ -1,6 +1,7 @@
 'use client';
 
-import { useGetMeQuery, useGetUserPreferencesQuery } from '@/generated/graphql';
+import { useGetUserPreferencesQuery } from '@/generated/graphql';
+import { useUser } from '@/contexts/user-context';
 import { useAllComics } from '@/hooks/use-all-comics';
 import { useFavorites } from '@/hooks/use-favorite';
 import { compareByName } from '@/lib/sort';
@@ -16,7 +17,7 @@ const LATEST_LIMIT = 12;
 const RECENT_LIMIT = 3;
 
 export function DashboardClient() {
-  const { data: meData } = useGetMeQuery();
+  const user = useUser();
 
   const { comics, isLoading: comicsLoading, error: comicsError } = useAllComics();
 
@@ -98,7 +99,7 @@ export function DashboardClient() {
 
   return (
     <div className="space-y-8">
-      <PageHeader displayName={meData?.me?.displayName ?? 'there'} />
+      <PageHeader displayName={user?.displayName ?? 'there'} />
       {showContinueReading && (
         <ContinueReading reads={recentReads} isLoading={isLoading} />
       )}

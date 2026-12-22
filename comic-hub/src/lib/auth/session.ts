@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import type { User } from '@/types/auth';
 import { GetMeDocument } from '@/generated/graphql';
@@ -6,7 +7,7 @@ import { JWT_COOKIE, GRAPHQL_ENDPOINT } from './constants';
 import { getRequestId } from '@/lib/request-id';
 import { timedGraphqlFetch } from '@/lib/server-log';
 
-export async function getSession(): Promise<User | null> {
+export const getSession = cache(async (): Promise<User | null> => {
   const cookieStore = await cookies();
   const jwt = cookieStore.get(JWT_COOKIE)?.value;
 
@@ -33,4 +34,4 @@ export async function getSession(): Promise<User | null> {
   } catch {
     return null;
   }
-}
+});
