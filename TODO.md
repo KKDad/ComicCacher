@@ -223,11 +223,8 @@
 # Additional Source Ideas
 
 Checked 2026-10-08, in suggested order:
-- **Kevin and Kell** — https://www.kevinandkell.com/archive/
-  - Daily; the image URL is predictable: `/{yyyy}/strips/kk{yyyyMMdd}.jpg`
-  - robots.txt: `Crawl-delay: 10`
 - **Sinfest** — https://www.sinfest.net (redirects to `sinfest.xyz`)
-  - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell
+  - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell (`KevinAndKellDownloaderStrategy`)
   - robots.txt: `Crawl-delay: 10`
 - **Questionable Content** — https://www.questionablecontent.net/QCR/archive.php
   - Indexed: `comics/{n}.png`, and the front page's `img#strip` gives the latest number
