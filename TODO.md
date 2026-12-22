@@ -54,7 +54,23 @@
 - Could be webhook, email, or in-app notification
 - Priority: Low
 
+## Stop `next dev` writing `comic-hub/AGENTS.md`
+
+- Running `utils/dev-ui.sh` creates an untracked `comic-hub/AGENTS.md`, and `utils/deploy.sh prod` refuses to run with untracked files
+- `agentRules: false` in `next.config.ts` only drops the first note in the file; stopping it also needs `experimental.agentUpgrade: false`
+- Dig into both settings before changing them. The first note is already in `comic-hub/CLAUDE.md`
+- Priority: Low
+
+## Find a new source for Committed and PCandPixel, or confirm they've ended
+
+- Both are GoComics comics, marked inactive on dev with no strips on disk
+- Check whether the authors retired or the strips now publish somewhere else
+- Priority: Low
+
 # Additional Source Ideas
+
+- **Ctrl+Alt+Del** — https://cad-comic.com. A favourite to bring back
+  - First step: check its URL scheme, publication days, robots.txt and terms
 
 - **Sinfest** — https://www.sinfest.net (redirects to `sinfest.xyz`). **On hold:** its recent content isn't something we want to carry. The old strips were good, so an archive that stops at a cutoff date is an option
   - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell (`KevinAndKellDownloaderStrategy`)
