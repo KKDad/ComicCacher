@@ -50,10 +50,6 @@ public class MetricsArchiver {
 
     /**
      * Archive combined metrics for a specific date.
-     *
-     * @param metrics Combined metrics to archive
-     * @param date    Date of the snapshot
-     * @return true if successful, false otherwise
      */
     public boolean archiveMetrics(CombinedMetricsData metrics, LocalDate date) {
         try {
@@ -115,9 +111,7 @@ public class MetricsArchiver {
 
     /**
      * Clean up old archived metrics beyond the retention period.
-     *
-     * @param retentionDays Number of days to retain
-     * @return Number of files deleted
+     * Returns the number of files deleted.
      */
     public int cleanupOldArchives(int retentionDays) {
         try {
@@ -161,8 +155,7 @@ public class MetricsArchiver {
 
     /**
      * Clean up old archived metrics using default retention period.
-     *
-     * @return Number of files deleted
+     * Returns the number of files deleted.
      */
     public int cleanupOldArchives() {
         return cleanupOldArchives(DEFAULT_RETENTION_DAYS);

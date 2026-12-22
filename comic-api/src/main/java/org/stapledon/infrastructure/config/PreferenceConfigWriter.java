@@ -15,8 +15,7 @@ import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Configuration writer for user preference-related data.
- * This implementation now delegates to ApplicationConfigurationFacade for most operations.
+ * Loads and saves the user preferences in {@code preferences.json}, through {@link ConfigurationFacade}.
  */
 @Slf4j
 @ToString
@@ -32,9 +31,6 @@ public class PreferenceConfigWriter {
 
     /**
      * Save user preferences to the preferences.json file.
-     *
-     * @param preference User preferences to save
-     * @return true if successful, false otherwise
      */
     public boolean savePreference(UserPreference preference) {
         try {
@@ -51,9 +47,6 @@ public class PreferenceConfigWriter {
 
     /**
      * Get user preferences by username.
-     *
-     * @param username Username
-     * @return The user preferences if found, empty otherwise
      */
     public Optional<UserPreference> getPreference(String username) {
         try {
@@ -80,10 +73,6 @@ public class PreferenceConfigWriter {
 
     /**
      * Add a comic to user's favorites.
-     *
-     * @param username Username
-     * @param comicId Comic ID
-     * @return Updated user preferences if successful, empty otherwise
      */
     public Optional<UserPreference> addFavorite(String username, int comicId) {
         try {
@@ -109,10 +98,6 @@ public class PreferenceConfigWriter {
 
     /**
      * Remove a comic from user's favorites.
-     *
-     * @param username Username
-     * @param comicId Comic ID
-     * @return Updated user preferences if successful, empty otherwise
      */
     public Optional<UserPreference> removeFavorite(String username, int comicId) {
         try {
@@ -135,11 +120,6 @@ public class PreferenceConfigWriter {
 
     /**
      * Update last read date for a comic.
-     *
-     * @param username Username
-     * @param comicId Comic ID
-     * @param date Last read date
-     * @return Updated user preferences if successful, empty otherwise
      */
     public Optional<UserPreference> updateLastRead(String username, int comicId, LocalDate date) {
         try {
@@ -162,10 +142,6 @@ public class PreferenceConfigWriter {
 
     /**
      * Update display settings for a user.
-     *
-     * @param username Username
-     * @param settings Display settings
-     * @return Updated user preferences if successful, empty otherwise
      */
     public Optional<UserPreference> updateDisplaySettings(String username, HashMap<String, Object> settings) {
         try {
@@ -188,8 +164,6 @@ public class PreferenceConfigWriter {
 
     /**
      * Load preferences from the preferences.json file.
-     *
-     * @return PreferenceConfig containing user preferences
      */
     public PreferenceConfig loadPreferences() {
         if (preferenceConfig != null && preferenceConfig.getPreferences() != null && !preferenceConfig.getPreferences().isEmpty()) {

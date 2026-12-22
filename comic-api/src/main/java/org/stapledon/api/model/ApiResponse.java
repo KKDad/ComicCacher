@@ -10,8 +10,6 @@ import lombok.NoArgsConstructor;
 
 /**
  * Standardized API response wrapper.
- *
- * @param <T> Type of data contained in the response
  */
 @Data
 @Builder
@@ -27,10 +25,6 @@ public class ApiResponse<T> {
 
     /**
      * Creates a successful response with data.
-     *
-     * @param data The data to include in the response
-     * @param <T> Type of the data
-     * @return ApiResponse containing the data
      */
     public static <T> ApiResponse<T> success(T data) {
         return ApiResponse.<T>builder()
@@ -43,11 +37,6 @@ public class ApiResponse<T> {
 
     /**
      * Creates a successful response with data and custom message.
-     *
-     * @param data The data to include in the response
-     * @param message Custom message
-     * @param <T> Type of the data
-     * @return ApiResponse containing the data
      */
     public static <T> ApiResponse<T> success(T data, String message) {
         return ApiResponse.<T>builder()
@@ -60,11 +49,6 @@ public class ApiResponse<T> {
 
     /**
      * Creates an error response.
-     *
-     * @param status HTTP status code
-     * @param message Error message
-     * @param <T> Type parameter (not used for error responses)
-     * @return ApiResponse containing the error details
      */
     public static <T> ApiResponse<T> error(int status, String message) {
         return ApiResponse.<T>builder()

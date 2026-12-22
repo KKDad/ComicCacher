@@ -69,8 +69,6 @@ public class StorageMetricsCollector {
 
     /**
      * Scan the cache and replace the stats. One scan runs at a time; a second caller waits for it and then scans again.
-     *
-     * @return True if successful
      */
     public synchronized boolean updateStats() {
         long startTime = System.currentTimeMillis();

@@ -6,9 +6,6 @@ package org.stapledon.engine.downloader;
  */
 public final class DownloaderConstants {
 
-    /**
-     * Default connection timeout in milliseconds for Jsoup requests.
-     */
     public static final int DEFAULT_TIMEOUT = 10 * 1000;
 
     /**

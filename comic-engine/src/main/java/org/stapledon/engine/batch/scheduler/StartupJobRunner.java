@@ -18,25 +18,13 @@ import java.util.function.ToIntFunction;
  * Handles startup behavior for batch jobs.
  *
  * <p>
- * This component listens for {@link ApplicationReadyEvent} to trigger missed
- * execution
- * checks AFTER all beans are fully initialized. This ensures:
- * <ul>
- * <li>All downloader strategies are registered</li>
- * <li>All schedulers are initialized</li>
- * <li>All health checks are ready</li>
- * <li>Web server is accepting requests</li>
- * </ul>
- *
- * <p>
- * This replaces the previous approach of running makeup jobs in @PostConstruct,
- * which caused race conditions when job configs ran before strategy
- * registrations.
+ * Checks for missed runs on {@link ApplicationReadyEvent}, not in @PostConstruct, so
+ * every downloader strategy and scheduler is registered by then.
  *
  * <p>
  * The makeup runs happen one after another on a background thread. Run inline,
- * they held up the listener, and with it the readiness state, so
- * {@code /actuator/health} reported 503 until every missed job had finished.
+ * they would hold up the listener, and with it the readiness state, so
+ * {@code /actuator/health} would report 503 until every missed job had finished.
  *
  * <p>
  * The makeup checks run lightest {@link CatchUpWeight} first, read from each scheduler's {@code @Bean} method; equal weights keep their
@@ -82,8 +70,6 @@ public class StartupJobRunner {
      * Handles application ready event by starting the missed-execution checks in the background, and returns straight away.
      * Runs after all beans are initialized and the application is ready to serve
      * requests.
-     *
-     * @param event the application ready event
      */
     @EventListener(ApplicationReadyEvent.class)
     @Order(100)

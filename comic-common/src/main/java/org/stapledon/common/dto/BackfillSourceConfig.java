@@ -47,7 +47,7 @@ public class BackfillSourceConfig {
 
     /**
      * Maximum number of days back this source allows.
-     * Set to 0 or null for unlimited (uses global default).
+     * Set to 0 or null to use the global default.
      */
     private Integer maxDaysBack;
 

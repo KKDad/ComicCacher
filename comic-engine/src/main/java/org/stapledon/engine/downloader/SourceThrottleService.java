@@ -83,9 +83,7 @@ public class SourceThrottleService {
      * Records an HTTP 429 from {@code source} and pushes its next allowed request time back, so every caller for that source waits, not just the one that was rejected.
      * The backoff honours {@code retryAfter} when present, otherwise doubles from {@code initial-backoff-ms} per attempt with up to 20% jitter; either way it is capped at
      * {@code max-backoff-ms} (when configured).
-     *
-     * @param attempt the 1-based attempt that was rate limited
-     * @return the backoff applied
+     * {@code attempt} is 1-based. Returns the backoff applied.
      */
     public Duration backOff(String source, int attempt, Optional<Duration> retryAfter) {
         DownloaderProperties.Retry retry = properties.retryFor(source);

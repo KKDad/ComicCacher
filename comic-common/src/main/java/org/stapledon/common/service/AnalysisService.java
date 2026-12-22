@@ -13,22 +13,14 @@ import java.io.File;
 public interface AnalysisService {
     /**
      * Analyzes an image file and creates comprehensive metadata.
-     *
-     * @param comicId   ID of the comic
-     * @param comicName Name of the comic
-     * @param sourceUrl optional source URL from which the image was downloaded
+     * {@code sourceUrl} may be null.
      */
     ImageMetadata analyzeImage(int comicId, String comicName, File imageFile, ImageValidationResult validation,
                                String sourceUrl);
 
     /**
      * Analyzes image data in memory and creates comprehensive metadata, including the strip's transcript and alt text.
-     *
-     * @param comicId    ID of the comic
-     * @param comicName  Name of the comic
-     * @param filePath   path where the image will be/is stored
-     * @param sourceUrl  optional source URL from which the image was downloaded
-     * @param text       the transcript and alt text the source gave with the strip (null for none)
+     * {@code sourceUrl} may be null, and so may {@code text} when the source gave none.
      */
     ImageMetadata analyzeImage(int comicId, String comicName, byte[] imageData, String filePath,
                                 ImageValidationResult validation, String sourceUrl, StripText text);

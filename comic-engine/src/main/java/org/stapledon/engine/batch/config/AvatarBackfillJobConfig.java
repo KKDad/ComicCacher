@@ -25,8 +25,8 @@ import org.stapledon.engine.management.ManagementFacade;
  * Spring Batch configuration for avatar backfill job.
  * Downloads missing avatar images for all comics that have a source configured.
  *
- * <p>Disabled by default — enable with {@code batch.avatar-backfill.enabled=true}
- * for a one-time run, then disable again.</p>
+ * <p>Runs daily when {@code batch.avatar-backfill.enabled=true}, as application.properties sets; comics that
+ * already have an avatar are skipped.</p>
  */
 @Slf4j
 @Configuration(proxyBeanMethods = false)

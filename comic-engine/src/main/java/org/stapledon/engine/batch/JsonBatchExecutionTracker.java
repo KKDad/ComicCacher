@@ -58,7 +58,7 @@ import org.stapledon.engine.batch.dto.BatchStepSummary;
  * the legacy single-entry format automatically on read.
  *
  * <p>Spring Batch returns {@link LocalDateTime} from {@code JobExecution} and
- * {@code StepExecution}, recorded in the JVM's default zone. Per CLAUDE.md, those
+ * {@code StepExecution}, recorded in the JVM's default zone. Those
  * values are converted to {@link OffsetDateTime} in {@code batch.timezone} at this
  * boundary (see {@link DateTimeUtils#toOffset}) so persisted data carries an explicit offset.
  */
@@ -177,7 +177,7 @@ public class JsonBatchExecutionTracker extends LoggingJobExecutionListener imple
                     jobHistory.addFirst(summary);
                 }
             } else {
-                // Fallback: no beforeJob() entry (e.g. backward compat or beforeJob failed)
+                // Fallback: no beforeJob() entry (beforeJob failed, or the entry predates it)
                 jobHistory.addFirst(summary);
             }
 

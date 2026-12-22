@@ -50,8 +50,6 @@ public class AccessMetricsRepository {
     /**
      * Get the current access metrics.
      * Returns cached metrics if available, otherwise loads from disk.
-     *
-     * @return Access metrics data
      */
     public AccessMetricsData get() {
         lock.readLock().lock();
@@ -103,9 +101,6 @@ public class AccessMetricsRepository {
 
     /**
      * Save access metrics to the JSON file.
-     *
-     * @param metrics Access metrics to save
-     * @return true if successful, false otherwise
      */
     public boolean save(AccessMetricsData metrics) {
         lock.writeLock().lock();
@@ -136,8 +131,6 @@ public class AccessMetricsRepository {
 
     /**
      * Create an empty AccessMetricsData object.
-     *
-     * @return Empty access metrics
      */
     private AccessMetricsData createEmpty() {
         return AccessMetricsData.builder()

@@ -98,10 +98,6 @@ public interface ManagementFacade {
      * including navigation boundaries (previous/next dates).
      * This differs from getComicStripOnDate which returns only the image data
      * without navigation information.
-     *
-     * @param comicId The comic ID
-     * @param date The exact date to retrieve the strip for
-     * @return ComicNavigationResult with image data and navigation boundaries
      */
     ComicNavigationResult getComicStripWithNavigation(int comicId, LocalDate date);
 
@@ -109,9 +105,6 @@ public interface ManagementFacade {
      * Batch loads comic strips with navigation info for multiple keys.
      * More efficient than individual calls when loading multiple strips.
      * This method groups requests by comic and processes them efficiently.
-     *
-     * @param keys Set of strip loader keys to batch load
-     * @return Map of keys to their corresponding navigation results
      */
     Map<StripLoaderKey, ComicNavigationResult> getComicStripsWithNavigation(Set<StripLoaderKey> keys);
 
@@ -134,19 +127,12 @@ public interface ManagementFacade {
     /**
      * Updates all comics by downloading strips for the specified date.
      * Downloads and saves each comic strip to disk.
-     *
-     * @param date The date for which to download comics
-     * @return List of download results for each comic
      */
     List<ComicDownloadResult> updateComicsForDate(LocalDate date);
 
     /**
      * Updates comics by downloading strips for the specified date, filtered by source.
      * When sourceFilter is null or "ALL", downloads from all sources (same as {@link #updateComicsForDate(LocalDate)}).
-     *
-     * @param date         The date for which to download comics
-     * @param sourceFilter The source to filter by (e.g., "gocomics"), or null/"ALL" for all sources
-     * @return List of download results for each comic
      */
     List<ComicDownloadResult> updateComicsForDate(LocalDate date, String sourceFilter);
 
@@ -154,10 +140,6 @@ public interface ManagementFacade {
      * Downloads and saves a specific comic strip for the specified date.
      * This is more efficient for backfill operations where the comic is already
      * known and pre-validated, as it bypasses the full comics list iteration.
-     *
-     * @param comic The comic item to download
-     * @param date  The date for which to download the comic
-     * @return The download result, or empty if the comic couldn't be downloaded
      */
     default Optional<ComicDownloadResult> downloadComicForDate(ComicItem comic, LocalDate date) {
         return downloadComicForDate(comic, date, false);
@@ -173,19 +155,12 @@ public interface ManagementFacade {
     /**
      * Downloads and saves the latest strip for an indexed comic.
      * This is used by the daily download job for indexed comics.
-     *
-     * @param comic The comic item to download
-     * @return The download result, or empty if the comic couldn't be downloaded
      */
     Optional<ComicDownloadResult> downloadLatestIndexedComic(ComicItem comic);
 
     /**
      * Downloads and saves a specific strip by number for an indexed comic.
      * This is used by the backfill job for indexed comics.
-     *
-     * @param comic The comic item to download
-     * @param stripNumber The strip number to download
-     * @return The download result, or empty if the comic couldn't be downloaded
      */
     Optional<ComicDownloadResult> downloadComicByStripNumber(ComicItem comic, int stripNumber);
 
@@ -241,22 +216,16 @@ public interface ManagementFacade {
     /**
      * Downloads missing avatars for all comics that have a source configured
      * but no avatar on disk. Updates the avatarAvailable flag accordingly.
-     *
-     * @return The number of avatars successfully downloaded
      */
     int downloadMissingAvatars();
 
     /**
      * Downloads one comic's avatar from its source (throttled like any source request) and saves it.
-     *
-     * @return true when an avatar was downloaded and saved
      */
     boolean fetchAvatar(int comicId);
 
     /**
      * Saves already-downloaded, validated image bytes as a comic's avatar and marks it available.
-     *
-     * @return true when the avatar was saved
      */
     boolean saveAvatar(int comicId, byte[] imageData);
 }

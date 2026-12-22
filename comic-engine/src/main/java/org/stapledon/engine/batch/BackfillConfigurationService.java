@@ -56,7 +56,6 @@ public class BackfillConfigurationService {
     static final int FALLBACK_HORIZON_TOLERANCE_DAYS = 2;
     static final int FALLBACK_RETRY_GIVEN_UP_AFTER_DAYS = 30;
 
-    /** Whether backfill is enabled globally. */
     private final boolean enabled;
 
     /**

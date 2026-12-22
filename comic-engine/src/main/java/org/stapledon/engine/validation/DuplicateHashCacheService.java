@@ -39,11 +39,6 @@ public class DuplicateHashCacheService {
     /**
      * Loads hashes for a comic/year, with automatic backfill and algorithm change
      * detection.
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param year      The year
-     * @return Map of hash value to ImageHashRecord
      */
     public Map<String, ImageHashRecord> loadHashesWithBackfill(int comicId, String comicName, int year) {
         Map<String, ImageHashRecord> hashes = hashRepository.loadHashes(comicId, comicName, year);
@@ -99,11 +94,6 @@ public class DuplicateHashCacheService {
 
     /**
      * Backfills hash records from existing image files in the directory.
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param year      The year
-     * @return Map of hash value to ImageHashRecord
      */
     private Map<String, ImageHashRecord> backfillExistingImages(int comicId, String comicName, int year) {
         Map<String, ImageHashRecord> hashes = new ConcurrentHashMap<>();
@@ -163,12 +153,6 @@ public class DuplicateHashCacheService {
     /**
      * Finds an existing hash record for a comic/year.
      * Ensures cache is loaded with backfill before searching.
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param year      The year
-     * @param hash      The hash value to find
-     * @return Optional containing the matching record, or empty if not found
      */
     public Optional<ImageHashRecord> findByHash(int comicId, String comicName, int year, String hash) {
         // Ensure cache is loaded with backfill
@@ -178,11 +162,6 @@ public class DuplicateHashCacheService {
 
     /**
      * Adds a new hash record to the cache.
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param year      The year
-     * @param record    The hash record to add
      */
     public void addHash(int comicId, String comicName, int year, ImageHashRecord record) {
         hashRepository.addHash(comicId, comicName, year, record);
@@ -191,12 +170,6 @@ public class DuplicateHashCacheService {
     /**
      * Adds an image to the hash cache after it has been saved to disk.
      * Calculates hash from image data and creates a hash record.
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param date      The date of the comic
-     * @param imageData The raw image data
-     * @param filePath  The file path where the image was saved
      */
     public void addImageToCache(int comicId, String comicName, LocalDate date,
             byte[] imageData, String filePath) {

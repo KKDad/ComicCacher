@@ -23,44 +23,20 @@ public class ComicRetrievalRecord {
      */
     private final Integer comicId;
 
-    /**
-     * The comic name.
-     */
     private final String comicName;
 
-    /**
-     * The date for which the comic was retrieved.
-     */
     private final LocalDate comicDate;
 
-    /**
-     * The source of the comic (e.g., "gocomics", "comicskingdom").
-     */
     private final String source;
 
-    /**
-     * The retrieval status.
-     */
     private final ComicRetrievalStatus status;
 
-    /**
-     * Error message if retrieval failed.
-     */
     private final String errorMessage;
 
-    /**
-     * Duration of the retrieval operation in milliseconds.
-     */
     private final long retrievalDurationMs;
 
-    /**
-     * Size of the retrieved image in bytes (if successful).
-     */
     private final Long imageSize;
 
-    /**
-     * HTTP status code from the comic source (if applicable).
-     */
     private final Integer httpStatusCode;
 
     /**

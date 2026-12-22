@@ -12,9 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Configuration for Caffeine cache manager.
- * Provides caches with configurable settings:
- * - comicMetadata: Caches ComicItem configuration data
+ * The Caffeine cache manager. It has one cache, {@code comicMetadata}, which ComicManagementFacade in comic-engine uses for the comic list.
  */
 @Slf4j
 @Configuration(proxyBeanMethods = false)
@@ -25,13 +23,10 @@ public class CaffeineCacheConfiguration {
 
     private final CaffeineCacheProperties cacheProperties;
 
-    /**
-     * Cache names used throughout the application.
-     */
     public static final String COMIC_METADATA_CACHE = "comicMetadata";
 
     /**
-     * Creates and configures the Caffeine cache manager with multiple caches.
+     * Creates and configures the Caffeine cache manager.
      */
     @Bean
     public CacheManager cacheManager() {
@@ -50,11 +45,9 @@ public class CaffeineCacheConfiguration {
     }
 
     /**
-     * Builds the default cache specification string.
-     * Individual cache configurations will be applied via @Cacheable annotations.
+     * Builds the cache specification string from the {@code comics.cache.caffeine.metadata} settings.
      */
     private String buildCacheSpec() {
-        // Use metadata cache settings as default
         return String.format("maximumSize=%d,expireAfterWrite=%dm",
                 cacheProperties.getMetadata().getMaxSize(),
                 cacheProperties.getMetadata().getTtlMinutes());

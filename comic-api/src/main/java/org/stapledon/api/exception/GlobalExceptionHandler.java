@@ -25,7 +25,6 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Global exception handler that emits RFC 7807 Problem Details for REST error responses.
- * Success-path responses still use {@code ApiResponse<T>}; only the error path is RFC 7807.
  */
 @Slf4j
 @ToString

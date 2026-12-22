@@ -36,9 +36,6 @@ public class ComicDateIndex {
      */
     private List<LocalDate> availableDates;
 
-    /**
-     * Date when the index was last updated.
-     */
     private LocalDate lastUpdated;
 
     /**

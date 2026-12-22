@@ -28,9 +28,6 @@ public class AuthResolver {
 
     /**
      * Register a new user account.
-     *
-     * @param input Registration input containing username, password, email, and display name
-     * @return Authentication payload with JWT tokens
      */
     @MutationMapping
     public AuthResponse register(@Argument("input") RegisterInput input) {
@@ -44,9 +41,6 @@ public class AuthResolver {
 
     /**
      * Authenticate with username and password.
-     *
-     * @param input Login input containing username and password
-     * @return Authentication payload with JWT tokens
      */
     @MutationMapping
     public AuthResponse login(@Argument("input") LoginInput input) {
@@ -59,9 +53,6 @@ public class AuthResolver {
 
     /**
      * Refresh an expired JWT token using a refresh token.
-     *
-     * @param refreshToken The refresh token
-     * @return Authentication payload with new JWT tokens
      */
     @MutationMapping
     public AuthResponse refreshToken(@Argument String refreshToken) {
@@ -74,8 +65,7 @@ public class AuthResolver {
      * Invalidate all tokens previously issued to the authenticated user.
      * Sets the user's tokensInvalidatedBefore timestamp so that any token
      * (access or refresh) issued before this call is rejected by the JWT filter.
-     *
-     * @return true if the user was logged out, false if no authenticated session
+     * Returns false when there is no authenticated session.
      */
     @MutationMapping
     public boolean logout() {
@@ -95,8 +85,6 @@ public class AuthResolver {
 
     /**
      * Validate the current JWT token from the security context.
-     *
-     * @return true if the token is valid, false otherwise
      */
     @QueryMapping
     public boolean validateToken() {

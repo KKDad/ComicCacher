@@ -45,7 +45,7 @@ import lombok.extern.slf4j.Slf4j;
  * and updates the date index, image hashes and metadata sidecar like any download. Never overwrites a strip. Each promoted strip gets a
  * successful retrieval record, replacing any failed attempt this instance recorded for that date.
  * <p>
- * Comics are matched on source and source identifier. Only comics that exist and are enabled here are promoted; indexed sources (Freefall)
+ * Comics are matched on source and source identifier. Only comics that exist and are enabled here are promoted; indexed sources (such as Freefall)
  * are left to their own download, since their strip numbers aren't part of the manifest.
  */
 @Slf4j

@@ -18,19 +18,12 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class SystemResources {
 
-    /**
-     * Available processors.
-     */
     @ToString.Include private int availableProcessors;
 
-    /**
-     * Memory usage in MB.
-     */
+    // In MB
     @ToString.Include private MemoryInfo memory;
 
-    /**
-     * Disk space information in MB.
-     */
+    // In MB
     @ToString.Include private DiskSpace diskSpace;
 
     /**

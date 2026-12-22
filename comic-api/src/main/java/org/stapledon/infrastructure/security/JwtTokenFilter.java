@@ -100,9 +100,7 @@ public class JwtTokenFilter extends OncePerRequestFilter {
 
     /**
      * Parse JWT from Authorization header.
-     *
-     * @param request HTTP request
-     * @return JWT token or null
+     * Null when the header is missing or not a bearer token.
      */
     private String parseJwt(HttpServletRequest request) {
         String headerAuth = request.getHeader("Authorization");

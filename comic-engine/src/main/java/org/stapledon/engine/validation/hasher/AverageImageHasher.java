@@ -80,11 +80,6 @@ public class AverageImageHasher implements ImageHasher {
 
     /**
      * Resizes an image and converts it to grayscale.
-     *
-     * @param original The original image
-     * @param width    The target width
-     * @param height   The target height
-     * @return The resized grayscale image
      */
     private BufferedImage resizeAndGrayscale(BufferedImage original, int width, int height) {
         BufferedImage grayscale = new BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY);

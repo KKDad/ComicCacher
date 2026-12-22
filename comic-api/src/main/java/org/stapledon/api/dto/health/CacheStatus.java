@@ -18,33 +18,16 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class CacheStatus {
 
-    /**
-     * Total comics cached.
-     */
     @ToString.Include private int totalComics;
 
-    /**
-     * Total cached images.
-     */
     @ToString.Include private int totalImages;
 
-    /**
-     * Total storage used in bytes.
-     */
     private long totalStorageBytes;
 
-    /**
-     * Age of oldest image in cache.
-     */
+    // Paths of the oldest and newest image
     private String oldestImage;
 
-    /**
-     * Age of newest image in cache.
-     */
     private String newestImage;
 
-    /**
-     * Directory where cache is stored.
-     */
     private String cacheLocation;
 }

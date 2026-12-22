@@ -18,33 +18,15 @@ import lombok.ToString;
 @ToString(onlyExplicitlyIncluded = true)
 public class BuildInfo {
 
-    /**
-     * Application name.
-     */
     @ToString.Include private String name;
 
-    /**
-     * Application artifact.
-     */
     private String artifact;
 
-    /**
-     * Application group.
-     */
     private String group;
 
-    /**
-     * Application version.
-     */
     @ToString.Include private String version;
 
-    /**
-     * Build timestamp.
-     */
     private String buildTime;
 
-    /**
-     * Java version.
-     */
     private String javaVersion;
 }

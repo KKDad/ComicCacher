@@ -22,15 +22,10 @@ public interface ComicStorageFacade {
     /**
      * Saves a comic strip image with detailed result information.
      * <p>
-     * This is the primary save method. All other save overloads delegate to this method.
+     * This is the primary save method. The other overloads delegate to it.
      * Implementations provide validation, duplicate detection, metadata capture,
      * and index updates.
      * </p>
-     *
-     * @param comic The comic identifier
-     * @param date The publication date
-     * @param data The save data containing image bytes and optional metadata
-     * @return A SaveResult containing the outcome and any relevant details
      */
     SaveResult saveComicStripWithResult(ComicIdentifier comic, LocalDate date, ComicSaveData data);
 
@@ -57,16 +52,7 @@ public interface ComicStorageFacade {
     }
 
     /**
-     * Saves a comic strip image (legacy method).
-     * <p>
-     * This method provides backward compatibility by wrapping the new saveComicStripWithResult method.
-     * Consider using saveComicStripWithResult for more detailed outcome information.
-     * </p>
-     *
-     * @param comic The comic identifier
-     * @param date The publication date
-     * @param imageData The image data to save
-     * @return true if the operation was successful (saved or duplicate properly detected), false otherwise
+     * Like {@link #saveComicStripWithResult(ComicIdentifier, LocalDate, byte[])}, reduced to whether the strip is now stored (saved, or a duplicate skipped).
      */
     default boolean saveComicStrip(ComicIdentifier comic, LocalDate date, byte[] imageData) {
         return saveComicStripWithResult(comic, date, imageData).isSuccess();

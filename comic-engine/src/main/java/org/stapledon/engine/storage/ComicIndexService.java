@@ -209,16 +209,14 @@ public class ComicIndexService {
 
                 log.debug("Index after update: {} dates", newDates.size());
 
-                // Write to disk FIRST - this may throw IOException
                 try {
                     saveIndex(index, comicName);
                 } catch (IOException e) {
-                    log.error("Failed to persist index for {}, cache NOT updated", comicName, e);
-                    // Don't update cache - keep old state consistent with disk
+                    // index is the cached object when one was loaded, so the date stays in memory although it isn't on disk
+                    log.error("Failed to persist index for {}", comicName, e);
                     throw new RuntimeException("Failed to persist index to disk", e);
                 }
 
-                // Only update cache if disk write succeeded
                 indexCache.put(comicId, index);
 
                 // Clear verified empty marker since we now have data

@@ -30,10 +30,7 @@ public class JsoupInspectorService implements InspectorService {
     }
 
     /**
-     * Utility method to log a single line to Log4j if logging at debug is enabled.
-     *
-     * @param msg  Line to Log
-     * @param args Parameter to Line
+     * Logs a single line when debug logging is enabled.
      */
     private void print(String msg, Object... args) {
         if (log.isDebugEnabled()) {

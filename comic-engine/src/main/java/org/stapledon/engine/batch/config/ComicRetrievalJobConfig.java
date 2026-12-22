@@ -35,7 +35,7 @@ import org.stapledon.engine.management.ManagementFacade;
 import org.stapledon.engine.source.SourceRegistry;
 
 /**
- * Spring Batch configuration for comic retrieval jobs. Provides comprehensive execution tracking, retry logic, and monitoring.
+ * Spring Batch configuration for ComicDownloadJob, the daily download of every comic.
  */
 @Slf4j
 @ToString

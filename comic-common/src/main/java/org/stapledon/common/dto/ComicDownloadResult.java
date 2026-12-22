@@ -29,26 +29,14 @@ public class ComicDownloadResult {
         UNAVAILABLE
     }
 
-    /**
-     * The request that initiated this download.
-     */
     @ToString.Include
     private final ComicDownloadRequest request;
 
-    /**
-     * The binary image data of the downloaded comic.
-     */
     private final byte[] imageData;
 
-    /**
-     * Flag indicating whether the download was successful.
-     */
     @ToString.Include
     private final boolean successful;
 
-    /**
-     * Error message in case the download failed.
-     */
     private final String errorMessage;
 
     /**

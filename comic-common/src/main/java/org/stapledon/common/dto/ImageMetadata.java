@@ -17,9 +17,6 @@ public class ImageMetadata {
     @ToString.Include
     private final int comicId;
 
-    /**
-     * Name of the comic this image belongs to.
-     */
     @ToString.Include
     private final String comicName;
 
@@ -29,32 +26,17 @@ public class ImageMetadata {
     @ToString.Include
     private final String filePath;
 
-    /**
-     * Image format (PNG, JPEG, GIF, WEBP).
-     */
     @ToString.Include
     private final ImageFormat format;
 
-    /**
-     * Image width in pixels.
-     */
     @ToString.Include
     private final int width;
 
-    /**
-     * Image height in pixels.
-     */
     @ToString.Include
     private final int height;
 
-    /**
-     * File size in bytes.
-     */
     private final long sizeInBytes;
 
-    /**
-     * Color mode detected from the image.
-     */
     private final ColorMode colorMode;
 
     /**
@@ -62,19 +44,10 @@ public class ImageMetadata {
      */
     private final double samplePercentage;
 
-    /**
-     * Timestamp when this metadata was captured.
-     */
     private final OffsetDateTime captureTimestamp;
 
-    /**
-     * Source URL from which the image was downloaded (if available).
-     */
     private final String sourceUrl;
 
-    /**
-     * Transcript text extracted from the comic page (if available).
-     */
     private final String transcript;
 
     /**

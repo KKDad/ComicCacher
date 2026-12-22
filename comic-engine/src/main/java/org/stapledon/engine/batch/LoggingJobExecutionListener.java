@@ -9,8 +9,7 @@ import java.time.Duration;
 import java.util.Objects;
 
 /**
- * Comprehensive job execution listener that provides detailed logging
- * and metrics for comic retrieval batch jobs.
+ * Logs a banner when a batch job starts, and its status, duration and failures when it ends.
  */
 @Slf4j
 @ToString

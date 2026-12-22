@@ -40,8 +40,6 @@ public class ComicConfig {
 
     /**
      * Sets the comics list and also updates the items map to maintain consistency.
-     *
-     * @param comics List of comic items
      */
     public void setComics(List<ComicItem> comics) {
         this.comics = comics;

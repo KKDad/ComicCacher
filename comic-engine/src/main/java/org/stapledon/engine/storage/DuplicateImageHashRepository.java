@@ -52,12 +52,6 @@ public class DuplicateImageHashRepository {
 
     /**
      * Finds an image hash record by hash value for a specific comic and year.
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param year      The year to search in
-     * @param hash      The hash value to find
-     * @return Optional containing the matching record, or empty if not found
      */
     public Optional<ImageHashRecord> findByHash(int comicId, String comicName, int year, String hash) {
         Map<String, ImageHashRecord> yearHashes = loadHashes(comicId, comicName, year);
@@ -67,12 +61,7 @@ public class DuplicateImageHashRepository {
     /**
      * Adds a new hash record for a comic image.
      * Updates both the in-memory cache and the JSON file.
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param year      The year
-     * @param record    The hash record to add
-     * @return true if the hash file was written; false if only the in-memory cache holds the record
+     * Returns false when only the in-memory cache holds the record because the file could not be written.
      */
     public boolean addHash(int comicId, String comicName, int year, ImageHashRecord record) {
         Map<String, ImageHashRecord> yearHashes = loadHashes(comicId, comicName, year);
@@ -87,11 +76,6 @@ public class DuplicateImageHashRepository {
     /**
      * Loads all hash records for a specific comic and year.
      * Returns from cache if available, otherwise loads from disk.
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param year      The year
-     * @return Map of hash value to ImageHashRecord
      */
     public Map<String, ImageHashRecord> loadHashes(int comicId, String comicName, int year) {
         String cacheKey = getCacheKey(comicId, year);
@@ -161,10 +145,6 @@ public class DuplicateImageHashRepository {
 
     /**
      * Creates a cache key from comic ID and year.
-     *
-     * @param comicId The comic ID
-     * @param year    The year
-     * @return The cache key
      */
     private String getCacheKey(int comicId, int year) {
         return comicId + ":" + year;
@@ -180,11 +160,6 @@ public class DuplicateImageHashRepository {
 
     /**
      * Replaces all hashes for a comic/year (used for rebuilding cache).
-     *
-     * @param comicId   The comic ID
-     * @param comicName The comic name
-     * @param year      The year
-     * @param hashes    The new hash map to store
      */
     public void replaceHashes(int comicId, String comicName, int year, Map<String, ImageHashRecord> hashes) {
         String cacheKey = getCacheKey(comicId, year);
