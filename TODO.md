@@ -128,10 +128,11 @@
   - Pages are at a title that includes the number (`/comic/gws-chaser-1061`). Decide whether to take the original run, the repeats or both
 - **Cyanide & Happiness** — https://explosm.net. Dark humor
   - Pages are at a title (`/comics/hows-your-day`), and `/comics/latest` is the newest. 
-- **ArcaMax** — https://www.arcamax.com/comics. A syndicate site with about 95 comics, including Garfield, Beetle Bailey and The Family Circus. Dilbert isn't listed
-  - Many of them are on GoComics or Comics Kingdom already. Compare its list with our catalogs, and add it only if it has comics we can't get there
-- **Sarah's Scribbles** — https://sarahcandersen.com. Its robots.txt forbids all crawling, so don't download from its own site. Look for it in the GoComics catalog on the Sources page instead. ArcaMax lists it too
 - **Oglaf** — https://www.oglaf.com. Fantasy comedy, mostly adults only. Decide who should be able to see it first: every enabled comic is shown to everyone
   - Pages are at a title (`/society/`), with a list at `/archive/`. 
-- **The Oatmeal** — https://theoatmeal.com. Long comics and infographics with no fixed schedule. Many are several images on one page, and we store one image per date
 
+## Ruled out
+
+- **ArcaMax** (https://www.arcamax.com/comics): its terms forbid automated scraping without written permission
+- **Sarah's Scribbles** (https://sarahcandersen.com): its robots.txt forbids all crawling
+- **The Oatmeal** (https://theoatmeal.com): the site shows no publication dates, and one comic can be 47 images. We store one image per date
