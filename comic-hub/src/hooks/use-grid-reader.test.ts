@@ -51,7 +51,6 @@ const mockComicsData = {
         },
       },
     ],
-    totalCount: 2,
   },
 };
 
@@ -156,7 +155,6 @@ describe('useGridReader', () => {
         edges: [
           { node: { id: 1, name: 'Test', avatarUrl: null, oldest: null, newest: null, strip: null } },
         ],
-        totalCount: 1,
       },
     };
     mockPages([dataWithNullStrip]);
