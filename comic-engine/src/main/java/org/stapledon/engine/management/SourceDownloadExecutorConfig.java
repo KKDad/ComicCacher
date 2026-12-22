@@ -11,8 +11,8 @@ import org.stapledon.common.util.MdcTaskDecorator;
 
 
 /**
- * Provides the {@code sourceDownloadExecutor} bean used by {@link StripDownloadService} to run per-source download work in parallel. Pool sized for the known set of comic sources
- * (currently 7: gocomics, comicskingdom, freefall, xkcd, kevinandkell, questionablecontent, pennyarcade) plus headroom.
+ * Provides the {@code sourceDownloadExecutor} bean used by {@link StripDownloadService} to run per-source download work in parallel.
+ * With more sources than threads, the rest wait in the queue for one.
  */
 @Slf4j
 @Configuration(proxyBeanMethods = false)

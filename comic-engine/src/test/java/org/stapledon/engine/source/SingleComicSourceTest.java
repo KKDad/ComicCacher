@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.stapledon.common.dto.ComicItem;
+import org.stapledon.engine.downloader.CyanideAndHappinessDownloaderStrategy;
 import org.stapledon.engine.downloader.FreefallDownloaderStrategy;
 import org.stapledon.engine.downloader.KevinAndKellDownloaderStrategy;
 import org.stapledon.engine.downloader.PennyArcadeDownloaderStrategy;
@@ -28,7 +29,10 @@ class SingleComicSourceTest {
     static Stream<Arguments> sources() {
         LocalDate kevinAndKellStart = LocalDate.of(1995, 9, 3);
         LocalDate pennyArcadeStart = LocalDate.of(1998, 11, 18);
+        LocalDate cyanideStart = LocalDate.of(2005, 1, 26);
         return Stream.of(
+                arguments(new CyanideAndHappinessSource(mock(CyanideAndHappinessDownloaderStrategy.class)), false, "https://explosm.net/comics/latest", List.of(),
+                        new SourceCatalogEntry("cyanideandhappiness", "Cyanide & Happiness", "Explosm", null, cyanideStart), StartInfo.ofDate(cyanideStart)),
                 arguments(new FreefallSource(mock(FreefallDownloaderStrategy.class)), true, "https://freefall.purrsia.com/", List.of(),
                         new SourceCatalogEntry("freefall", "Freefall", "Mark Stanley", null, null), StartInfo.ofStripNumber(1)),
                 arguments(new XkcdSource(mock(XkcdDownloaderStrategy.class)), true, "https://xkcd.com/", List.of(),

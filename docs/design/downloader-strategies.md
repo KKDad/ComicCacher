@@ -87,6 +87,11 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class CyanideAndHappinessDownloaderStrategy {
+        +downloadStrip(request) DownloadedStrip
+        +downloadAvatarImage(...) byte[]
+    }
+
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
     ComicDownloaderStrategy <|.. AbstractComicDownloaderStrategy
@@ -98,6 +103,7 @@ classDiagram
     AbstractDailyDownloaderStrategy <|-- ComicsKingdomDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- KevinAndKellDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- PennyArcadeDownloaderStrategy
+    AbstractDailyDownloaderStrategy <|-- CyanideAndHappinessDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- FreefallDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- QuestionableContentDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
@@ -112,7 +118,7 @@ Comics fall into two categories based on how they are addressed:
 Date-based comics publish one strip per calendar date. The download request carries a `LocalDate` and the strategy builds a URL from it (e.g., `gocomics.com/{slug}/2026/03/22/`). Backfill walks a date range.
 
 **Interface:** `DailyComicDownloaderStrategy`
-**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade
+**Sources:** GoComics, Comics Kingdom, Kevin and Kell, Penny Arcade, Cyanide & Happiness
 
 ### Indexed Comics
 
@@ -165,6 +171,7 @@ A strip with no image, or an invalid one, is `UNAVAILABLE` too. A failed result 
 |--------|------------|----------|
 | GoComics | — | — (the page data has none) |
 | Comics Kingdom | — | — (the page has none) |
+| Cyanide & Happiness | — | — (the archive has none) |
 | Freefall | From the page | — |
 | Kevin and Kell | — | — (only the image is fetched) |
 | Penny Arcade | — | — (the page has none) |
@@ -208,6 +215,7 @@ All outbound requests are paced per source by `SourceThrottleService`, configure
 | `retry.initial-backoff-ms` | Backoff after the first 429 when the server sends no `Retry-After`. Doubles per further attempt, plus up to 20% jitter. |
 | `retry.max-backoff-ms` | Cap on any single backoff, including one requested by `Retry-After`. `0` means no cap. |
 | `user-agent` | Per-source User-Agent override; otherwise `downloader.user-agent.default-value`. |
+| `remember-archive-minutes` | For a source that lists all its strips on one page: how long that list is reused. Unset or `0` reads it for every strip. |
 
 **HTTP 429 handling:**
 
@@ -262,6 +270,7 @@ Additional facade methods for indexed comics:
 | `kevinandkell` | `KevinAndKellDownloaderStrategy` | Daily | Plain HTTP | Image URL built from the date |
 | `questionablecontent` | `QuestionableContentDownloaderStrategy` | Indexed | Jsoup | `img#strip` on the strip's page |
 | `pennyarcade` | `PennyArcadeDownloaderStrategy` | Daily | Jsoup | `og:image` on the date's page |
+| `cyanideandhappiness` | `CyanideAndHappinessDownloaderStrategy` | Daily | Jsoup | Image file named by the archive on `/comics` |
 
 ### FreefallDownloaderStrategy Details
 
@@ -294,6 +303,14 @@ Freefall is the first indexed comic source. Notable implementation details:
 - **Guards:** the page is `UNAVAILABLE` unless its final URL starts with the requested date's URL (a redirect elsewhere would store that strip under the wrong date), and unless `og:image` has `/comics/` in it (a page without a strip names the site logo).
 - **Schedule:** Monday, Wednesday and Friday, from 1998-11-18. A comic added from the catalog gets those publication days.
 - **Avatar:** one of the site's 400×400 character avatars; its icon is only 16×16.
+
+### CyanideAndHappinessDownloaderStrategy Details
+
+- **Archive:** strip pages are named by title, but `https://explosm.net/comics` embeds the whole archive (`__NEXT_DATA__`, `comicArchiveData`): each strip's publication time and image. The page is over 1 MB, so it is read without Jsoup's size limit and reused for `remember-archive-minutes`. A date newer than the newest listed is always read again.
+- **Image:** `file_static` (the current image host), else `file` under `https://files.explosm.net/comics/`, percent-encoded.
+- **Same day:** a date with two strips gets the later one. A few early entries are Flash animations, which fail image validation (`UNAVAILABLE`).
+- **First strip:** 2005-01-26.
+- **Avatar:** the site's 180×180 touch icon.
 
 ### XkcdDownloaderStrategy Details
 
