@@ -21,12 +21,6 @@
 - Prod only copies the last 7 days from dev, so dev and prod would each download the full archive. Consider letting `PromoteFromDevJob` copy a completed archive instead
 - Priority: Medium
 
-## Fetch `comics` and `read` data on the server
-
-- Both pages still fetch after hydration. Follow the pattern of the dashboard (`prefetchState()`) or the reader (`streamState()`) with `<HydrationBoundary>` (see "Prefetch and hydrate" in `comic-hub/CLAUDE.md`)
-- Wrap their `useSearchParams()` in `<Suspense>`, as the `use-search-params` docs recommend
-- The operator pages have too few users to be worth converting
-- Priority: Low
 
 ## Generate missing transcripts with an LLM
 
@@ -39,7 +33,7 @@
   - skip strips that fail or that the model can't read, and remember them, like the backfill's give-ups
   - the API key comes from an environment variable, never logged; the job is off when it isn't set
 - First step: try it on a sample of comics and check the per-strip cost and the transcript quality. Design the job only if both are good
-- Priority: Low until the sample is done
+- Priority: High
 
 ## Add a Content-Security-Policy
 
@@ -87,6 +81,13 @@
 - `UserConfigWriterTest` and `PreferenceConfigWriterTest` test a subclass that has its own copy of the logic, so they cover little of the real code. Rewrite them against the real classes
 - Priority: Low
 
+
+# Add support for multiple images in a single day
+- Design to be fleshed out when item picked up.
+- Needed to add supprot for comics like:
+  - **The Oatmeal** (https://theoatmeal.com): the site shows no publication dates, and one comic can be 47 images. 
+- Priority: High  
+
 ## Review the interfaces with one implementation
 
 - 15 interfaces have a single implementation. Our rule is concrete classes until a second one exists, but some of these may get one, so decide each case rather than removing them all
@@ -128,11 +129,10 @@
   - Pages are at a title that includes the number (`/comic/gws-chaser-1061`). Decide whether to take the original run, the repeats or both
 - **Cyanide & Happiness** — https://explosm.net. Dark humor
   - Pages are at a title (`/comics/hows-your-day`), and `/comics/latest` is the newest. 
-- **Oglaf** — https://www.oglaf.com. Fantasy comedy, mostly adults only. Decide who should be able to see it first: every enabled comic is shown to everyone
+- **Oglaf** — https://www.oglaf.com. Fantasy comedy, mostly adults only. 
   - Pages are at a title (`/society/`), with a list at `/archive/`. 
 
 ## Ruled out
 
-- **ArcaMax** (https://www.arcamax.com/comics): its terms forbid automated scraping without written permission
-- **Sarah's Scribbles** (https://sarahcandersen.com): its robots.txt forbids all crawling
-- **The Oatmeal** (https://theoatmeal.com): the site shows no publication dates, and one comic can be 47 images. We store one image per date
+-- **Sarah's Scribbles** (https://sarahcandersen.com): its robots.txt forbids all crawling
+
