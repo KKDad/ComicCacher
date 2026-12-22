@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
-import { JWT_COOKIE, REFRESH_COOKIE, REMEMBER_COOKIE } from '@/lib/auth/constants';
 import { serverGraphql } from '@/lib/auth/graphql-server';
+import { clearAuthCookies } from '@/lib/auth/tokens';
 import { LogoutDocument } from '@/generated/graphql';
 
 export async function POST() {
@@ -15,28 +15,6 @@ export async function POST() {
   }
 
   const response = NextResponse.json({ success: true });
-
-  response.cookies.set(JWT_COOKIE, '', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
-  });
-  response.cookies.set(REFRESH_COOKIE, '', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
-  });
-  response.cookies.set(REMEMBER_COOKIE, '', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
-  });
-
+  clearAuthCookies(response.cookies);
   return response;
 }

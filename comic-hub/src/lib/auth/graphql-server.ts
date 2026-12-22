@@ -1,9 +1,9 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import { JWT_COOKIE, GRAPHQL_ENDPOINT } from './constants';
+import { callApi } from './api-call';
+import { JWT_COOKIE } from './constants';
 import { getRequestId } from '@/lib/request-id';
 import { documentOperationName } from '@/lib/graphql-operation';
-import { timedGraphqlFetch } from '@/lib/server-log';
 
 /**
  * Runs a GraphQL operation against the API as the signed-in user (the JWT cookie, when there is one).
@@ -15,22 +15,16 @@ export async function serverGraphql<TData>(query: string, variables?: Record<str
   const requestId = await getRequestId();
   const operationName = documentOperationName(query);
 
-  const res = await timedGraphqlFetch(
-    GRAPHQL_ENDPOINT,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(jwt && { Authorization: `Bearer ${jwt}` }) },
-      body: JSON.stringify({ query, variables, ...(operationName && { operationName }) }),
-    },
+  const { status, json } = await callApi<TData>(
+    JSON.stringify({ query, variables, ...(operationName && { operationName }) }),
     requestId,
+    jwt,
   );
-  if (!res.ok) {
-    throw new Error(`GraphQL request failed: ${res.status}`);
+  if (!json || status >= 400) {
+    throw new Error(`GraphQL request failed: ${status}`);
   }
-
-  const json = await res.json();
   if (json.errors?.length) {
-    throw new Error(json.errors[0]?.message ?? 'GraphQL error');
+    throw new Error(json.errors[0].message);
   }
-  return json.data;
+  return json.data as TData;
 }
