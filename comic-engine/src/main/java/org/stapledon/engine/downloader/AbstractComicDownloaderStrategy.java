@@ -11,9 +11,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
+import org.stapledon.common.dto.ComicDownloadRequest;
+import org.stapledon.common.dto.ComicDownloadResult;
+import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
@@ -29,8 +33,6 @@ import org.stapledon.common.service.ValidationService;
 @ToString
 public abstract class AbstractComicDownloaderStrategy implements ComicDownloaderStrategy {
 
-    private static final int HTTP_NOT_FOUND = 404;
-    private static final int HTTP_GONE = 410;
     private static final int HTTP_OK_MIN = 200;
     private static final int HTTP_OK_MAX = 299;
 
@@ -104,8 +106,8 @@ public abstract class AbstractComicDownloaderStrategy implements ComicDownloader
 
             return Optional.of(avatarData);
         } catch (Exception e) {
-            int status = httpStatus(e);
-            if (status > 0) {
+            Integer status = DownloadFailure.of(e).httpStatus();
+            if (status != null) {
                 log.warn("Avatar download for comic {} from {} failed with HTTP {}: {}", comicName, source, status, e.getMessage());
             } else {
                 log.error("Error downloading avatar for comic {} from {}", comicName, source, e);
@@ -138,23 +140,34 @@ public abstract class AbstractComicDownloaderStrategy implements ComicDownloader
     }
 
     /**
-     * The HTTP status behind {@code e}: 429 for a {@link RateLimitedException}, the status of a Jsoup {@link HttpStatusException}, otherwise -1.
+     * Turns a failed download into a result, logged at the level it deserves: an HTTP error or a strip the source doesn't have needs no stack trace,
+     * anything else does. A 429 backs the whole source off; nothing is retried here. {@code what} names the strip, such as "strip #5 for Freefall".
      */
-    protected static int httpStatus(Throwable e) {
-        if (e instanceof RateLimitedException) {
-            return RateLimitedException.HTTP_TOO_MANY_REQUESTS;
+    protected ComicDownloadResult failureFor(ComicDownloadRequest request, String what, Exception e) {
+        DownloadFailure failure = DownloadFailure.of(e);
+        Integer status = failure.httpStatus();
+        String errorMessage = switch (failure.kind()) {
+            case RATE_LIMITED -> {
+                Optional<Duration> retryAfter = e instanceof RateLimitedException rateLimited ? rateLimited.getRetryAfter() : Optional.empty();
+                Duration backoff = throttleService.backOff(source, 1, retryAfter);
+                yield String.format("Rate limited (HTTP 429) downloading %s (source backing off %ds): %s", what, backoff.toSeconds(), e.getMessage());
+            }
+            case BLOCKED -> String.format("Blocked (HTTP 403) downloading %s: %s", what, e.getMessage());
+            case UNAVAILABLE -> status != null
+                    ? String.format("%s not found at source (HTTP %d)", capitalize(what), status)
+                    : String.format("%s is unavailable: %s", capitalize(what), e.getMessage());
+            case ERROR -> String.format("Error downloading %s%s: %s", what, status != null ? " (HTTP " + status + ")" : "", e.getMessage());
+        };
+        if (failure.kind() == FailureKind.ERROR && status == null) {
+            log.error(errorMessage, e);
+        } else {
+            log.warn(errorMessage);
         }
-        if (e instanceof HttpStatusException statusException) {
-            return statusException.getStatusCode();
-        }
-        return -1;
+        return ComicDownloadResult.failure(request, errorMessage, failure.kind(), status);
     }
 
-    /**
-     * True for statuses meaning the source has no such strip (404 Not Found, 410 Gone), as opposed to a transient failure.
-     */
-    protected static boolean isNotFoundStatus(int status) {
-        return status == HTTP_NOT_FOUND || status == HTTP_GONE;
+    private static String capitalize(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     /**

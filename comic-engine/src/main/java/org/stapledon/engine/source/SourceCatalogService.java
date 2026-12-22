@@ -1,7 +1,6 @@
 package org.stapledon.engine.source;
 
 import lombok.extern.slf4j.Slf4j;
-import org.jsoup.HttpStatusException;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -28,6 +27,7 @@ import java.util.stream.Collectors;
 import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.common.util.LogContext;
+import org.stapledon.engine.downloader.DownloadFailure;
 import org.stapledon.engine.downloader.DownloaderConstants;
 import org.stapledon.engine.downloader.RateLimitedException;
 import org.stapledon.engine.management.ManagementFacade;
@@ -448,19 +448,21 @@ public class SourceCatalogService {
             applyStart(current, start.get());
             log.info("Start of {} detected at {}: {}", comic.getName(), source.get().displayName(), describe(start.get()));
             return DetectionOutcome.APPLIED;
-        } catch (RateLimitedException e) {
-            log.warn("Start detection for {} rate limited: {}", comic.getName(), e.getMessage());
-            return DetectionOutcome.RATE_LIMITED;
-        } catch (HttpStatusException e) {
-            if (e.getStatusCode() == DownloaderConstants.HTTP_FORBIDDEN) {
-                log.warn("Start detection for {} blocked (HTTP 403): {}", comic.getName(), e.getUrl());
-                return DetectionOutcome.BLOCKED;
-            }
-            log.warn("Start detection for {} failed: {}", comic.getName(), e.toString());
-            return DetectionOutcome.FAILED;
         } catch (IOException | RuntimeException e) {
-            log.warn("Start detection for {} failed: {}", comic.getName(), e.toString());
-            return DetectionOutcome.FAILED;
+            return switch (DownloadFailure.of(e).kind()) {
+                case RATE_LIMITED -> {
+                    log.warn("Start detection for {} rate limited: {}", comic.getName(), e.getMessage());
+                    yield DetectionOutcome.RATE_LIMITED;
+                }
+                case BLOCKED -> {
+                    log.warn("Start detection for {} blocked (HTTP 403): {}", comic.getName(), e.getMessage());
+                    yield DetectionOutcome.BLOCKED;
+                }
+                case UNAVAILABLE, ERROR -> {
+                    log.warn("Start detection for {} failed: {}", comic.getName(), e.toString());
+                    yield DetectionOutcome.FAILED;
+                }
+            };
         }
     }
 
