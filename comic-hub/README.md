@@ -110,6 +110,7 @@ src/
 │   ├── server-log.ts             # Server-side API call logging
 │   ├── comic-title.ts            # Page titles
 │   ├── date-utils.ts             # Strip dates (YYYY-MM-DD) as local calendar days, display formats
+│   ├── initials.ts               # Initials for comics and users without a picture
 │   ├── navigation-history.ts     # In-app back navigation
 │   ├── gravatar.ts               # Gravatar URL generation
 │   ├── preferences-defaults.ts   # Default preference values

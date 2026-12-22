@@ -1,18 +1,6 @@
 import { screen } from '@testing-library/react';
-import { ComicThumb, initials } from './comic-thumb';
+import { ComicThumb } from './comic-thumb';
 import { imageSrc, renderWithProviders } from '@/test/test-utils';
-
-describe('initials', () => {
-  it.each([
-    ['Calvin and Hobbes', 'CA'],
-    ['Peanuts', 'PE'],
-    ['9 to 5', '9T'],
-    ['Hagar – The Horrible', 'HT'],
-    ['!!!', '?'],
-  ])('%s → %s', (name, expected) => {
-    expect(initials(name)).toBe(expected);
-  });
-});
 
 describe('ComicThumb', () => {
   it('shows the picture when there is one', () => {

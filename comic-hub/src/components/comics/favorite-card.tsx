@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { initials } from '@/lib/initials';
 
 interface FavoriteCardProps {
   comic: {
@@ -12,13 +13,6 @@ interface FavoriteCardProps {
 }
 
 export function FavoriteCard({ comic }: FavoriteCardProps) {
-  const initials = comic.name
-    .split(' ')
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2);
-
   return (
     <Link
       href={`/comics/${comic.id}`}
@@ -30,7 +24,7 @@ export function FavoriteCard({ comic }: FavoriteCardProps) {
             <AvatarImage src={comic.avatarUrl} alt="" />
           )}
           <AvatarFallback className="bg-primary-subtle text-primary text-2xl font-semibold">
-            {initials}
+            {initials(comic.name)}
           </AvatarFallback>
         </Avatar>
         <p className="text-sm font-medium text-center text-ink truncate group-hover:text-primary transition-colors">
