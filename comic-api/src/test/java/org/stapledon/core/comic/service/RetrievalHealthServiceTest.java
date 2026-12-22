@@ -132,6 +132,19 @@ class RetrievalHealthServiceTest {
     }
 
     @Test
+    void doesNotExpectDatesTheSourceStillHoldsBack() {
+        when(downloaderFacade.releaseDelayDays("ctrlaltdel")).thenReturn(5);
+        comic(1, "Early access", "ctrlaltdel", null);
+        dates.put(1, range(TODAY.minusDays(40), TODAY.minusDays(5)));
+
+        ComicRetrievalHealth health = only(service.getHealth(7, 20));
+
+        assertThat(health.days()).extracting(RetrievalDay::outcome).doesNotContain(DayOutcome.MISSING);
+        assertThat(health.expectedLatest()).isEqualTo(TODAY.minusDays(5));
+        assertThat(health.stale()).isFalse();
+    }
+
+    @Test
     void successRecordWithNothingOnDiskIsMissing() {
         comic(1, "Daily", "gocomics", null);
         dates.put(1, range(TODAY.minusDays(40), TODAY.minusDays(1)));

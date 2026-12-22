@@ -1,7 +1,6 @@
 package org.stapledon.engine.downloader;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
@@ -73,15 +72,16 @@ class StripArchiveTest {
     }
 
     @Test
-    void refusesAnEmptyListAndDoesNotRememberIt() {
+    void remembersThatAPeriodHasNothing() throws IOException {
         StripArchive<String> archive = new StripArchive<>("test", Duration.ofMinutes(60), clock, () -> {
             reads++;
             return new TreeMap<>();
         });
+        when(clock.instant()).thenReturn(NOW);
 
-        assertThatThrownBy(() -> archive.find(OLDER)).isInstanceOf(IOException.class).hasMessageContaining("lists no strips");
-        assertThatThrownBy(() -> archive.find(OLDER)).isInstanceOf(IOException.class);
-        assertThat(reads).isEqualTo(2);
+        assertThat(archive.find(OLDER)).isEmpty();
+        assertThat(archive.find(NEWEST)).isEmpty();
+        assertThat(reads).isEqualTo(1);
     }
 
     private StripArchive<String> archive(Duration maxAge) {

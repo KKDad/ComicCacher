@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.stapledon.common.dto.ComicItem;
+import org.stapledon.engine.downloader.CtrlAltDelDownloaderStrategy;
 import org.stapledon.engine.downloader.CyanideAndHappinessDownloaderStrategy;
 import org.stapledon.engine.downloader.FreefallDownloaderStrategy;
 import org.stapledon.engine.downloader.GirlsWithSlingshotsDownloaderStrategy;
@@ -34,7 +35,10 @@ class SingleComicSourceTest {
         LocalDate pennyArcadeStart = LocalDate.of(1998, 11, 18);
         LocalDate cyanideStart = LocalDate.of(2005, 1, 26);
         LocalDate smbcStart = LocalDate.of(2002, 9, 5);
+        LocalDate ctrlAltDelStart = LocalDate.of(2002, 10, 23);
         return Stream.of(
+                arguments(new CtrlAltDelSource(mock(CtrlAltDelDownloaderStrategy.class)), false, "https://cad-comic.com/comic/", MON_WED_FRI,
+                        new SourceCatalogEntry("ctrlaltdel", "Ctrl+Alt+Del", "Tim Buckley", null, ctrlAltDelStart), StartInfo.ofDate(ctrlAltDelStart)),
                 arguments(new WildeLifeSource(mock(WildeLifeDownloaderStrategy.class)), true, "https://www.wildelifecomic.com/", List.of(),
                         new SourceCatalogEntry("wildelife", "Wilde Life", "Pascalle Lepas", null, null), StartInfo.ofStripNumber(1)),
                 arguments(new GirlsWithSlingshotsSource(mock(GirlsWithSlingshotsDownloaderStrategy.class)), true, "https://www.girlswithslingshots.com/", List.of(),

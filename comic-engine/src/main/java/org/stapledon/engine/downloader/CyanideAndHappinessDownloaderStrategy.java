@@ -122,6 +122,9 @@ public class CyanideAndHappinessDownloaderStrategy extends AbstractDailyDownload
                 // Oldest first, so a later strip of the same day replaces an earlier one
                 .sorted((a, b) -> a.publishAt().compareTo(b.publishAt()))
                 .forEach(entry -> images.put(LocalDate.parse(entry.publishAt().substring(0, 10)), imageUrl(entry)));
+        if (images.isEmpty()) {
+            throw new IOException("The archive on " + ARCHIVE_URL + " lists no strips");
+        }
         return images;
     }
 

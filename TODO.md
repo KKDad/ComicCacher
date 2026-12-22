@@ -113,9 +113,6 @@
 
 # Additional Source Ideas
 
-- **Ctrl+Alt+Del** — https://cad-comic.com. A favourite to bring back
-  - First step: check its URL scheme, publication days, robots.txt and terms
-
 - **Sinfest** — https://www.sinfest.net (redirects to `sinfest.xyz`). **On hold:** its recent content isn't something we want to carry. The old strips were good, so an archive that stops at a cutoff date is an option
   - Daily; `btphp/comics/{yyyy-MM-dd}.jpg`, image only like Kevin and Kell (`KevinAndKellDownloaderStrategy`)
   - robots.txt: `Crawl-delay: 10`
