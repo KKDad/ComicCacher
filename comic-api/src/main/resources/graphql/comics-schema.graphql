@@ -1,7 +1,7 @@
 # =============================================================================
 # Comics Hub GraphQL Schema
 # =============================================================================
-# This schema exposes all functionality from the REST API in a GraphQL interface.
+# The main API: everything except image bytes and the dev-to-prod promotion endpoints, which are REST.
 # Authentication is handled via JWT tokens passed in the Authorization header.
 # =============================================================================
 
@@ -46,7 +46,7 @@ type Query {
     comics(
         """Search query to filter comics by name or author."""
         search: String
-        """Filter by active status (actively publishing)."""
+        """Filter by active status (new strips are downloaded)."""
         active: Boolean
         """Filter by enabled (visible) status."""
         enabled: Boolean
@@ -151,7 +151,7 @@ type Query {
 
     """
     Get retrieval records with optional filtering.
-    Returns records from the last 7 days.
+    Records are kept for 30 days.
     """
     retrievalRecords(
         comicName: String
@@ -381,12 +381,12 @@ type Mutation {
     # =========================================================================
 
     """
-    Trigger a batch job for comic retrieval.
+    Trigger ComicDownloadJob. The same as triggerJob(jobName: "ComicDownloadJob").
     """
     triggerBatchJob: TriggerBatchJobPayload! @hasRole(role: "ADMIN")
 
     """
-    Trigger a backfill job to retrieve missing comics.
+    Trigger ComicBackfillJob. The same as triggerJob(jobName: "ComicBackfillJob").
     """
     triggerBackfillJob: TriggerBatchJobPayload! @hasRole(role: "ADMIN")
 

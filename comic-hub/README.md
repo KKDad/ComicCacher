@@ -62,18 +62,20 @@ src/
 │   │   ├── reset-password/       # Set a new password from the emailed token
 │   │   └── health/route.ts       # Container health check
 │   ├── (auth)/                   # Login, register, forgot/reset password
-│   ├── (dashboard)/              # Dashboard, comics, preferences, batch jobs, metrics, retrieval status
+│   ├── (dashboard)/              # Dashboard, comics, preferences, sources; (operations)/ has batch jobs, metrics, retrieval status
 │   └── (reader)/                 # Strip reader (comics/[id]/read) and date-grid reader (read)
 ├── components/
 │   ├── ui/                       # shadcn components
-│   ├── auth/                     # ErrorBanner
+│   ├── auth/                     # AuthHeader, ErrorBanner
 │   ├── brand/                    # Comics Hub mark
 │   ├── illustrations/            # Empty-state illustrations
-│   ├── batch-jobs/               # JobCard, LogViewer
+│   ├── batch-jobs/               # JobCard, LogViewer, parameter controls
 │   ├── comics/                   # ComicTile, FavoriteCard
 │   ├── dashboard/                # Dashboard sections
 │   ├── grid-reader/              # Date-column grid reader, lightbox
-│   ├── reader/                   # Single-comic reader (desktop scroll, mobile snap)
+│   ├── reader/                   # Single-comic reader (desktop scroll, mobile swipe)
+│   ├── retrieval-status/         # Results grid, source health, comic detail panel
+│   ├── sources/                  # Source cards and catalog
 │   ├── layout/                   # Sidebar, Header, NavRail, MobileNav, Logo
 │   └── theme/                    # ThemeSync, PreferencesSync, theme bootstrap script
 ├── contexts/
@@ -86,15 +88,23 @@ src/
 │   ├── use-newest-first.ts       # Reader scroll order preference
 │   ├── use-grid-reader.ts        # Grid reader state
 │   ├── use-reading-list.ts       # Reader's reading list
-│   ├── use-lightbox.ts, use-pinch-zoom.ts, use-swipe.ts
+│   ├── use-random-strip.ts       # Random strip button
+│   ├── use-missing-dates.ts      # Dates with no strip, for the date picker
+│   ├── use-retry-strip.ts        # Retry a failed download (Retrieval Status)
+│   ├── use-source-*.ts, use-catalog-thumbnails.ts   # Sources page
+│   ├── use-lightbox.ts, use-pinch-zoom.ts, use-swipe.ts, use-fullscreen.ts
 │   ├── use-hydrated.ts           # False until hydration, for client-only state
 │   └── use-responsive-nav.ts     # Breakpoint detection
 ├── lib/
 │   ├── auth/
 │   │   ├── constants.ts          # Cookie names and the backend endpoint
 │   │   ├── session.ts            # getSession() — server-side user fetch
-│   │   └── graphql-server.ts     # getAuthenticatedClient() — server-side
+│   │   ├── graphql-server.ts     # serverGraphql() — server-side requests with the user's token
+│   │   └── tokens.ts             # Token refresh and cookie options
 │   ├── graphql-client.ts         # Client fetcher for codegen (no auth logic)
+│   ├── server-queries.ts         # Server lookups shared within a render (React cache)
+│   ├── query-prefetch.ts         # Prefetch queries on the server
+│   ├── server-log.ts             # Server-side API call logging
 │   ├── comic-title.ts            # Page titles
 │   ├── date-utils.ts             # Strip dates (YYYY-MM-DD) as local calendar days, display formats
 │   ├── navigation-history.ts     # In-app back navigation
@@ -111,7 +121,10 @@ src/
 │   └── preferences-store.ts      # User display preferences
 ├── graphql/operations/           # .graphql query/mutation files
 ├── generated/graphql.ts          # Codegen output (do not edit)
-└── types/auth.ts                 # User type
+├── types/                        # User, batch job and source types
+├── test/                         # Test setup, mocks and fixtures
+├── instrumentation.ts            # Logs server errors
+└── proxy.ts                      # Refreshes an expired access token before a page renders
 ```
 
 ## Auth Architecture
@@ -122,7 +135,7 @@ Tokens are stored in **httpOnly cookies** (never accessible to JavaScript):
 2. Client components fetch data via generated hooks → fetcher POSTs to `/api/graphql`
 3. The server proxy reads the cookie, attaches the Bearer header, and forwards to the backend
 4. On 401, the proxy attempts a token refresh server-side before returning an error
-5. Server layouts check the session with `getSession()`, which doesn't refresh yet: once the 15-minute access token expires, a full page load goes to `/login` (see `TODO.md`)
+5. Server layouts check the session with `getSession()`. Before a page renders, `src/proxy.ts` refreshes an expired access token, since server components can't set cookies. It never redirects: the layouts are the auth gate
 
 ## Docker
 

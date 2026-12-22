@@ -257,7 +257,7 @@ type ComicRetrievalHealth {
     enabled: Boolean!
 
     """
-    Whether the comic is still publishing. The daily run skips inactive comics.
+    Whether new strips are downloaded. The daily run skips inactive comics.
     """
     active: Boolean!
 

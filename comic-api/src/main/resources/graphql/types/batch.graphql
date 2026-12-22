@@ -14,7 +14,7 @@ type BatchJob {
     executionId: Int!
     
     """
-    Job name (e.g., "comicRetrievalJob").
+    Job name (e.g., "ComicDownloadJob").
     """
     jobName: String!
     

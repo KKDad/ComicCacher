@@ -82,10 +82,11 @@ Stores user accounts with hashed passwords. Keyed by username string.
       "passwordHash": "$2a$10$...",
       "email": "admin@example.com",
       "displayName": "Admin User",
-      "created": "2025-01-15T10:30:00",
-      "lastLogin": "2025-03-18T08:45:00",
+      "created": "2025-01-15T10:30:00Z",
+      "lastLogin": "2025-03-18T08:45:00Z",
       "roles": ["ADMIN"],
-      "userToken": "550e8400-e29b-41d4-a716-446655440000"
+      "userToken": "550e8400-e29b-41d4-a716-446655440000",
+      "tokensInvalidatedBefore": "2025-03-17T21:02:11Z"
     }
   }
 }
@@ -103,6 +104,7 @@ Stores user accounts with hashed passwords. Keyed by username string.
 | `lastLogin` | `OffsetDateTime` | `null` | Last successful login (UTC) |
 | `roles` | `List<String>` | `["USER"]` on registration | Role assignments: `USER`, `OPERATOR`, `ADMIN`. Higher roles include the lower ones, so one is enough. Nothing in the app changes them: stop the API, edit this field, and start it again (an edit while it runs is overwritten at the next save). See [Roles](../api/overview.md#roles) |
 | `userToken` | `UUID` | random | Stable user token |
+| `tokensInvalidatedBefore` | `OffsetDateTime` | `null` | Set by logout: tokens issued before it are rejected |
 
 ---
 

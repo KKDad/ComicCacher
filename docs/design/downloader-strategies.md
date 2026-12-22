@@ -37,7 +37,7 @@ classDiagram
     class AbstractDailyDownloaderStrategy {
         <<abstract>>
         +downloadComic(request) ComicDownloadResult
-        #downloadComicImage(request)* byte[]
+        #downloadStrip(request)* DownloadedStrip
     }
 
     class AbstractIndexedDownloaderStrategy {
@@ -50,12 +50,12 @@ classDiagram
     }
 
     class GoComicsDownloaderStrategy {
-        +downloadComicImage(request) byte[]
+        +downloadStrip(request) DownloadedStrip
         +downloadAvatarImage(...) byte[]
     }
 
     class ComicsKingdomDownloaderStrategy {
-        +downloadComicImage(request) byte[]
+        +downloadStrip(request) DownloadedStrip
         +downloadAvatarImage(...) byte[]
     }
 
@@ -66,6 +66,12 @@ classDiagram
     }
 
     class XkcdDownloaderStrategy {
+        +fetchLatestStrip(comic) IndexedStripData
+        +fetchStrip(comic, stripNumber) IndexedStripData
+        +downloadAvatarImage(...) byte[]
+    }
+
+    class QuestionableContentDownloaderStrategy {
         +fetchLatestStrip(comic) IndexedStripData
         +fetchStrip(comic, stripNumber) IndexedStripData
         +downloadAvatarImage(...) byte[]
@@ -93,6 +99,7 @@ classDiagram
     AbstractDailyDownloaderStrategy <|-- KevinAndKellDownloaderStrategy
     AbstractDailyDownloaderStrategy <|-- PennyArcadeDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- FreefallDownloaderStrategy
+    AbstractIndexedDownloaderStrategy <|-- QuestionableContentDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
 ```
 
@@ -109,7 +116,7 @@ Date-based comics publish one strip per calendar date. The download request carr
 
 ### Indexed Comics
 
-Strip-number-based comics are addressed by a sequential integer. The actual publication date is discovered from the page content after fetching. Backfill walks a strip-number range.
+Strip-number-based comics are addressed by a sequential integer. The actual publication date is discovered from the source's response after fetching. Backfill walks a strip-number range.
 
 **Interface:** `IndexedComicDownloaderStrategy`
 **Sources:** Freefall, Questionable Content, xkcd
@@ -197,7 +204,7 @@ All outbound requests are paced per source by `SourceThrottleService`, configure
 
 A 429 that surfaces as a Jsoup `HttpStatusException` (sources that fetch pages with `Jsoup.connect().get()`) is not retried, but still backs the source off and is reported as `RATE_LIMITED`.
 
-Only daily sources retry; indexed sources (Freefall, xkcd) and avatar downloads fail on the first 429. Callers that pass `failFastOnRateLimit` (the backfill) get no retries either.
+Only daily sources retry; indexed sources and avatar downloads fail on the first 429. Callers that pass `failFastOnRateLimit` (the backfill) get no retries either.
 
 **HTTP 403 handling:** a 403 is reported as `BLOCKED`, never retried, and doesn't back the source off. One 403 can be a single forbidden strip, but several in a row mean the source's firewall is refusing us, and every further request only deepens the block. So after `DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE` (3) blocked downloads in a row from one source, the daily download run (`ComicManagementFacade`) skips that source's remaining comics for the date, and the backfill and catalog start detection skip the rest until their next run. Each logs one WARN when it stops the source. In retrieval status a 403 stays `NETWORK_ERROR` with HTTP status 403.
 
@@ -301,7 +308,7 @@ A source is a downloader strategy plus one `ComicSource` bean. `SourceRegistry` 
 4. Implement `downloadAvatarImage(int comicId, String comicName, String sourceIdentifier)` — fetch the avatar image.
 5. Annotate with `@Component` and inject dependencies.
 6. Add a `ComicSource` as for a daily source. A single-comic source (like Freefall) can return a fixed one-entry catalog and a start of strip 1.
-7. Configure backfill parameters in `BackfillSourceConfig`. The first strip number comes from the comic's `firstStripNumber`.
+7. Add `batch.comic-backfill.sources.<id>.*` settings if the defaults don't suit it. The first strip number comes from the comic's `firstStripNumber`.
 
 ### Backfill Support
 
@@ -310,4 +317,4 @@ The `ComicBackfillService` handles both comic models:
 - **Daily comics:** Iterates a date range, calls `downloadComic()` for each date.
 - **Indexed comics:** Iterates a strip-number range, calls `downloadStrip()` for each number. The actual date is discovered per-strip and used when saving.
 
-Backfill configuration is source-specific in `BackfillSourceConfig`, which provides start/end strip numbers for indexed sources.
+Per-source limits (strips per run and per day, days back, colour preference) come from `batch.comic-backfill.sources.<id>.*`, bound to `BackfillSourceConfig`.

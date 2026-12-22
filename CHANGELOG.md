@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A server render looks up the signed-in user and a comic once, however many layouts, pages and titles need them. The comic detail page is rendered on the server, and the dashboard greeting no longer asks for the user again
 - The dashboard's first load arrives with its comics in the HTML: the server fetches them and the saved preferences, so the browser no longer requests them after the JavaScript loads. A section you have hidden never flashes into view
 - The reader shows its first strip sooner: the server starts fetching the strips while the page loads, so the browser no longer has to ask for them before it can show one. A comic you haven't read yet still needs one request
+- Documentation, GraphQL schema descriptions and Javadoc corrected against the code: all eight batch jobs and seven sources are covered, `backfill-state.json` is described, and memory in `health` is documented as MB, which is what it always was
+
+### Removed
+- Integration-test properties for jobs that don't exist (`batch.reconciliation.*`, `batch.image-metadata.*`)
 
 ## [2.7.2] - 2026-12-22
 ### Added

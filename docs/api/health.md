@@ -31,8 +31,6 @@ query {
     buildInfo {
       version
       buildTime
-      gitCommit
-      gitBranch
     }
     components {
       name
@@ -54,8 +52,6 @@ query {
     buildInfo {
       version
       buildTime
-      gitCommit
-      gitBranch
     }
     systemResources {
       availableProcessors
@@ -125,18 +121,18 @@ query {
 |---|---|---|
 | `version` | `String` | Application version |
 | `buildTime` | `String` | Build timestamp |
-| `gitCommit` | `String` | Git commit hash |
-| `gitBranch` | `String` | Git branch |
+| `gitCommit` | `String` | Git commit hash; always null, as the API doesn't fill it in |
+| `gitBranch` | `String` | Git branch; always null, as the API doesn't fill it in |
 
 ### SystemResources
 
 | Field | Type | Description |
 |---|---|---|
 | `availableProcessors` | `Int` | Number of available CPU processors |
-| `totalMemory` | `Float` | Total memory in bytes |
-| `freeMemory` | `Float` | Free memory in bytes |
-| `maxMemory` | `Float` | Maximum JVM memory in bytes |
-| `memoryUsagePercent` | `Float` | Memory usage percentage (0-100) |
+| `totalMemory` | `Float` | Committed heap memory, in MB |
+| `freeMemory` | `Float` | Free heap memory, in MB |
+| `maxMemory` | `Float` | Maximum heap the JVM can use, in MB |
+| `memoryUsagePercent` | `Float` | Share of the committed heap in use (0-100) |
 
 ### CacheStatus
 
@@ -145,8 +141,8 @@ query {
 | `totalComics` | `Int!` | Total number of comics cached |
 | `totalImages` | `Int!` | Total number of cached images |
 | `totalStorageBytes` | `Float` | Total storage used in bytes |
-| `oldestImage` | `String` | Oldest image in the cache |
-| `newestImage` | `String` | Newest image in the cache |
+| `oldestImage` | `String` | Path of the oldest image in the cache |
+| `newestImage` | `String` | Path of the newest image in the cache |
 | `cacheLocation` | `String` | Directory where the cache is stored |
 
 ### ComponentHealthEntry
@@ -165,21 +161,6 @@ query {
 | `DEGRADED` | Operational but with issues |
 | `DOWN` | Not operational |
 
-### ErrorCode Enum
+### ErrorCode
 
-| Value | Description |
-|---|---|
-| `UNAUTHENTICATED` | Authentication required but not provided |
-| `FORBIDDEN` | User does not have permission |
-| `NOT_FOUND` | Requested resource not found |
-| `VALIDATION_ERROR` | Input validation failed |
-| `COMIC_NOT_FOUND` | Comic with specified ID does not exist |
-| `STRIP_NOT_FOUND` | Strip not available for requested date |
-| `USER_NOT_FOUND` | User account not found |
-| `USER_ALREADY_EXISTS` | Username or email already exists |
-| `INVALID_CREDENTIALS` | Invalid credentials provided |
-| `TOKEN_EXPIRED` | Token has expired |
-| `INVALID_TOKEN` | Token is invalid or malformed |
-| `INVALID_PASSWORD` | Password does not meet requirements |
-| `RATE_LIMITED` | Rate limit exceeded |
-| `INTERNAL_ERROR` | Internal server error |
+See [ErrorCode Enum](overview.md#errorcode-enum) in the API overview.

@@ -5,7 +5,7 @@ Step-by-step guide for adding a new batch job to ComicCacher using the scheduler
 ## Overview
 
 The batch job system uses:
-- **`DailyJobScheduler`**: For cron-scheduled jobs (run once per day, with missed execution detection)
+- **`DailyJobScheduler`**: For cron-scheduled jobs (once per day with missed execution detection, or at every cron time with `setMultipleRunsPerDay`)
 - **`PeriodicJobScheduler`**: For fixed-delay jobs (available but currently unused)
 - **`JobOperator`**: Spring Batch 6 API for job execution
 - **`JsonBatchExecutionTracker`**: Tracks executions to `batch-executions.json`
@@ -92,6 +92,9 @@ new DailyJobScheduler(job, cronExpression, timezone, jobOperator, executionTrack
 
 // With description (preferred -- shown in UI)
 new DailyJobScheduler(job, cronExpression, timezone, jobOperator, executionTracker, description)
+
+// With description and the parameters a manual run accepts (List<JobParameterDefinition>)
+new DailyJobScheduler(job, cronExpression, timezone, jobOperator, executionTracker, description, parameters)
 ```
 
 The `description` parameter is displayed in the batch jobs UI. Always provide one.
@@ -106,7 +109,7 @@ batch.my-job.enabled=true
 batch.my-job.cron=0 0 8 * * ?
 ```
 
-Use `matchIfMissing = true` on the `@ConditionalOnProperty` if the job should be enabled by default. Use `matchIfMissing = false` for jobs that should be opt-in (like `AvatarBackfillJob`).
+Use `matchIfMissing = true` on the `@ConditionalOnProperty`. Don't ship a job with `enabled=false`: `SchedulerTriggers` needs every scheduler bean, so a job that is off stops the application from starting (see [SchedulerTriggers](batch-jobs.md#schedulertriggers)). A job that should only run in one environment can stay on and skip itself with `setPrecondition`, like `PromoteFromDevJob`.
 
 ### 3. Register in KNOWN_JOBS
 
@@ -120,23 +123,20 @@ public static final Set<String> KNOWN_JOBS = Set.of(
         "ImageMetadataBackfillJob",
         "MetricsArchiveJob",
         "MyNewJob",                  // <-- Add here
-        "RetrievalRecordPurgeJob"
+        "PromoteFromDevJob",
+        "RetrievalRecordPurgeJob",
+        "SourceCatalogJob"
 );
 ```
 
-This set is used by the scheduler health check to detect missing or unexpected schedulers at startup.
+This set is used by the scheduler health check to detect missing or unexpected schedulers.
 
-### 4. Add Property Key Constants (Optional)
+If the job needs today's date, inject the application `Clock` and use `LocalDate.now(clock)`; `checkTimeZoneIndependence` fails the build on a zone-less `LocalDate.now()`.
 
-Add property key constants in `BatchJobBaseConfig`. The default cron goes in `application.properties`. If the job needs today's date, inject the application `Clock` and use `LocalDate.now(clock)`; `checkTimeZoneIndependence` fails the build on a zone-less `LocalDate.now()`:
+### 4. Add the Job to the Other Lists
 
-```java
-public static final class PropertyKeys {
-    // ... existing entries
-    public static final String MY_NEW_JOB_ENABLED = "batch.my-job.enabled";
-    public static final String MY_NEW_JOB_CRON = "batch.my-job.cron";
-}
-```
+- `StartupSummaryLogger` (comic-api) lists each job's schedule in the startup log
+- `JOB_LABELS` in `comic-hub/src/components/batch-jobs/job-card.tsx` gives the job its name on the Batch Jobs page
 
 ### 5. Add Trigger in SchedulerTriggers
 
@@ -157,11 +157,8 @@ public SchedulerTriggers(
 
 ```java
 @Scheduled(cron = "${batch.my-job.cron}", zone = "${batch.timezone}")
-@ConditionalOnProperty(name = "batch.my-job.enabled", havingValue = "true", matchIfMissing = true)
 public void triggerMyNewJob() {
-    if (myNewJobScheduler != null) {
-        myNewJobScheduler.executeScheduled();
-    }
+    myNewJobScheduler.executeScheduled();
 }
 ```
 
@@ -221,10 +218,9 @@ Use `@StepScope` on the reader bean if the data source should be evaluated at jo
 
 ### Integration Test
 
-Create an IT class in `comic-api/src/integration/java/`:
+Enable the job in `comic-api/src/integration/resources/application-batch-integration.properties` rather than with `@TestPropertySource`, so the batch tests keep sharing one Spring context, and switch it off in `application-integration.properties`. Then create an IT class in `comic-api/src/integration/java/`:
 
 ```java
-@TestPropertySource(properties = {"batch.my-job.enabled=true"})
 class MyNewJobIT extends AbstractBatchJobIntegrationTest {
 
     @Autowired
@@ -263,8 +259,8 @@ After implementation:
 # Full verification
 ./gradlew clean testAll
 
-# Runtime health check
-curl http://localhost:8080/actuator/health | jq '.components.schedulerHealthCheck'
+# Runtime health check: DOWN if a scheduler is missing (the details are in the startup log)
+curl http://localhost:8888/actuator/health
 ```
 
 ## Checklist
@@ -274,6 +270,7 @@ curl http://localhost:8080/actuator/health | jq '.components.schedulerHealthChec
 - [ ] `DailyJobScheduler` bean with description
 - [ ] Job bean with `JsonBatchExecutionTracker` listener
 - [ ] Job name added to `BatchJobBaseConfig.KNOWN_JOBS`
+- [ ] Job added to `StartupSummaryLogger` and comic-hub's `JOB_LABELS`
 - [ ] Properties added to `application.properties` (`enabled` + `cron`)
 - [ ] Constructor parameter and `@Scheduled` method added to `SchedulerTriggers`
 - [ ] `@CatchUpWeight` on the scheduler bean, if its startup makeup run must come before or after another job's
