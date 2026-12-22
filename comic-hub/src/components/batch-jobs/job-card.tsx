@@ -31,6 +31,7 @@ import {
   useGetRecentBatchJobsQuery,
 } from '@/generated/graphql';
 import type { BatchSchedulerInfo, BatchJob } from '@/types/batch-jobs';
+import { describeCron } from '@/lib/cron-description';
 import { formatAbsoluteTime, formatRelativeTime, formatDuration } from '@/lib/date-utils';
 
 /**
@@ -63,24 +64,6 @@ const JOB_LABELS: Record<string, string> = {
   SourceCatalogJob: 'Source Catalog',
   PromoteFromDevJob: 'Promote from Dev',
 };
-
-function cronToHumanReadable(cron: string, timezone: string): string {
-  const parts = cron.split(' ');
-  if (parts.length < 6) return cron;
-
-  const minute = parts[1];
-  const hour = parts[2];
-  const h = parseInt(hour, 10);
-  const m = parseInt(minute, 10);
-  const period = h >= 12 ? 'PM' : 'AM';
-  const displayHour = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  const displayMinute = m.toString().padStart(2, '0');
-  const tz = timezone === 'America/Toronto' ? 'ET' : timezone;
-
-  return `Daily at ${displayHour}:${displayMinute} ${period} ${tz}`;
-}
-
-
 
 function getStatusBadge(status: string, paused: boolean) {
   if (paused) {
@@ -204,7 +187,7 @@ export function JobCard({ scheduler, recentExecutions, onJobTriggered }: JobCard
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="text-sm text-muted-foreground space-y-1">
-            <div>{cronToHumanReadable(scheduler.cronExpression, scheduler.timezone)}</div>
+            <div>{describeCron(scheduler.cronExpression, scheduler.timezone)}</div>
             {scheduler.nextRunTime && (
               <div>Next run: {formatRelativeTime(scheduler.nextRunTime)}</div>
             )}
