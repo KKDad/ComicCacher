@@ -13,11 +13,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
+import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobInstance;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.step.StepExecution;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.util.GsonUtils;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
@@ -123,6 +125,27 @@ class JsonBatchExecutionTrackerTest {
 
         assertThat(known.getExecutionHistory("MetricsUpdateJob", 10)).isEmpty();
         assertThat(known.getExecutionHistory("TestJob", 10)).hasSize(1);
+    }
+
+    @Test
+    void afterJobKeepsHistoryOfJobsSwitchedOffInConfiguration() throws Exception {
+        Files.writeString(tempDir.resolve("batch-executions.json"), """
+                {"ComicBackfillJob": [{"jobName": "ComicBackfillJob", "status": "COMPLETED",
+                  "startTime": "2026-01-09T16:38:16Z", "endTime": "2026-01-09T16:38:17Z"}]}
+                """);
+        Job onlyEnabledJob = mock(Job.class);
+        when(onlyEnabledJob.getName()).thenReturn("ComicDownloadJob");
+
+        new ApplicationContextRunner()
+                .withBean(CacheProperties.class, () -> cacheProperties)
+                .withBean("gsonWithLocalDate", Gson.class, () -> gson)
+                .withBean(Clock.class, () -> Clock.system(TORONTO))
+                .withBean(Job.class, () -> onlyEnabledJob)
+                .withBean(JsonBatchExecutionTracker.class)
+                .run(context -> context.getBean(JsonBatchExecutionTracker.class).afterJob(createJobExecution("ComicDownloadJob", 1L, BatchStatus.COMPLETED)));
+
+        assertThat(tracker.getExecutionHistory("ComicBackfillJob", 10)).hasSize(1);
+        assertThat(tracker.getExecutionHistory("ComicDownloadJob", 10)).hasSize(1);
     }
 
     @Test

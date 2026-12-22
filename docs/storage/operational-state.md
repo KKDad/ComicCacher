@@ -20,7 +20,7 @@ Six JSON files and the daily metrics snapshots track runtime state, job history 
 
 Tracks Spring Batch job execution history. Written after each job completion via `JobExecutionListener`. The legacy single-entry-per-job format is still read and converted to the list format.
 
-**Retention:** each job keeps the executions that started in the last `batch.tracking.history-days` days (default: **30**), and always its newest one, so a job that runs rarely still shows its last run. New executions are prepended. History for a job that no longer exists (e.g. the removed `MetricsUpdateJob`) is dropped on the next write, and no job keeps more than 500 executions.
+**Retention:** each job keeps the executions that started in the last `batch.tracking.history-days` days (default: **30**), and always its newest one, so a job that runs rarely still shows its last run. New executions are prepended. History for a job that no longer exists (e.g. the removed `MetricsUpdateJob`) is dropped on the next write; a job that is only switched off in configuration keeps its history. No job keeps more than 500 executions.
 
 **DTO:** `Map<String, List<BatchExecutionSummary>>` (`comic-engine`)
 

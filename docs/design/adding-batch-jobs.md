@@ -6,11 +6,10 @@ Step-by-step guide for adding a new batch job to ComicCacher using the scheduler
 
 The batch job system uses:
 - **`DailyJobScheduler`**: For cron-scheduled jobs (once per day with missed execution detection, or at every cron time with `setMultipleRunsPerDay`)
-- **`PeriodicJobScheduler`**: For fixed-delay jobs (available but currently unused)
 - **`JobOperator`**: Spring Batch 6 API for job execution
 - **`JsonBatchExecutionTracker`**: Tracks executions to `batch-executions.json`
-- **`SchedulerTriggers`**: Centralized `@Scheduled` methods for all cron triggers
-- **`SchedulerStateWiring`**: Injects pause/resume support into all `DailyJobScheduler` beans
+- **`SchedulerTriggers`**: Registers a cron trigger for every `DailyJobScheduler` bean
+- **`SchedulerStateService`**: Pause/resume state, injected into every `DailyJobScheduler` bean
 
 ## Step-by-Step Guide
 
@@ -35,7 +34,6 @@ public class MyNewJobConfig {
 
     /**
      * Scheduler for MyNewJob - runs daily at configured cron time.
-     * Triggered by SchedulerTriggers component.
      */
     @Bean
     public DailyJobScheduler myNewJobScheduler(
@@ -109,7 +107,7 @@ batch.my-job.enabled=true
 batch.my-job.cron=0 0 8 * * ?
 ```
 
-Use `matchIfMissing = true` on the `@ConditionalOnProperty`. Don't ship a job with `enabled=false`: `SchedulerTriggers` needs every scheduler bean, so a job that is off stops the application from starting (see [SchedulerTriggers](batch-jobs.md#schedulertriggers)). A job that should only run in one environment can stay on and skip itself with `setPrecondition`, like `PromoteFromDevJob`.
+Use `matchIfMissing = true` on the `@ConditionalOnProperty`. `enabled=false` removes the job and its trigger without affecting the other jobs (see [SchedulerTriggers](batch-jobs.md#schedulertriggers)). A job that should only run where something is configured can also stay on and skip itself with `setPrecondition`, like `PromoteFromDevJob`: it is then still listed on the Batch Jobs page.
 
 ### 3. Register in KNOWN_JOBS
 
@@ -129,44 +127,17 @@ public static final Set<String> KNOWN_JOBS = Set.of(
 );
 ```
 
-This set is used by the scheduler health check to detect missing or unexpected schedulers.
+The set names the jobs even when they are switched off, so their history is kept and listed and the startup log shows them. `SchedulerTriggersTest` starts every job configuration and fails when a job is missing from the set; add the job's `batch.<key>` to its `JOBS` map, and any service the configuration needs to its mocks.
 
 If the job needs today's date, inject the application `Clock` and use `LocalDate.now(clock)`; `checkTimeZoneIndependence` fails the build on a zone-less `LocalDate.now()`.
 
-### 4. Add the Job to the Other Lists
+### 4. Name the Job in Comics Hub
 
-- `StartupSummaryLogger` (comic-api) lists each job's schedule in the startup log
-- `JOB_LABELS` in `comic-hub/src/components/batch-jobs/job-card.tsx` gives the job its name on the Batch Jobs page
+`JOB_LABELS` in `comic-hub/src/components/batch-jobs/job-card.tsx` gives the job its name on the Batch Jobs page.
 
-### 5. Add Trigger in SchedulerTriggers
+The rest needs no action: the cron trigger, pause/resume, the health check and the startup summary all find the `DailyJobScheduler` bean themselves.
 
-Add a scheduling trigger method in `comic-engine/src/main/java/org/stapledon/engine/batch/scheduler/SchedulerTriggers.java`:
-
-1. Add a constructor parameter:
-
-```java
-public SchedulerTriggers(
-        // ... existing parameters
-        @Qualifier("myNewJobScheduler") DailyJobScheduler myNewJobScheduler) {
-    // ... existing assignments
-    this.myNewJobScheduler = myNewJobScheduler;
-}
-```
-
-2. Add the `@Scheduled` method:
-
-```java
-@Scheduled(cron = "${batch.my-job.cron}", zone = "${batch.timezone}")
-public void triggerMyNewJob() {
-    myNewJobScheduler.executeScheduled();
-}
-```
-
-### 6. SchedulerStateWiring
-
-No action needed. `SchedulerStateWiring` auto-discovers all `DailyJobScheduler` beans via `@Autowired(required = false) List<DailyJobScheduler>` and injects `SchedulerStateService` into each one. Your new scheduler will be automatically wired.
-
-### 7. Startup Makeup Order (Optional)
+### 5. Startup Makeup Order (Optional)
 
 After a restart, `StartupJobRunner` makes up missed daily runs one at a time, lightest `@CatchUpWeight` first. A scheduler without one weighs 0, and equal weights keep their bean registration order. Most jobs need nothing here. Add a weight to the scheduler's `@Bean` method only when the job's makeup run must come before or after another's, or must not hold up the jobs users see:
 
@@ -259,7 +230,7 @@ After implementation:
 # Full verification
 ./gradlew clean testAll
 
-# Runtime health check: DOWN if a scheduler is missing (the details are in the startup log)
+# Runtime health check: DOWN if a job has no scheduler (the startup log names it)
 curl http://localhost:8888/actuator/health
 ```
 
@@ -270,9 +241,9 @@ curl http://localhost:8888/actuator/health
 - [ ] `DailyJobScheduler` bean with description
 - [ ] Job bean with `JsonBatchExecutionTracker` listener
 - [ ] Job name added to `BatchJobBaseConfig.KNOWN_JOBS`
-- [ ] Job added to `StartupSummaryLogger` and comic-hub's `JOB_LABELS`
+- [ ] Job added to `SchedulerTriggersTest`
+- [ ] Job added to comic-hub's `JOB_LABELS`
 - [ ] Properties added to `application.properties` (`enabled` + `cron`)
-- [ ] Constructor parameter and `@Scheduled` method added to `SchedulerTriggers`
 - [ ] `@CatchUpWeight` on the scheduler bean, if its startup makeup run must come before or after another job's
 - [ ] Integration test
 - [ ] `./gradlew clean testAll` passes
