@@ -75,6 +75,30 @@
 - Registering a username that's taken shows a general error. Say that it's taken
 - Priority: Low
 
+## Bugs found testing 2.7.3 on dev
+
+All of these were in 2.7.2 too.
+
+- **The API doesn't check a new account's details.** Only the sign-up form has rules for the username, password and email, so a direct `register` call can skip them. Check them in the API as well, and see whether `updateProfile`, `updatePassword` and `resetPassword` need the same
+  - Priority: Medium
+- **Favorites and reading positions accept a comic that doesn't exist.** `addFavorite` and `updateLastRead` save any id (`PreferenceConfigWriter`). Return `COMIC_NOT_FOUND` instead, also for a hidden comic the user can't see. Related to "Remove a deleted comic from everyone's favorites and reading positions"
+  - Priority: Medium
+- **A comic with no strips adds errors to every comic list.** `firstStrip` and `lastStrip` return a strip without a date, which the schema doesn't allow, so GraphQL reports an error for each one. The list still loads. Return null for both when there is no strip (`ComicResolver.toComicStrip`). On dev it's Bloom County Continues
+  - Priority: Low
+- **A password reset logs an error when mail isn't set up.** `spring.mail.host` is present but empty, so Spring still creates a mail sender. `GmailMailService` then tries to send and logs an ERROR with a stack trace, instead of its "Mail not configured" warning
+  - Priority: Low
+- **A bad date or id in an image address logs a stack trace.** It's expected bad input, so it should be one WARN line. `GlobalExceptionHandler.handleTypeMismatchException` passes the exception to the logger
+  - Priority: Low
+- **The comic page's browser title lacks "· Comics Hub".** The `Library` title in `comics/layout.tsx` stops the site's title template from reaching the pages below it. An unknown comic's page is also titled "Library"
+  - Priority: Low
+- **The Retrieval Status search can lose letters.** The box shows the search text from the page address, which updates a moment after each key. Letters arriving with no gap were lost ("zits" became "s"), but typing at 60 ms a key or slower was fine. Keep the text in the component and copy it to the address
+  - Priority: Low
+
+**To check, may not be a bug**
+
+- **GoComics may only offer about the last month of strips.** On dev, all five strips aged 32 days or more were unavailable, while strips up to 12 days old downloaded. Backfill looks 730 days back (`batch.comic-backfill.sources.gocomics.max-days-back`), so it may spend its runs on strips it can't get. Find the real limit, then lower the setting if it holds
+  - Priority: Low
+
 ## Merge the pass-through user and preference classes
 
 - `JsonUserService` mostly passes calls on to `UserConfigWriter`, and preferences have the same layers. One class for each would do. Decide this along with their interfaces (see the next entry)
