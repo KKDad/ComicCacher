@@ -58,49 +58,12 @@ describe('useReadingList', () => {
       { id: 3, name: 'Archie' },
     ]);
 
-    const { result } = renderHook(() => useReadingList(1));
+    const { result } = renderHook(() => useReadingList());
 
     expect(result.current.comics).toHaveLength(3);
     expect(result.current.comics[0].name).toBe('Archie');
     expect(result.current.comics[1].name).toBe('Garfield');
     expect(result.current.comics[2].name).toBe('Zits');
-  });
-
-  it('returns previous and next comics', () => {
-    mockComicsAndPrefs([
-      { id: 1, name: 'Archie' },
-      { id: 2, name: 'Garfield' },
-      { id: 3, name: 'Zits' },
-    ]);
-
-    const { result } = renderHook(() => useReadingList(2));
-
-    expect(result.current.previousComic?.name).toBe('Archie');
-    expect(result.current.nextComic?.name).toBe('Zits');
-  });
-
-  it('returns null for previous when at start', () => {
-    mockComicsAndPrefs([
-      { id: 1, name: 'Archie' },
-      { id: 2, name: 'Garfield' },
-    ]);
-
-    const { result } = renderHook(() => useReadingList(1));
-
-    expect(result.current.previousComic).toBeNull();
-    expect(result.current.nextComic?.name).toBe('Garfield');
-  });
-
-  it('returns null for next when at end', () => {
-    mockComicsAndPrefs([
-      { id: 1, name: 'Archie' },
-      { id: 2, name: 'Garfield' },
-    ]);
-
-    const { result } = renderHook(() => useReadingList(2));
-
-    expect(result.current.previousComic?.name).toBe('Archie');
-    expect(result.current.nextComic).toBeNull();
   });
 
   it('marks comics with unread when lastRead < newest', () => {
@@ -109,7 +72,7 @@ describe('useReadingList', () => {
       [{ comicId: 1, date: '2026-03-15' }],
     );
 
-    const { result } = renderHook(() => useReadingList(1));
+    const { result } = renderHook(() => useReadingList());
 
     expect(result.current.comics[0].hasUnread).toBe(true);
   });
@@ -120,7 +83,7 @@ describe('useReadingList', () => {
       [{ comicId: 1, date: '2026-03-20' }],
     );
 
-    const { result } = renderHook(() => useReadingList(1));
+    const { result } = renderHook(() => useReadingList());
 
     expect(result.current.comics[0].hasUnread).toBe(false);
   });
@@ -131,7 +94,7 @@ describe('useReadingList', () => {
       [{ comicId: 1, date: '2026-03-15' }],
     );
 
-    const { result } = renderHook(() => useReadingList(1));
+    const { result } = renderHook(() => useReadingList());
 
     result.current.navigateToComic(1);
     expect(mockPush).toHaveBeenCalledWith('/comics/1/read?date=2026-03-15');
@@ -140,7 +103,7 @@ describe('useReadingList', () => {
   it('navigateToComic omits date when no lastRead', () => {
     mockComicsAndPrefs([{ id: 1, name: 'Garfield' }]);
 
-    const { result } = renderHook(() => useReadingList(1));
+    const { result } = renderHook(() => useReadingList());
 
     result.current.navigateToComic(1);
     expect(mockPush).toHaveBeenCalledWith('/comics/1/read');
@@ -150,7 +113,7 @@ describe('useReadingList', () => {
     vi.mocked(useAllComics).mockReturnValue({ comics: [], isLoading: true, error: null });
     vi.mocked(useGetUserPreferencesQuery).mockReturnValue(mockQueryResult({ data: undefined, isLoading: true }));
 
-    const { result } = renderHook(() => useReadingList(1));
+    const { result } = renderHook(() => useReadingList());
 
     expect(result.current.isLoading).toBe(true);
   });
@@ -159,7 +122,7 @@ describe('useReadingList', () => {
     vi.mocked(useAllComics).mockReturnValue({ comics: [], isLoading: false, error: null });
     vi.mocked(useGetUserPreferencesQuery).mockReturnValue(mockQueryResult({ data: undefined, isLoading: false }));
 
-    const { result } = renderHook(() => useReadingList(1));
+    const { result } = renderHook(() => useReadingList());
 
     expect(result.current.comics).toHaveLength(0);
   });
@@ -180,7 +143,7 @@ describe('useReadingList', () => {
       [2],
     );
 
-    const { result } = renderHook(() => useReadingList(2));
+    const { result } = renderHook(() => useReadingList());
 
     expect(result.current.comics).toHaveLength(1);
     expect(result.current.comics[0].name).toBe('Garfield');
