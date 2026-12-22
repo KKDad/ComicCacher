@@ -122,6 +122,7 @@ graph TD
     DF --> PA[PennyArcadeDownloaderStrategy\nDaily]
     DF --> CH[CyanideAndHappinessDownloaderStrategy\nDaily]
     DF --> SM[SmbcDownloaderStrategy\nDaily]
+    DF --> WL[WildeLifeDownloaderStrategy\nIndexed]
     SF --> IV[ImageValidationService]
     SF --> DV[DuplicateImageValidationService]
     SF --> IA[ImageAnalysisService]

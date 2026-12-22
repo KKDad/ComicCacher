@@ -6,20 +6,14 @@ import org.jsoup.Connection;
 import org.jsoup.HttpStatusException;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.NavigableMap;
 import java.util.Optional;
-import java.util.TreeMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.stapledon.common.config.properties.DownloaderProperties;
 import org.stapledon.common.dto.ComicDownloadRequest;
@@ -42,8 +36,6 @@ public class SmbcDownloaderStrategy extends AbstractDailyDownloaderStrategy {
     static final String BASE_URL = "https://www.smbc-comics.com";
     static final String ARCHIVE_URL = BASE_URL + "/comic/archive";
     private static final String AVATAR_URL = BASE_URL + "/images/moblogo.webp";
-    private static final DateTimeFormatter SITE_DATE_FORMAT = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US);
-    private static final Pattern SITE_DATE = Pattern.compile("([A-Z][a-z]+ \\d{1,2}, \\d{4})");
 
     private final StripArchive<String> archive;
 
@@ -73,22 +65,17 @@ public class SmbcDownloaderStrategy extends AbstractDailyDownloaderStrategy {
         }
 
         Document page = fetchListedPage(pageUrl.get());
-        Optional<LocalDate> posted = Optional.ofNullable(page.selectFirst(".cc-publishtime")).flatMap(time -> siteDate(time.text()));
-        Element image = page.selectFirst("img#cc-comic");
-        if (posted.isEmpty() || image == null) {
-            throw new IllegalStateException("No dated strip image on " + pageUrl.get());
-        }
+        ComicControlPages.Strip strip = ComicControlPages.strip(page)
+                .orElseThrow(() -> new IllegalStateException("No dated strip image on " + pageUrl.get()));
         // A strip that has moved since the archive was read must not be stored under this date
-        if (!posted.get().equals(request.getDate())) {
-            archive.forget(pageUrl.get() + " is dated " + posted.get() + ", not " + request.getDate());
-            log.warn("No SMBC strip for {}: {} is dated {}", request.getDate(), pageUrl.get(), posted.get());
+        if (!strip.posted().equals(request.getDate())) {
+            archive.forget(pageUrl.get() + " is dated " + strip.posted() + ", not " + request.getDate());
+            log.warn("No SMBC strip for {}: {} is dated {}", request.getDate(), pageUrl.get(), strip.posted());
             return null;
         }
 
-        // Some old file names hold spaces
-        String imageUrl = image.absUrl("src").replace(" ", "%20");
-        log.debug("Downloading SMBC image from {}", imageUrl);
-        return new DownloadedStrip(downloadImageData(imageUrl), new StripText(null, image.attr("title")));
+        log.debug("Downloading SMBC image from {}", strip.imageUrl());
+        return new DownloadedStrip(downloadImageData(strip.imageUrl()), new StripText(null, strip.altText()));
     }
 
     /**
@@ -139,19 +126,6 @@ public class SmbcDownloaderStrategy extends AbstractDailyDownloaderStrategy {
      * The archive's strip pages by date.
      */
     private NavigableMap<LocalDate, String> readArchive() throws IOException {
-        NavigableMap<LocalDate, String> pages = new TreeMap<>();
-        // Listed oldest first, so a later strip of the same day replaces an earlier one
-        for (Element option : fetchArchivePage(ARCHIVE_URL).select("option[value^=comic/]")) {
-            siteDate(option.text()).ifPresent(date -> pages.put(date, BASE_URL + "/" + option.attr("value")));
-        }
-        return pages;
-    }
-
-    /**
-     * The first date written the site's way ("December 21, 2026") in {@code text}.
-     */
-    private static Optional<LocalDate> siteDate(String text) {
-        Matcher date = SITE_DATE.matcher(text);
-        return date.find() ? Optional.of(LocalDate.parse(date.group(1), SITE_DATE_FORMAT)) : Optional.empty();
+        return ComicControlPages.stripPages(fetchArchivePage(ARCHIVE_URL), BASE_URL);
     }
 }

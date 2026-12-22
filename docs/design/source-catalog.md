@@ -1,6 +1,6 @@
 # Comic Sources and Their Catalogs
 
-The **Sources** page in Comics Hub lists each place comics come from (GoComics, Comics Kingdom, Freefall, xkcd, Kevin and Kell, Questionable Content, Penny Arcade, Cyanide & Happiness, SMBC). For each one it shows:
+The **Sources** page in Comics Hub lists each place comics come from (GoComics, Comics Kingdom, Freefall, xkcd, Kevin and Kell, Questionable Content, Penny Arcade, Cyanide & Happiness, SMBC, Wilde Life). For each one it shows:
 - how many of the source's comics are configured;
 - the source's settings, read-only;
 - a catalog of every comic the source offers.
@@ -36,6 +36,7 @@ Every source is one Spring bean implementing `ComicSource` (`comic-engine`, `org
 | Penny Arcade | One fixed entry, no request | 1998-11-18, fixed | None |
 | Cyanide & Happiness | One fixed entry, no request | 2005-01-26, fixed | None |
 | SMBC | One fixed entry, no request | 2002-09-05, fixed | None |
+| Wilde Life | One fixed entry, no request | Strip 1, fixed | None |
 
 Every catalog and start request goes through `SourceThrottleService.withRetries`, under the source's own throttle and 429 back-off. Details and thumbnails, which the job reads many of, fail fast instead: the first 429 backs the source off once and stops that source's work for the run (see [SourceCatalogJob](#sourcecatalogjob)). GoComics pages are fetched with `BrowserFetcher`, which sends the desktop Chrome headers Cloudflare expects. A catalog page that parses to nothing is treated as a failure (the layout probably changed), and the stored catalog is kept.
 

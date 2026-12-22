@@ -97,6 +97,12 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class WildeLifeDownloaderStrategy {
+        +fetchLatestStrip(comic) IndexedStripData
+        +fetchStrip(comic, stripNumber) IndexedStripData
+        +downloadAvatarImage(...) byte[]
+    }
+
     ComicDownloaderStrategy <|-- DailyComicDownloaderStrategy
     ComicDownloaderStrategy <|-- IndexedComicDownloaderStrategy
     ComicDownloaderStrategy <|.. AbstractComicDownloaderStrategy
@@ -113,6 +119,7 @@ classDiagram
     AbstractIndexedDownloaderStrategy <|-- FreefallDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- QuestionableContentDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- XkcdDownloaderStrategy
+    AbstractIndexedDownloaderStrategy <|-- WildeLifeDownloaderStrategy
 ```
 
 ## Two Comic Models
@@ -131,7 +138,7 @@ Date-based comics publish one strip per calendar date. The download request carr
 Strip-number-based comics are addressed by a sequential integer. The actual publication date is discovered from the source's response after fetching. Backfill walks a strip-number range.
 
 **Interface:** `IndexedComicDownloaderStrategy`
-**Sources:** Freefall, Questionable Content, xkcd
+**Sources:** Freefall, Questionable Content, xkcd, Wilde Life
 
 Key differences from daily comics:
 
@@ -183,6 +190,7 @@ A strip with no image, or an invalid one, is `UNAVAILABLE` too. A failed result 
 | Penny Arcade | — | — (the page has none) |
 | Questionable Content | — | — |
 | SMBC | — | The image's title |
+| Wilde Life | — | The image's title |
 | xkcd | The JSON's `transcript`, which only older strips fill | The JSON's `alt` |
 
 ### AbstractDailyDownloaderStrategy
@@ -279,6 +287,7 @@ Additional facade methods for indexed comics:
 | `pennyarcade` | `PennyArcadeDownloaderStrategy` | Daily | Jsoup | `og:image` on the date's page |
 | `cyanideandhappiness` | `CyanideAndHappinessDownloaderStrategy` | Daily | Jsoup | Image file named by the archive on `/comics` |
 | `smbc` | `SmbcDownloaderStrategy` | Daily | Jsoup | `img#cc-comic` on the page the archive names |
+| `wildelife` | `WildeLifeDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the page the archive names |
 
 ### FreefallDownloaderStrategy Details
 
@@ -320,14 +329,28 @@ Freefall is the first indexed comic source. Notable implementation details:
 - **First strip:** 2005-01-26.
 - **Avatar:** the site's 180×180 touch icon.
 
-### SmbcDownloaderStrategy Details
+### ComicControl Sites (SMBC, Wilde Life)
 
-- **Archive:** older strips are at their date and newer ones at a title, so `https://www.smbc-comics.com/comic/archive` (every strip's date and page) says where a date's strip is. The site answers that page with HTTP 500 and the whole list, so 500 is accepted there; a list with no strips is an error. It is reused for `remember-archive-minutes`.
-- **Image:** `img#cc-comic`; its `title` is the hover text, stored as alt text. The bonus panel is not downloaded.
-- **Guard:** the page's "Posted" date must be the requested date, else nothing is stored (`UNAVAILABLE`) and the remembered archive is dropped.
-- **Same day:** a date with two strips gets the later one.
+Both sites run on the ComicControl CMS, and `ComicControlPages` reads their pages.
+
+- **Archive:** `{site}/comic/archive` lists every strip's date and page, as strip pages are not all addressed by date. It is reused for `remember-archive-minutes`; a list with no strips is an error.
+- **Image:** `img#cc-comic`; its `title` is the hover text, stored as alt text.
+- **Guard:** the page's "Posted" date must be the listed date, else nothing is stored (`UNAVAILABLE`) and the remembered archive is dropped. A page without the image or the date is an error.
+- **Same day:** a date with several pages gets the last one.
+
+#### SmbcDownloaderStrategy Details
+
+- **Addressing:** by date. The site answers its archive page with HTTP 500 and the whole list, so 500 is accepted there.
 - **First strip:** 2002-09-05.
 - **Avatar:** the site's mobile logo.
+- SMBC's bonus panel is not downloaded.
+
+#### WildeLifeDownloaderStrategy Details
+
+- **Numbering:** the comic has changed its publication days several times (mostly Sunday, Tuesday and Thursday in 2015–2018), so it is indexed: strip `n` is the `n`th date in the archive. A date the site adds or removes in the past shifts the numbers after it.
+- **Launch pages:** three days in 2014 carry 43 pages between them, and only one per date is stored.
+- **First strip:** number 1 (2014-08-09).
+- **Avatar:** the site's logo.
 
 ### XkcdDownloaderStrategy Details
 
