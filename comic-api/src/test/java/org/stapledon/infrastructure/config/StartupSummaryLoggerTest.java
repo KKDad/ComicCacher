@@ -12,7 +12,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.config.properties.DownloaderProperties;
 import org.stapledon.engine.batch.BatchJobBaseConfig;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 
 import java.util.List;
 
@@ -23,7 +23,7 @@ class StartupSummaryLoggerTest {
     void listsEveryJobWithItsScheduleOrAsDisabled(CapturedOutput output) {
         CacheProperties cacheProperties = CacheProperties.builder().location("cache").config("comics.json").usersConfig("users.json")
                 .preferencesConfig("preferences.json").build();
-        DailyJobScheduler backfill = mock(DailyJobScheduler.class);
+        CronJobScheduler backfill = mock(CronJobScheduler.class);
         when(backfill.getJobName()).thenReturn("ComicBackfillJob");
         when(backfill.getCronExpression()).thenReturn("0 30 7-19/2 * * ?");
         when(backfill.getTimezone()).thenReturn("America/Toronto");

@@ -24,9 +24,9 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.infrastructure.web.InspectorService;
@@ -36,7 +36,7 @@ import org.stapledon.common.service.ValidationService;
 @ExtendWith(MockitoExtension.class)
 class SchlockMercenaryDownloaderStrategyTest {
 
-    private static final ComicItem COMIC = ComicItem.builder().id(42).name("Schlock Mercenary").source("schlockmercenary").build();
+    private static final Comic COMIC = Comic.builder().id(42).name("Schlock Mercenary").source("schlockmercenary").build();
 
     @Mock
     private InspectorService webInspector;

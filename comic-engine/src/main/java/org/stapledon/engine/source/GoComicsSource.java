@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.engine.downloader.BrowserFetcher;
 import org.stapledon.engine.downloader.ComicDownloaderStrategy;
@@ -83,7 +83,7 @@ public class GoComicsSource implements ComicSource {
     }
 
     @Override
-    public String identifierFor(ComicItem comic) {
+    public String identifierFor(Comic comic) {
         if (comic.getSourceIdentifier() != null && !comic.getSourceIdentifier().isBlank()) {
             return comic.getSourceIdentifier().toLowerCase(Locale.ROOT);
         }

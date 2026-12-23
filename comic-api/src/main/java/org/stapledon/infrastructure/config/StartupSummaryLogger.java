@@ -8,7 +8,7 @@ import org.springframework.util.StringUtils;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.config.properties.DownloaderProperties;
 import org.stapledon.engine.batch.BatchJobBaseConfig;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -31,7 +31,7 @@ public class StartupSummaryLogger {
     private final BuildVersion buildVersion;
     private final CacheProperties cacheProperties;
     private final DownloaderProperties downloaderProperties;
-    private final List<DailyJobScheduler> schedulers;
+    private final List<CronJobScheduler> schedulers;
 
     @EventListener(ApplicationReadyEvent.class)
     public void logSummary() {

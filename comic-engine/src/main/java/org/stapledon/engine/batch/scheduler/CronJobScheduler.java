@@ -42,14 +42,14 @@ import org.stapledon.engine.batch.ManualJobLauncher;
  *
  * <pre>
  * &#64;Bean
- * public DailyJobScheduler myJobScheduler(&#64;Qualifier("myJob") Job myJob, JobOperator operator, BatchExecutionHistory history,
+ * public CronJobScheduler myJobScheduler(&#64;Qualifier("myJob") Job myJob, JobOperator operator, BatchExecutionHistory history,
  *         &#64;Value("${batch.my-job.cron}") String cron, &#64;Value("${batch.timezone}") String timezone) {
- *     return new DailyJobScheduler(myJob, cron, timezone, operator, history);
+ *     return new CronJobScheduler(myJob, cron, timezone, operator, history);
  * }
  * </pre>
  */
 @Slf4j
-public class DailyJobScheduler {
+public class CronJobScheduler {
 
     private final Job job;
     private final JobOperator jobOperator;
@@ -68,23 +68,23 @@ public class DailyJobScheduler {
     private String preconditionSkipMessage;
 
     /**
-     * Creates a new DailyJobScheduler without a description.
+     * Creates a new CronJobScheduler without a description.
      */
-    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory) {
+    public CronJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory) {
         this(job, cronExpression, timezone, jobOperator, executionHistory, null, List.of());
     }
 
     /**
-     * Creates a new DailyJobScheduler with a description.
+     * Creates a new CronJobScheduler with a description.
      */
-    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory, String description) {
+    public CronJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory, String description) {
         this(job, cronExpression, timezone, jobOperator, executionHistory, description, List.of());
     }
 
     /**
-     * Creates a new DailyJobScheduler with a description and parameter definitions.
+     * Creates a new CronJobScheduler with a description and parameter definitions.
      */
-    public DailyJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory, String description,
+    public CronJobScheduler(Job job, String cronExpression, String timezone, JobOperator jobOperator, BatchExecutionHistory executionHistory, String description,
             List<JobParameterDefinition> parameterDefinitions) {
         this.job = job;
         this.jobOperator = jobOperator;

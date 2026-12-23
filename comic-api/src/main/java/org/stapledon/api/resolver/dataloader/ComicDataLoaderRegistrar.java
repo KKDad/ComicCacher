@@ -42,6 +42,6 @@ public class ComicDataLoaderRegistrar {
      */
     private Mono<Map<StripLoaderKey, ComicNavigationResult>> loadStrips(Set<StripLoaderKey> keys) {
         log.debug("Batch loading {} comic strips", keys.size());
-        return Mono.fromSupplier(() -> stripQueries.getComicStripsWithNavigation(keys));
+        return Mono.fromSupplier(() -> stripQueries.getStripsWithNavigation(keys));
     }
 }

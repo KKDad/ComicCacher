@@ -20,7 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class MetricsArchiveService {
 
-    private final MetricsUpdateService metricsUpdateService;
+    private final CombinedMetricsService combinedMetricsService;
     private final MetricsArchiver metricsArchiver;
     private final MetricsProperties metricsProperties;
 
@@ -31,8 +31,8 @@ public class MetricsArchiveService {
     public boolean archiveMetricsForDate(LocalDate date) {
         try {
             // Rescan first: the in-memory scan is from startup or the last refresh, not today
-            metricsUpdateService.forceRefreshAll();
-            CombinedMetricsData metrics = metricsUpdateService.buildCombinedMetrics();
+            combinedMetricsService.forceRefreshAll();
+            CombinedMetricsData metrics = combinedMetricsService.buildCombinedMetrics();
 
             if (metrics != null && metrics.getPerComicMetrics() != null && !metrics.getPerComicMetrics().isEmpty()) {
                 boolean archived = metricsArchiver.archiveMetrics(metrics, date);

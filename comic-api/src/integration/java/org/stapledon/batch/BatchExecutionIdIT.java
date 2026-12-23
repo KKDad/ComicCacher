@@ -10,7 +10,7 @@ import org.stapledon.api.dto.batch.BatchJobDto;
 import org.stapledon.api.resolver.BatchJobResolver;
 import org.stapledon.engine.batch.BatchJobMonitoringService;
 import org.stapledon.engine.batch.logging.BatchJobLogService;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.SchedulerStateService;
 
 import java.nio.file.Files;
@@ -30,7 +30,7 @@ class BatchExecutionIdIT extends AbstractBatchJobIntegrationTest {
 
     @Autowired
     @Qualifier("imageMetadataBackfillJobScheduler")
-    private DailyJobScheduler scheduler;
+    private CronJobScheduler scheduler;
 
     @Autowired private BatchJobMonitoringService monitoringService;
 

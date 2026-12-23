@@ -6,10 +6,10 @@ import lombok.extern.slf4j.Slf4j;
 import java.time.Clock;
 import java.time.LocalDate;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
@@ -72,7 +72,7 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
      * {@inheritDoc}
      */
     @Override
-    public ComicDownloadResult downloadLatestStrip(ComicItem comic) {
+    public ComicDownloadResult downloadLatestStrip(Comic comic) {
         try {
             throttleService.await(getSource());
             IndexedStripData data = fetchLatestStrip(comic);
@@ -86,7 +86,7 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
      * {@inheritDoc}
      */
     @Override
-    public ComicDownloadResult downloadStrip(ComicItem comic, int stripNumber) {
+    public ComicDownloadResult downloadStrip(Comic comic, int stripNumber) {
         try {
             throttleService.await(getSource());
             IndexedStripData data = fetchStrip(comic, stripNumber);
@@ -96,7 +96,7 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
         }
     }
 
-    private ComicDownloadResult buildSuccessResult(ComicItem comic, IndexedStripData data) {
+    private ComicDownloadResult buildSuccessResult(Comic comic, IndexedStripData data) {
         // Validate image integrity using shared helper
         ImageValidationResult validation = validateImage(data.imageData(),
                 comic.getName(), "strip #" + data.stripNumber());
@@ -115,7 +115,7 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
     /**
      * Builds a download request from a comic and date.
      */
-    protected ComicDownloadRequest buildRequest(ComicItem comic, LocalDate date) {
+    protected ComicDownloadRequest buildRequest(Comic comic, LocalDate date) {
         if (date == null) {
             log.warn("actualDate is null for comic '{}', defaulting to today", comic.getName());
         }
@@ -134,7 +134,7 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
      *
      * @throws Exception If an error occurs during fetching
      */
-    protected abstract IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception;
+    protected abstract IndexedStripData fetchLatestStrip(Comic comic) throws Exception;
 
     /**
      * Fetches a specific strip by number from the source.
@@ -142,5 +142,5 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
      *
      * @throws Exception If an error occurs during fetching
      */
-    protected abstract IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception;
+    protected abstract IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception;
 }

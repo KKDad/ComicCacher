@@ -11,7 +11,7 @@ import java.io.IOException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.downloader.PennyArcadeDownloaderStrategy;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,7 +30,7 @@ class PennyArcadeSourceTest {
         assertThat(source.publicationDays()).containsExactly(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY);
         assertThat(source.catalog().orElseThrow().fetch())
                 .containsExactly(new SourceCatalogEntry("pennyarcade", "Penny Arcade", "Mike Krahulik and Jerry Holkins", null, FIRST_STRIP));
-        ComicItem comic = ComicItem.builder().id(42).name("Penny Arcade").source("pennyarcade").build();
+        Comic comic = Comic.builder().id(42).name("Penny Arcade").source("pennyarcade").build();
         assertThat(source.startDetector().orElseThrow().detect(comic)).contains(StartInfo.ofDate(FIRST_STRIP));
     }
 }

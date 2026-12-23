@@ -14,9 +14,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.engine.downloader.DownloaderFacade;
@@ -61,11 +61,11 @@ public class StripRetryService {
      * fetch their latest strip whatever date is asked for.
      */
     public Outcome request(int comicId, LocalDate date) {
-        Optional<ComicItem> found = comics.getComic(comicId);
+        Optional<Comic> found = comics.getComic(comicId);
         if (found.isEmpty()) {
             return Outcome.COMIC_NOT_FOUND;
         }
-        ComicItem comic = found.get();
+        Comic comic = found.get();
         if (date.isAfter(LocalDate.now(clock))) {
             return Outcome.FUTURE_DATE;
         }
@@ -75,7 +75,7 @@ public class StripRetryService {
         if (downloaderFacade.isIndexedSource(comic.getSource())) {
             return Outcome.NUMBERED_SOURCE;
         }
-        if (storageFacade.comicStripExists(ComicIdentifier.from(comic), date)) {
+        if (storageFacade.stripExists(ComicIdentifier.from(comic), date)) {
             return Outcome.ALREADY_ON_DISK;
         }
         Key key = new Key(comicId, date);
@@ -111,10 +111,10 @@ public class StripRetryService {
         }
     }
 
-    private void retry(ComicItem comic, LocalDate date) {
+    private void retry(Comic comic, LocalDate date) {
         try (var _ = MDC.putCloseable(LogContext.COMIC, comic.getName()); var _ = MDC.putCloseable(LogContext.DATE, date.toString())) {
             // Fail fast on a 429: the executor has one thread, which must not sit out a long back-off
-            String outcome = stripDownloads.downloadComicForDate(comic, date, true)
+            String outcome = stripDownloads.downloadStripForDate(comic, date, true)
                     .map(StripRetryService::describe)
                     .orElse("nothing saved");
             log.info("Strip retry for {} on {}: {}", comic.getName(), date, outcome);

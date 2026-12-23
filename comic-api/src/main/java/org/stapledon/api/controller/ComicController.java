@@ -68,7 +68,7 @@ public class ComicController {
         if (hidden) {
             throw new ComicImageNotFoundException(comicId, date);
         }
-        return stripQueries.getComicStripOnDate(comicId, date)
+        return stripQueries.getStripOnDate(comicId, date)
                 .map(imageDto -> {
                     byte[] imageBytes = Base64.getDecoder().decode(imageDto.getImageData());
                     trackAccess(comicId, true, (System.nanoTime() - start) / 1_000_000);

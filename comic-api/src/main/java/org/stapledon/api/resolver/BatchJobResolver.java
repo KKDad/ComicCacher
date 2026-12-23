@@ -27,7 +27,7 @@ import org.stapledon.engine.batch.BatchJobMonitoringService;
 import org.stapledon.engine.batch.dto.BatchExecutionSummary;
 import org.stapledon.engine.batch.dto.BatchStepSummary;
 import org.stapledon.engine.batch.logging.BatchJobLogService;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
 import org.stapledon.engine.batch.scheduler.SchedulerStateService;
 
@@ -56,7 +56,7 @@ import lombok.extern.slf4j.Slf4j;
 public class BatchJobResolver {
 
     private final BatchJobMonitoringService monitoringService;
-    private final List<DailyJobScheduler> schedulers;
+    private final List<CronJobScheduler> schedulers;
     private final SchedulerStateService schedulerStateService;
     private final BatchJobLogService batchJobLogService;
     private final Clock clock;
@@ -238,7 +238,7 @@ public class BatchJobResolver {
     public TriggerBatchJobPayload triggerJob(@Argument String jobName, @Argument Map<String, Object> parameters) {
         log.info("AUDIT job trigger requested: job={}, parameters={}", jobName, parameters);
 
-        Optional<DailyJobScheduler> schedulerOpt = schedulers.stream()
+        Optional<CronJobScheduler> schedulerOpt = schedulers.stream()
                 .filter(s -> s.getJobName().equals(jobName))
                 .findFirst();
 
@@ -275,7 +275,7 @@ public class BatchJobResolver {
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ToggleJobSchedulerPayload toggleJobScheduler(@Argument String jobName, @Argument boolean paused) {
-        Optional<DailyJobScheduler> schedulerOpt = schedulers.stream()
+        Optional<CronJobScheduler> schedulerOpt = schedulers.stream()
                 .filter(s -> s.getJobName().equals(jobName))
                 .findFirst();
 
@@ -378,7 +378,7 @@ public class BatchJobResolver {
         return DateTimeUtils.toOffset(ldt, clock.getZone());
     }
 
-    private BatchSchedulerInfoDto mapSchedulerInfo(DailyJobScheduler scheduler) {
+    private BatchSchedulerInfoDto mapSchedulerInfo(CronJobScheduler scheduler) {
         String jobName = scheduler.getJobName();
         boolean paused = schedulerStateService.isPaused(jobName);
         var stateOpt = schedulerStateService.getState(jobName);
@@ -421,7 +421,7 @@ public class BatchJobResolver {
                 options);
     }
 
-    private OffsetDateTime computeNextRunTime(DailyJobScheduler scheduler) {
+    private OffsetDateTime computeNextRunTime(CronJobScheduler scheduler) {
         try {
             CronExpression cron = CronExpression.parse(scheduler.getCronExpression());
             return Optional.ofNullable(cron.next(ZonedDateTime.now(ZoneId.of(scheduler.getTimezone()))))

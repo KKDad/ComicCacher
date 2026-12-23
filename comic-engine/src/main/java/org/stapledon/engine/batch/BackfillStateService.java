@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.stapledon.common.config.CacheProperties;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.common.util.NfsFileOperations;
 import org.stapledon.engine.batch.BackfillState.ComicState;
@@ -71,7 +71,7 @@ public class BackfillStateService {
     /**
      * True when this comic's date has failed often enough recently that backfill should leave it alone.
      */
-    public synchronized boolean isGivenUp(ComicItem comic, LocalDate date) {
+    public synchronized boolean isGivenUp(Comic comic, LocalDate date) {
         return Optional.ofNullable(load().getComics().get(key(comic)))
                 .map(c -> c.getFailures().get(date.toString()))
                 .filter(this::isFinal)
@@ -81,7 +81,7 @@ public class BackfillStateService {
     /**
      * True when this numbered strip has failed often enough recently that backfill should pass over it.
      */
-    public synchronized boolean isStripGivenUp(ComicItem comic, int stripNumber) {
+    public synchronized boolean isStripGivenUp(Comic comic, int stripNumber) {
         return Optional.ofNullable(load().getComics().get(key(comic)))
                 .map(c -> c.getStripFailures().get(String.valueOf(stripNumber)))
                 .filter(this::isFinal)
@@ -91,7 +91,7 @@ public class BackfillStateService {
     /**
      * The newest date backfill must not scan at or before for this comic, from the comic's or the source's learned horizon, whichever is newer.
      */
-    public synchronized Optional<LocalDate> horizonFloor(ComicItem comic) {
+    public synchronized Optional<LocalDate> horizonFloor(Comic comic) {
         BackfillState s = load();
         Optional<LocalDate> comicFloor = Optional.ofNullable(s.getComics().get(key(comic)))
                 .filter(c -> c.getHorizonDate() != null && !isExpired(c.getHorizonDetectedAt()))
@@ -133,7 +133,7 @@ public class BackfillStateService {
      * Records a strip the source didn't have ({@link #OUTCOME_UNAVAILABLE}) or served as another date's image ({@link #OUTCOME_DUPLICATE}), and learns a
      * horizon when enough of them line up.
      */
-    public synchronized void recordUnavailable(ComicItem comic, LocalDate date, String outcome) {
+    public synchronized void recordUnavailable(Comic comic, LocalDate date, String outcome) {
         ComicState c = comicState(comic);
         Failure failure = c.getFailures().computeIfAbsent(date.toString(), k -> new Failure());
         count(failure, outcome);
@@ -158,7 +158,7 @@ public class BackfillStateService {
      * Records a numbered strip that couldn't be saved: {@link #OUTCOME_UNAVAILABLE}, {@link #OUTCOME_DUPLICATE} or {@link #OUTCOME_ERROR}. An error may
      * pass, so only the first of a day counts.
      */
-    public synchronized void recordStripFailure(ComicItem comic, int stripNumber, String outcome) {
+    public synchronized void recordStripFailure(Comic comic, int stripNumber, String outcome) {
         Failure failure = comicState(comic).getStripFailures().computeIfAbsent(String.valueOf(stripNumber), k -> new Failure());
         if (OUTCOME_ERROR.equals(outcome) && isFromToday(failure.getLastAttempt())) {
             return;
@@ -173,7 +173,7 @@ public class BackfillStateService {
     /**
      * Clears a numbered strip's failures once it is downloaded and saved.
      */
-    public synchronized void recordStripSuccess(ComicItem comic, int stripNumber) {
+    public synchronized void recordStripSuccess(Comic comic, int stripNumber) {
         ComicState c = load().getComics().get(key(comic));
         if (c != null && c.getStripFailures().remove(String.valueOf(stripNumber)) != null) {
             dirty = true;
@@ -183,7 +183,7 @@ public class BackfillStateService {
     /**
      * Records a strip that was downloaded and saved: clears that date's failures, breaks any run of old failures, and drops a horizon the download proves wrong.
      */
-    public synchronized void recordSuccess(ComicItem comic, LocalDate date) {
+    public synchronized void recordSuccess(Comic comic, LocalDate date) {
         BackfillState s = load();
         ComicState c = s.getComics().get(key(comic));
         boolean changed = false;
@@ -264,7 +264,7 @@ public class BackfillStateService {
         });
     }
 
-    private void setComicHorizon(ComicItem comic, ComicState c, LocalDate horizon) {
+    private void setComicHorizon(Comic comic, ComicState c, LocalDate horizon) {
         if (horizon.equals(c.getHorizonDate()) && !isExpired(c.getHorizonDetectedAt())) {
             return;
         }
@@ -304,7 +304,7 @@ public class BackfillStateService {
         }
     }
 
-    private boolean isOlderThanRecentWindow(ComicItem comic, LocalDate date) {
+    private boolean isOlderThanRecentWindow(Comic comic, LocalDate date) {
         return date.isBefore(today().minusDays(config.getRecentDaysForSource(comic.getSource()) - 1L));
     }
 
@@ -329,14 +329,14 @@ public class BackfillStateService {
         return at != null && at.isBefore(now().minusDays(config.getRetryGivenUpAfterDays()));
     }
 
-    private ComicState comicState(ComicItem comic) {
+    private ComicState comicState(Comic comic) {
         ComicState c = load().getComics().computeIfAbsent(key(comic), k -> new ComicState());
         c.setName(comic.getName());
         c.setSource(comic.getSource());
         return c;
     }
 
-    private static String key(ComicItem comic) {
+    private static String key(Comic comic) {
         return String.valueOf(comic.getId());
     }
 

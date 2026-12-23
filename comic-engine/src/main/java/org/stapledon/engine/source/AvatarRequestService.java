@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.management.ComicAvatarService;
 import org.stapledon.engine.management.ComicRecordService;
 
@@ -56,7 +56,7 @@ public class AvatarRequestService {
     }
 
     private void fetchAvatar(int comicId) {
-        Optional<ComicItem> comic = comics.getComic(comicId);
+        Optional<Comic> comic = comics.getComic(comicId);
         if (comic.isEmpty()) {
             return;
         }

@@ -2,9 +2,9 @@ package org.stapledon.engine.downloader;
 
 import java.util.Optional;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
-import org.stapledon.common.dto.ComicItem;
 
 /**
  * Facade interface for downloading comic images from various sources.
@@ -15,7 +15,12 @@ public interface DownloaderFacade {
     /**
      * Downloads a comic image for the specified request.
      */
-    ComicDownloadResult downloadComic(ComicDownloadRequest request);
+    ComicDownloadResult downloadStrip(ComicDownloadRequest request);
+
+    /**
+     * Downloads a specific strip by number for an indexed comic.
+     */
+    ComicDownloadResult downloadStrip(Comic comic, int stripNumber);
 
     /**
      * Downloads a comic avatar image for the specified comic.
@@ -25,12 +30,7 @@ public interface DownloaderFacade {
     /**
      * Downloads the latest strip for an indexed comic.
      */
-    ComicDownloadResult downloadLatestStrip(ComicItem comic);
-
-    /**
-     * Downloads a specific strip by number for an indexed comic.
-     */
-    ComicDownloadResult downloadStrip(ComicItem comic, int stripNumber);
+    ComicDownloadResult downloadLatestStrip(Comic comic);
 
     /**
      * Checks whether the strategy registered for the given source is an indexed comic strategy.

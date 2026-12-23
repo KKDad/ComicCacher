@@ -14,7 +14,7 @@ classDiagram
 
     class DailyComicDownloaderStrategy {
         <<interface>>
-        +downloadComic(request) ComicDownloadResult
+        +downloadStrip(request) ComicDownloadResult
         +releaseDelayDays() int
     }
 
@@ -37,7 +37,7 @@ classDiagram
 
     class AbstractDailyDownloaderStrategy {
         <<abstract>>
-        +downloadComic(request) ComicDownloadResult
+        +downloadStrip(request) ComicDownloadResult
         #downloadStrip(request)* DownloadedStrip
     }
 
@@ -168,7 +168,7 @@ Key differences from daily comics:
 | Addressing | `LocalDate` | Strip number (`int`) |
 | Date discovery | Known before download | Read from the page or image response after download |
 | Backfill iteration | Date range | Strip-number range |
-| Download method | `downloadComic(request)` | `downloadLatestStrip(comic)` / `downloadStrip(comic, stripNumber)` |
+| Download method | `downloadStrip(request)` | `downloadLatestStrip(comic)` / `downloadStrip(comic, stripNumber)` |
 | Result metadata | Date from request, plus any strip text | Date and strip number from page, plus any strip text |
 
 ## Base Classes
@@ -281,8 +281,8 @@ The facade routes requests based on strategy type:
 
 ```mermaid
 flowchart TD
-    A[ComicDownloaderFacade.downloadComic] --> B{Strategy type?}
-    B -->|DailyComicDownloaderStrategy| C[strategy.downloadComic request]
+    A[ComicDownloaderFacade.downloadStrip] --> B{Strategy type?}
+    B -->|DailyComicDownloaderStrategy| C[strategy.downloadStrip request]
     B -->|IndexedComicDownloaderStrategy| D[strategy.downloadLatestStrip comic]
     B -->|Unknown| E[Return failure]
     C --> F[Record success/failure]
@@ -428,8 +428,8 @@ A source is a downloader strategy plus one `ComicSource` bean. `SourceRegistry` 
 ### Indexed Comic Source
 
 1. Create a class extending `AbstractIndexedDownloaderStrategy`.
-2. Implement `fetchLatestStrip(ComicItem comic)` — fetch the latest strip page, parse it, return `IndexedStripData` (with a `StripText` if the page has a transcript or alt text).
-3. Implement `fetchStrip(ComicItem comic, int stripNumber)` — fetch a specific strip by number, return `IndexedStripData`.
+2. Implement `fetchLatestStrip(Comic comic)` — fetch the latest strip page, parse it, return `IndexedStripData` (with a `StripText` if the page has a transcript or alt text).
+3. Implement `fetchStrip(Comic comic, int stripNumber)` — fetch a specific strip by number, return `IndexedStripData`.
 4. Implement `downloadAvatarImage(int comicId, String comicName, String sourceIdentifier)` — fetch the avatar image.
 5. Annotate with `@Component` and inject dependencies.
 6. Add a `ComicSource` as for a daily source.
@@ -439,7 +439,7 @@ A source is a downloader strategy plus one `ComicSource` bean. `SourceRegistry` 
 
 The `ComicBackfillService` handles both comic models:
 
-- **Daily comics:** Iterates a date range, calls `downloadComic()` for each date.
+- **Daily comics:** Iterates a date range, calls `downloadStrip()` for each date.
 - **Indexed comics:** Iterates a strip-number range, calls `downloadStrip()` for each number. The actual date is discovered per-strip and used when saving.
 
 Per-source limits (strips per run and per day, days back, colour preference) come from `batch.comic-backfill.sources.<id>.*`, bound to `BackfillSourceConfig`.

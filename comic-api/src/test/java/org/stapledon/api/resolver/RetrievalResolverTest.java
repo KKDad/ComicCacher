@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.stapledon.api.dto.ErrorCode;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.FirstFailure;
@@ -324,7 +324,7 @@ class RetrievalResolverTest {
     @Test
     void retryComicRetrievalQueues() {
         LocalDate date = LocalDate.of(2024, 1, 15);
-        ComicItem comic = ComicItem.builder().id(3).name("Garfield").build();
+        Comic comic = Comic.builder().id(3).name("Garfield").build();
         when(stripRetryService.request(3, date)).thenReturn(StripRetryService.Outcome.QUEUED);
         when(comicRecords.getComic(3)).thenReturn(Optional.of(comic));
 

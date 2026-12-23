@@ -60,7 +60,7 @@ class KevinAndKellDownloaderStrategyTest {
     void downloadsTheImageNamedForTheDate(LocalDate date, String url) {
         validImage();
 
-        ComicDownloadResult result = strategy.downloadComic(request(date));
+        ComicDownloadResult result = strategy.downloadStrip(request(date));
 
         assertThat(result.isSuccessful()).isTrue();
         assertThat(result.getImageData()).isEqualTo(IMAGE);
@@ -71,7 +71,7 @@ class KevinAndKellDownloaderStrategyTest {
     void reportsADateWithNoStripAsUnavailable() {
         strategy.missing = true;
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(1995, 9, 2)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(1995, 9, 2)));
 
         assertThat(result.isSuccessful()).isFalse();
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);

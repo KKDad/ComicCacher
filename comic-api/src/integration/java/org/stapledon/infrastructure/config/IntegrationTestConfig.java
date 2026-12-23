@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.downloader.ComicDownloaderStrategy;
 import org.stapledon.engine.downloader.DailyComicDownloaderStrategy;
 import org.stapledon.engine.source.ComicSource;
@@ -52,7 +52,7 @@ public class IntegrationTestConfig {
             }
 
             @Override
-            public String identifierFor(ComicItem comic) {
+            public String identifierFor(Comic comic) {
                 return comic.getSourceIdentifier() != null ? comic.getSourceIdentifier() : comic.getName().toLowerCase().replace(" ", "");
             }
 

@@ -10,7 +10,7 @@ graph TD
     L1[Layer 1: ImageValidationService\nnull / size / decode / dimensions]
     L2[Layer 2: DuplicateImageValidationService\nhash + year-scope dedup]
     L3[Layer 3: ImageAnalysisService\ncolor / grayscale detection]
-    Save[FileSystemComicStorageFacade\nsaveComicStripWithResult]
+    Save[FileSystemComicStorageFacade\nsaveStrip]
 
     Input --> L1
     L1 -->|valid| L2
@@ -138,7 +138,7 @@ Metadata is persisted by `ImageMetadataRepository`.
 
 ## Integration Point
 
-All three layers are orchestrated by `FileSystemComicStorageFacade.saveComicStripWithResult()`:
+All three layers are orchestrated by `FileSystemComicStorageFacade.saveStrip()`:
 
 ```
 1. Layer 1: validateWithMinDimensions(imageData, 100, 50)    -- BLOCKING

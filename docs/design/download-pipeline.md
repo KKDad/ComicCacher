@@ -19,12 +19,12 @@ sequenceDiagram
     participant IDX as ComicIndexService
     participant SNI as StripNumberIndexService
 
-    Job->>SD: updateComicsForDate(date, source)
+    Job->>SD: downloadStripsForDate(date, source)
     SD->>SD: Load ComicConfig, filter by active + publication day
-    loop For each eligible ComicItem
-        SD->>DF: downloadComic(ComicDownloadRequest)
+    loop For each eligible Comic
+        SD->>DF: downloadStrip(ComicDownloadRequest)
         DF->>DF: Resolve strategy from request.source
-        DF->>Strategy: downloadComic(request)
+        DF->>Strategy: downloadStrip(request)
 
         Strategy->>Strategy: SourceThrottleService.await(source)
         Strategy->>Strategy: downloadStrip(request) [abstract]
@@ -52,7 +52,7 @@ sequenceDiagram
         DF-->>SD: ComicDownloadResult
 
         alt Download successful
-            SD->>SF: saveComicStripWithResult(comic, date, imageData)
+            SD->>SF: saveStrip(comic, date, imageData)
 
             SF->>IV: validateWithMinDimensions(imageData, 100, 50)
             IV-->>SF: ImageValidationResult
@@ -95,7 +95,7 @@ sequenceDiagram
 
 ## Storage Pipeline
 
-`FileSystemComicStorageFacade.saveComicStripWithResult()` executes a multi-step pipeline:
+`FileSystemComicStorageFacade.saveStrip()` executes a multi-step pipeline:
 
 1. **Image validation** -- `validateWithMinDimensions(imageData, 100, 50)` ensures the image is decodable and meets minimum strip dimensions.
 2. **Duplicate detection** -- `DuplicateImageValidationService.validateNoDuplicate()` computes a hash and checks against the year-scoped hash cache. Same-date re-downloads are allowed (overwrite).

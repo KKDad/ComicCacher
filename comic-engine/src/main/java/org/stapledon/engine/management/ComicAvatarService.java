@@ -6,8 +6,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.downloader.DownloaderFacade;
@@ -40,7 +40,7 @@ public class ComicAvatarService {
         int skipped = 0;
         int failed = 0;
 
-        for (ComicItem comic : comics.getAllComics()) {
+        for (Comic comic : comics.getAllComics()) {
             // Skip if avatar already exists on disk
             if (storageFacade.getAvatar(ComicIdentifier.from(comic)).isPresent()) {
                 skipped++;
@@ -69,12 +69,12 @@ public class ComicAvatarService {
      * Downloads one comic's avatar from its source (throttled like any source request) and saves it.
      */
     public boolean fetchAvatar(int comicId) {
-        Optional<ComicItem> found = comics.getComic(comicId);
+        Optional<Comic> found = comics.getComic(comicId);
         if (found.isEmpty()) {
             log.warn("Comic with ID {} not found, cannot fetch its avatar", comicId);
             return false;
         }
-        ComicItem comic = found.get();
+        Comic comic = found.get();
         if (comic.getSource() == null || comic.getSource().isEmpty()) {
             log.debug("Skipping avatar download for '{}' - no source configured", comic.getName());
             return false;
@@ -98,11 +98,11 @@ public class ComicAvatarService {
      * Saves already-downloaded, validated image bytes as a comic's avatar and marks it available.
      */
     public boolean saveAvatar(int comicId, byte[] imageData) {
-        Optional<ComicItem> found = comics.getComic(comicId);
+        Optional<Comic> found = comics.getComic(comicId);
         if (found.isEmpty()) {
             return false;
         }
-        ComicItem comic = found.get();
+        Comic comic = found.get();
         if (!storageFacade.saveAvatar(ComicIdentifier.from(comic), imageData)) {
             log.error("Failed to save avatar for '{}'", comic.getName());
             return false;

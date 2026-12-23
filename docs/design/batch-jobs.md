@@ -4,9 +4,9 @@
 
 All batch jobs are built on Spring Batch and share a common scheduler framework in `comic-engine`.
 
-### DailyJobScheduler
+### CronJobScheduler
 
-The one scheduler class: each job has a `DailyJobScheduler` bean. It provides:
+The one scheduler class: each job has a `CronJobScheduler` bean. It provides:
 
 - Cron-based runs, by default at most one a day, with missed execution detection at startup and pause/resume
 - Job execution via `JobOperator.start(Job, JobParameters)` (Spring Batch 6 API)
@@ -17,14 +17,14 @@ The one scheduler class: each job has a `DailyJobScheduler` bean. It provides:
 Constructor signature:
 
 ```java
-public DailyJobScheduler(
+public CronJobScheduler(
     Job job,
     String cronExpression,
     String timezone,
     JobOperator jobOperator,
     BatchExecutionHistory executionHistory)
 
-public DailyJobScheduler(
+public CronJobScheduler(
     Job job,
     String cronExpression,
     String timezone,
@@ -62,15 +62,15 @@ Execution IDs come from this file: one more than the highest so far. Spring Batc
 
 ### SchedulerStateService
 
-Manages runtime pause/resume state for schedulers. State is persisted to `scheduler-state.json` so it survives restarts. Uses a `SchedulerState` record containing `paused`, `lastToggled`, and `toggledBy` fields. Spring injects the service into each `DailyJobScheduler` through its setter.
+Manages runtime pause/resume state for schedulers. State is persisted to `scheduler-state.json` so it survives restarts. Uses a `SchedulerState` record containing `paused`, `lastToggled`, and `toggledBy` fields. Spring injects the service into each `CronJobScheduler` through its setter.
 
 ### StartupJobRunner
 
-Listens for `ApplicationReadyEvent` (ordered at 100) to check for missed job executions. It hands the check to a background thread (`startup-catch-up`) and returns straight away, so readiness and `/actuator/health` don't wait for makeup runs. That thread calls `runMissedExecutionIfNeeded()` on each `DailyJobScheduler` bean in turn, lightest `@CatchUpWeight` first (on the scheduler's `@Bean` method; 0 without one, and equal weights keep their registration order). `PromoteFromDevJob` weighs -10 and `ComicDownloadJob` -5: after a restart that missed both, promotion copies dev's strips before the download fetches them, and today's strips aren't held up behind the maintenance jobs. `batch.startup-catch-up.enabled=false` turns makeup runs off; the integration test profiles do this. This runs after all beans are fully initialized, avoiding race conditions with strategy registration.
+Listens for `ApplicationReadyEvent` (ordered at 100) to check for missed job executions. It hands the check to a background thread (`startup-catch-up`) and returns straight away, so readiness and `/actuator/health` don't wait for makeup runs. That thread calls `runMissedExecutionIfNeeded()` on each `CronJobScheduler` bean in turn, lightest `@CatchUpWeight` first (on the scheduler's `@Bean` method; 0 without one, and equal weights keep their registration order). `PromoteFromDevJob` weighs -10 and `ComicDownloadJob` -5: after a restart that missed both, promotion copies dev's strips before the download fetches them, and today's strips aren't held up behind the maintenance jobs. `batch.startup-catch-up.enabled=false` turns makeup runs off; the integration test profiles do this. This runs after all beans are fully initialized, avoiding race conditions with strategy registration.
 
 ### SchedulerTriggers
 
-A `SchedulingConfigurer` that registers one cron trigger per `DailyJobScheduler` bean, on that scheduler's own cron expression and timezone, each calling `executeScheduled()`. A new job needs no change here.
+A `SchedulingConfigurer` that registers one cron trigger per `CronJobScheduler` bean, on that scheduler's own cron expression and timezone, each calling `executeScheduled()`. A new job needs no change here.
 
 The triggers run on Spring Boot's `TaskScheduler`. With `spring.threads.virtual.enabled=true` it starts each run on its own virtual thread, so a long job doesn't hold up the others.
 
@@ -78,7 +78,7 @@ The triggers run on Spring Boot's `TaskScheduler`. With `spring.threads.virtual.
 
 ### SchedulerHealthCheck
 
-Reports DOWN in `/actuator/health` when a job bean has no `DailyJobScheduler`, and logs one line at startup: INFO with the scheduled jobs, or ERROR naming the jobs without a scheduler. A switched-off job has neither bean, so it isn't reported.
+Reports DOWN in `/actuator/health` when a job bean has no `CronJobScheduler`, and logs one line at startup: INFO with the scheduled jobs, or ERROR naming the jobs without a scheduler. A switched-off job has neither bean, so it isn't reported.
 
 ### BatchJobBaseConfig
 
@@ -86,18 +86,18 @@ Holds `KNOWN_JOBS`, the name of every job, switched on or off. A switched-off jo
 
 ## Job Configurations
 
-All jobs follow the same pattern: a `@Configuration` class that defines a `Job` bean, one or more `Step` beans, and a `DailyJobScheduler` bean. All jobs register `JsonBatchExecutionTracker` as a listener. Job instance uniqueness is handled by `DailyJobScheduler`, which generates a timestamp-based `runId` for each execution.
+All jobs follow the same pattern: a `@Configuration` class that defines a `Job` bean, one or more `Step` beans, and a `CronJobScheduler` bean. All jobs register `JsonBatchExecutionTracker` as a listener. Job instance uniqueness is handled by `CronJobScheduler`, which generates a timestamp-based `runId` for each execution.
 
 ### ComicDownloadJob
 
 **Purpose:** Downloads today's comic strips from all enabled sources.
 
-**Config class:** `ComicRetrievalJobConfig`
+**Config class:** `ComicDownloadJobConfig`
 
 **Pattern:** Chunk-oriented (Reader/Processor/Writer) with chunk size 1.
 
 - **Reader:** `ListItemReader<LocalDate>` providing `LocalDate.now(clock)`, today in `batch.timezone`
-- **Processor:** Calls `StripDownloadService.updateComicsForDate(date, source)` (the optional `source` job parameter limits it to one source), which iterates all active comics, filters by publication day, and downloads each strip
+- **Processor:** Calls `StripDownloadService.downloadStripsForDate(date, source)` (the optional `source` job parameter limits it to one source), which iterates all active comics, filters by publication day, and downloads each strip
 - **Writer:** Logs success/failure per comic
 
 **Data source:** `StripDownloadService` -> `DownloaderFacade` -> each source's strategy
@@ -119,7 +119,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 - **Reader:** `ListItemReader<BackfillTask>` from `ComicBackfillService.findMissingStrips()` (step-scoped, evaluated at job run time). Per source, up to `max-per-run` tasks (capped by what's left of the optional `max-per-day`):
   1. **Recent pass:** the last `recent-days` (default 7) days, newest first, across every comic.
   2. **History pass:** older gaps, round-robin one per comic per round, so comics early in the alphabet can't take the whole budget.
-- **Processor:** Calls `stripDownloadService.downloadComicForDate(comic, date, true)` per task, with a delay between downloads (`batch.comic-backfill.delay-between-comics-ms`, 10000 ms in `application.properties`). The `true` makes an HTTP 429 fail at once. The source still backs off through `SourceThrottleService`, and the processor skips that source's remaining tasks for the rest of the run. Strip-number tasks (indexed sources) stop the same way on a 429.
+- **Processor:** Calls `stripDownloadService.downloadStripForDate(comic, date, true)` per task, with a delay between downloads (`batch.comic-backfill.delay-between-comics-ms`, 10000 ms in `application.properties`). The `true` makes an HTTP 429 fail at once. The source still backs off through `SourceThrottleService`, and the processor skips that source's remaining tasks for the rest of the run. Strip-number tasks (indexed sources) stop the same way on a 429.
 - **Writer:** Logs per-chunk success, duplicate and failure counts, then flushes `BackfillStateService` (also flushed when the step ends)
 - **Job parameters:** `source` (filter; options come from `SourceRegistry`), `comic` (a comic id, to backfill just that comic; the Sources page uses it), `resetState=true` (forget learned state before the run)
 - **Scan floor:** a comic's dates are scanned back to the latest of the source's `max-days-back`, the comic's start, and any learned horizon. The start is the comic's `sourceStartDate` when known, otherwise the oldest stored strip, so a known start lets backfill reach further back than what is stored (see [start dates](source-catalog.md#start-dates)).
@@ -174,7 +174,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 
 - Runs at 07:00, after dev's 06:00 download and before prod's own (07:30, set in `utils/prod/docker-compose.yml`), so on most days prod's download finds every strip already cached
 - Parameters: `days` (default `batch.promote-from-dev.days`, 1 = today only; at most `comics.promotion.max-days`, 7), `source` (one source, or `ALL`) and `comic` (prod's comic id). A larger `days` fails the run at once
-- Reads dev's manifest for the window, then for each comic enabled on prod that matches on source and source identifier (the two instances number comics separately), fetches each strip prod has no file for and saves it with `ComicStorageFacade.saveComicStripWithResult`. That validates it, skips duplicates and writes the date index, image hashes and metadata sidecar (with dev's transcript and alt text), as a download would. A strip already on disk is never fetched or overwritten
+- Reads dev's manifest for the window, then for each comic enabled on prod that matches on source and source identifier (the two instances number comics separately), fetches each strip prod has no file for and saves it with `ComicStorageFacade.saveStrip`. That validates it, skips duplicates and writes the date index, image hashes and metadata sidecar (with dev's transcript and alt text), as a download would. A strip already on disk is never fetched or overwritten
 - Raises the comic's `oldest` / `newest` in `comics.json` to cover what it saved
 - Indexed sources are left out: their strip numbers aren't in the manifest, and prod's own download tracks them
 - Only prod sets `comics.promotion.source-url`; elsewhere scheduled and startup makeup runs are skipped by its precondition and a manual run does nothing. The job stays registered there, so every environment runs the same jobs and only the missing URL keeps this one idle
@@ -212,7 +212,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 - Delegates to `metricsArchiveService.archiveMetricsForDate(yesterday)`
 - Throws `IllegalStateException` on failure to mark the job as FAILED
 
-**Data source:** `MetricsArchiveService` (from comic-metrics module), which builds combined metrics on demand via `MetricsUpdateService.buildCombinedMetrics()` and prunes archives past `comics.metrics.history-retention-days`
+**Data source:** `MetricsArchiveService` (from comic-metrics module), which builds combined metrics on demand via `CombinedMetricsService.buildCombinedMetrics()` and prunes archives past `comics.metrics.history-retention-days`
 
 ### RetrievalRecordPurgeJob
 
@@ -249,7 +249,7 @@ All jobs run in `batch.timezone` (`America/Toronto`), whatever the JVM's zone (U
 sequenceDiagram
     participant Spring as Spring Scheduler
     participant ST as SchedulerTriggers
-    participant DJS as DailyJobScheduler
+    participant CJS as CronJobScheduler
     participant SSS as SchedulerStateService
     participant BEH as BatchExecutionHistory
     participant JBET as JsonBatchExecutionTracker
@@ -257,16 +257,16 @@ sequenceDiagram
     participant Job as Spring Batch Job
 
     ST->>Spring: register each scheduler's cron trigger (at startup)
-    Spring->>DJS: executeScheduled()
-    DJS->>SSS: isPaused(jobName)?
+    Spring->>CJS: executeScheduled()
+    CJS->>SSS: isPaused(jobName)?
     alt Paused
-        DJS-->>Spring: skip
+        CJS-->>Spring: skip
     else Not paused
-        DJS->>BEH: hasJobRunToday(jobName)?
+        CJS->>BEH: hasJobRunToday(jobName)?
         alt Already ran
-            DJS-->>Spring: skip
+            CJS-->>Spring: skip
         else Not yet
-            DJS->>JO: start(job, parameters)
+            CJS->>JO: start(job, parameters)
             JO->>Job: Execute steps
             Job-->>JBET: afterJob(execution)
             JBET->>BEH: recordFinished()
@@ -281,20 +281,20 @@ sequenceDiagram
 sequenceDiagram
     participant App as Application
     participant SJR as StartupJobRunner
-    participant DJS as DailyJobScheduler
+    participant CJS as CronJobScheduler
     participant BEH as BatchExecutionHistory
 
     App->>SJR: ApplicationReadyEvent
     SJR-->>App: returns at once (checks run on the startup-catch-up thread)
-    loop For each DailyJobScheduler, lightest @CatchUpWeight first
-        SJR->>DJS: runMissedExecutionIfNeeded()
-        DJS->>BEH: hasJobRunToday(jobName)?
+    loop For each CronJobScheduler, lightest @CatchUpWeight first
+        SJR->>CJS: runMissedExecutionIfNeeded()
+        CJS->>BEH: hasJobRunToday(jobName)?
         alt Already ran today
-            DJS-->>SJR: no action
+            CJS-->>SJR: no action
         else Hasn't run
-            DJS->>DJS: Parse cron, check if past scheduled time
+            CJS->>CJS: Parse cron, check if past scheduled time
             alt Past scheduled time and precondition met
-                DJS->>DJS: runJob("STARTUP_MAKEUP")
+                CJS->>CJS: runJob("STARTUP_MAKEUP")
             end
         end
     end

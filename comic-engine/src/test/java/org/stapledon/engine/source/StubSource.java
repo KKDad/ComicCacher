@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.downloader.ComicDownloaderStrategy;
 import org.stapledon.engine.downloader.DailyComicDownloaderStrategy;
 
@@ -58,7 +58,7 @@ class StubSource implements ComicSource {
     }
 
     @Override
-    public String identifierFor(ComicItem comic) {
+    public String identifierFor(Comic comic) {
         return comic.getSourceIdentifier() != null ? comic.getSourceIdentifier() : comic.getName().replace(" ", "").toLowerCase(Locale.ROOT);
     }
 

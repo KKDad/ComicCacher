@@ -15,8 +15,8 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicNavigationResult;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.StripLoaderKey;
@@ -39,17 +39,17 @@ public class StripQueryService {
     /**
      * Gets a comic strip for the specified comic on the exact date requested.
      */
-    public Optional<ImageDto> getComicStripOnDate(int comicId, LocalDate date) {
-        return comics.getComic(comicId).flatMap(comic -> storageFacade.getComicStrip(ComicIdentifier.from(comic), date));
+    public Optional<ImageDto> getStripOnDate(int comicId, LocalDate date) {
+        return comics.getComic(comicId).flatMap(comic -> storageFacade.getStrip(ComicIdentifier.from(comic), date));
     }
 
     /**
      * Gets a comic strip for the specified comic on the exact date requested,
      * including navigation boundaries (previous/next dates).
-     * This differs from getComicStripOnDate which returns only the image data
+     * This differs from getStripOnDate which returns only the image data
      * without navigation information.
      */
-    public ComicNavigationResult getComicStripWithNavigation(int comicId, LocalDate date) {
+    public ComicNavigationResult getStripWithNavigation(int comicId, LocalDate date) {
         return comics.getComic(comicId)
                 .map(comic -> withNavigation(comic, date))
                 .orElseGet(() -> ComicNavigationResult.notFound("NO_COMICS_AVAILABLE", date, null, null));
@@ -60,7 +60,7 @@ public class StripQueryService {
      * More efficient than individual calls when loading multiple strips.
      * This method groups requests by comic and processes them efficiently.
      */
-    public Map<StripLoaderKey, ComicNavigationResult> getComicStripsWithNavigation(Set<StripLoaderKey> keys) {
+    public Map<StripLoaderKey, ComicNavigationResult> getStripsWithNavigation(Set<StripLoaderKey> keys) {
         if (keys == null || keys.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -110,7 +110,7 @@ public class StripQueryService {
                     // Walk backward from center to collect `before` dates
                     LocalDate cursor = center;
                     for (int i = 0; i < before; i++) {
-                        Optional<LocalDate> prev = storageFacade.getPreviousDateWithComic(identifier, cursor);
+                        Optional<LocalDate> prev = storageFacade.getPreviousStripDate(identifier, cursor);
                         if (prev.isEmpty()) {
                             break;
                         }
@@ -124,7 +124,7 @@ public class StripQueryService {
                     // Walk forward from center to collect `after` dates
                     cursor = center;
                     for (int i = 0; i < after; i++) {
-                        Optional<LocalDate> next = storageFacade.getNextDateWithComic(identifier, cursor);
+                        Optional<LocalDate> next = storageFacade.getNextStripDate(identifier, cursor);
                         if (next.isEmpty()) {
                             break;
                         }
@@ -158,28 +158,28 @@ public class StripQueryService {
     /**
      * Gets the newest date with a comic strip for the specified comic.
      */
-    public Optional<LocalDate> getNewestDateWithComic(int comicId) {
-        return comics.getComic(comicId).flatMap(comic -> storageFacade.getNewestDateWithComic(ComicIdentifier.from(comic)));
+    public Optional<LocalDate> getNewestStripDate(int comicId) {
+        return comics.getComic(comicId).flatMap(comic -> storageFacade.getNewestStripDate(ComicIdentifier.from(comic)));
     }
 
     /**
      * Gets the oldest date with a comic strip for the specified comic.
      */
-    public Optional<LocalDate> getOldestDateWithComic(int comicId) {
-        return comics.getComic(comicId).flatMap(comic -> storageFacade.getOldestDateWithComic(ComicIdentifier.from(comic)));
+    public Optional<LocalDate> getOldestStripDate(int comicId) {
+        return comics.getComic(comicId).flatMap(comic -> storageFacade.getOldestStripDate(ComicIdentifier.from(comic)));
     }
 
-    private ComicNavigationResult withNavigation(ComicItem comic, LocalDate date) {
+    private ComicNavigationResult withNavigation(Comic comic, LocalDate date) {
         ComicIdentifier identifier = ComicIdentifier.from(comic);
-        log.debug("getComicStripWithNavigation: comicId={}, comicName={}, date={}", comic.getId(), comic.getName(), date);
+        log.debug("getStripWithNavigation: comicId={}, comicName={}, date={}", comic.getId(), comic.getName(), date);
 
         try {
             // Calculate navigation boundaries
-            LocalDate nearestPrev = storageFacade.getPreviousDateWithComic(identifier, date).orElse(null);
-            LocalDate nearestNext = storageFacade.getNextDateWithComic(identifier, date).orElse(null);
+            LocalDate nearestPrev = storageFacade.getPreviousStripDate(identifier, date).orElse(null);
+            LocalDate nearestNext = storageFacade.getNextStripDate(identifier, date).orElse(null);
 
             // Get the image for the exact date requested
-            return storageFacade.getComicStripInfo(identifier, date)
+            return storageFacade.getStripInfo(identifier, date)
                     .map(image -> {
                         log.debug("Found comic strip for {} on {}, prev={}, next={}",
                                 comic.getName(), date, nearestPrev, nearestNext);
@@ -199,21 +199,21 @@ public class StripQueryService {
     /**
      * The first strip going forward, the last one going backward.
      */
-    private ComicNavigationResult boundaryStrip(ComicItem comic, Direction direction) {
+    private ComicNavigationResult boundaryStrip(Comic comic, Direction direction) {
         try {
             ComicIdentifier identifier = ComicIdentifier.from(comic);
 
             // Get the date based on direction
             Optional<LocalDate> dateOpt = direction == Direction.FORWARD
-                    ? storageFacade.getOldestDateWithComic(identifier)
-                    : storageFacade.getNewestDateWithComic(identifier);
+                    ? storageFacade.getOldestStripDate(identifier)
+                    : storageFacade.getNewestStripDate(identifier);
 
             return dateOpt
-                    .flatMap(date -> storageFacade.getComicStripInfo(identifier, date)
+                    .flatMap(date -> storageFacade.getStripInfo(identifier, date)
                             .map(image -> {
-                                LocalDate nearestPrev = storageFacade.getPreviousDateWithComic(identifier, date)
+                                LocalDate nearestPrev = storageFacade.getPreviousStripDate(identifier, date)
                                         .orElse(null);
-                                LocalDate nearestNext = storageFacade.getNextDateWithComic(identifier, date)
+                                LocalDate nearestNext = storageFacade.getNextStripDate(identifier, date)
                                         .orElse(null);
                                 return ComicNavigationResult.found(image, nearestPrev, nearestNext);
                             }))

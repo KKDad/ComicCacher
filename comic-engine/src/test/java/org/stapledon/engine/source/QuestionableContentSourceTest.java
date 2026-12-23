@@ -9,7 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.downloader.QuestionableContentDownloaderStrategy;
 
 @ExtendWith(MockitoExtension.class)
@@ -24,7 +24,7 @@ class QuestionableContentSourceTest {
 
         assertThat(source.catalog().orElseThrow().fetch())
                 .containsExactly(new SourceCatalogEntry("questionablecontent", "Questionable Content", "Jeph Jacques", null, null));
-        ComicItem comic = ComicItem.builder().id(42).name("Questionable Content").source("questionablecontent").build();
+        Comic comic = Comic.builder().id(42).name("Questionable Content").source("questionablecontent").build();
         assertThat(source.startDetector().orElseThrow().detect(comic)).contains(StartInfo.ofStripNumber(79));
     }
 }

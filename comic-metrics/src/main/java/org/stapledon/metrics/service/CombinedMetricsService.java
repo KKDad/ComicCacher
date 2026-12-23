@@ -27,7 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 @ToString
 @Service
 @RequiredArgsConstructor
-public class MetricsUpdateService {
+public class CombinedMetricsService {
 
     private final AccessMetricsCollector accessMetricsCollector;
     private final StorageMetricsCollector storageMetricsUpdater;
@@ -148,7 +148,7 @@ public class MetricsUpdateService {
                     .comicName(comicName).accessCount(metric.getAccessCount()).lastAccess(metric.getLastAccess())
                     .totalAccessTimeMs(metric.getTotalAccessTimeMs())
                     .cacheHits(metric.getCacheHits()).cacheMisses(metric.getCacheMisses()).build();
-            result.merge(directoryKey(comicName), keyed, MetricsUpdateService::mergeAccess);
+            result.merge(directoryKey(comicName), keyed, CombinedMetricsService::mergeAccess);
         });
         return result;
     }

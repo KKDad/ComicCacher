@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 
 /**
  * Health check that every batch job has a scheduler. A job switched off in configuration has neither bean, so it isn't reported.
@@ -28,8 +28,8 @@ public class SchedulerHealthCheck implements HealthIndicator {
     /**
      * Compares the job beans with the scheduler beans. Spring passes empty lists when every job is switched off.
      */
-    public SchedulerHealthCheck(List<Job> jobs, List<DailyJobScheduler> schedulers) {
-        this.scheduledJobs = schedulers.stream().map(DailyJobScheduler::getJobName).collect(Collectors.toCollection(TreeSet::new));
+    public SchedulerHealthCheck(List<Job> jobs, List<CronJobScheduler> schedulers) {
+        this.scheduledJobs = schedulers.stream().map(CronJobScheduler::getJobName).collect(Collectors.toCollection(TreeSet::new));
         this.unscheduledJobs = jobs.stream().map(Job::getName).filter(job -> !scheduledJobs.contains(job)).collect(Collectors.toCollection(TreeSet::new));
     }
 

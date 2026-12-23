@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
 import org.stapledon.common.config.CacheProperties;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.util.GsonUtils;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.downloader.IndexedComicDownloaderStrategy;
@@ -41,7 +41,7 @@ abstract class SourceServiceTestBase {
 
     final StubSource daily = new StubSource("daily");
     final StubSource numbered = new StubSource("numbered", mock(IndexedComicDownloaderStrategy.class));
-    final Map<Integer, ComicItem> stored = new ConcurrentHashMap<>();
+    final Map<Integer, Comic> stored = new ConcurrentHashMap<>();
     /** An edit by someone else, landing after the service read the comic and before its own update. */
     Runnable duringTheNextUpdate = () -> { };
     ComicRecordService comics;
@@ -60,13 +60,13 @@ abstract class SourceServiceTestBase {
         when(comics.getAllComics()).thenAnswer(_ -> new ArrayList<>(stored.values()));
         when(comics.getComic(anyInt())).thenAnswer(inv -> Optional.ofNullable(stored.get(inv.<Integer>getArgument(0))));
         when(comics.createComic(any())).thenAnswer(inv -> {
-            ComicItem comic = inv.<ComicItem>getArgument(0).toBuilder().id(stored.size() + 1).build();
+            Comic comic = inv.<Comic>getArgument(0).toBuilder().id(stored.size() + 1).build();
             stored.put(comic.getId(), comic);
             return Optional.of(comic);
         });
         when(comics.updateComic(anyInt(), any())).thenAnswer(inv -> {
             duringTheNextUpdate.run();
-            UnaryOperator<ComicItem> change = inv.getArgument(1);
+            UnaryOperator<Comic> change = inv.getArgument(1);
             return Optional.ofNullable(stored.computeIfPresent(inv.getArgument(0), (_, current) -> change.apply(current)));
         });
 

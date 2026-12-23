@@ -60,7 +60,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     private final StripNumberIndexService stripNumberIndexService;
 
     @Override
-    public SaveResult saveComicStripWithResult(@lombok.NonNull ComicIdentifier comic,
+    public SaveResult saveStrip(@lombok.NonNull ComicIdentifier comic,
                                                @lombok.NonNull LocalDate date,
                                                @lombok.NonNull ComicSaveData data) {
 
@@ -200,10 +200,10 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     }
 
     @Override
-    public Optional<ImageDto> getComicStrip(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
+    public Optional<ImageDto> getStrip(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
 
         // Check if the image exists in cache
-        if (!comicStripExists(comic, date)) {
+        if (!stripExists(comic, date)) {
             return Optional.empty();
         }
 
@@ -230,7 +230,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     }
 
     @Override
-    public Optional<ImageDto> getComicStripInfo(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
+    public Optional<ImageDto> getStripInfo(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
         File file = stripFile(comic, date);
 
         long start = System.nanoTime();
@@ -304,24 +304,24 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     }
 
     @Override
-    public Optional<LocalDate> getNextDateWithComic(@lombok.NonNull ComicIdentifier comic,
+    public Optional<LocalDate> getNextStripDate(@lombok.NonNull ComicIdentifier comic,
                                                      @lombok.NonNull LocalDate fromDate) {
         return comicIndexService.getNextDate(comic.getId(), comic.getName(), fromDate);
     }
 
     @Override
-    public Optional<LocalDate> getPreviousDateWithComic(@lombok.NonNull ComicIdentifier comic,
+    public Optional<LocalDate> getPreviousStripDate(@lombok.NonNull ComicIdentifier comic,
                                                          @lombok.NonNull LocalDate fromDate) {
         return comicIndexService.getPreviousDate(comic.getId(), comic.getName(), fromDate);
     }
 
     @Override
-    public Optional<LocalDate> getNewestDateWithComic(@lombok.NonNull ComicIdentifier comic) {
+    public Optional<LocalDate> getNewestStripDate(@lombok.NonNull ComicIdentifier comic) {
         return comicIndexService.getNewestDate(comic.getId(), comic.getName());
     }
 
     @Override
-    public Optional<LocalDate> getOldestDateWithComic(@lombok.NonNull ComicIdentifier comic) {
+    public Optional<LocalDate> getOldestStripDate(@lombok.NonNull ComicIdentifier comic) {
         return comicIndexService.getOldestDate(comic.getId(), comic.getName());
     }
 
@@ -331,7 +331,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     }
 
     @Override
-    public boolean comicStripExists(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
+    public boolean stripExists(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
 
         String yearPath = date.format(DateTimeFormatter.ofPattern("yyyy"));
         String filename = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));

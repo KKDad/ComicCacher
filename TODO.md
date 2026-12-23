@@ -47,12 +47,6 @@
 - Could be webhook, email, or in-app notification
 - Priority: Low
 
-## Rename backend class and function names
-
-- Agreed renames: `downloadComic*` and `updateComicsForDate` become `downloadStrip*`; the storage facade's `saveComicStripWithResult`, `get*DateWithComic`, `comicStripExists` and `getComicStrip` say "strip"; `ComicRetrievalJobConfig` becomes `ComicDownloadJobConfig`, `DailyJobScheduler` `CronJobScheduler`, `MetricsUpdateService` `CombinedMetricsService` and `ComicItem` `Comic`
-- Renames must not change persisted JSON field names, Spring Batch job names or config property keys without a migration
-- Priority: Low
-
 ## Renaming a comic hides its strips
 
 - A comic's folder is named after it, so a renamed comic looks in a new, empty folder. Its strips stay in the old one, and renaming it back brings them back

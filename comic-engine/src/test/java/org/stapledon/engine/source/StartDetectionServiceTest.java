@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.downloader.RateLimitedException;
@@ -41,7 +41,7 @@ class StartDetectionServiceTest extends SourceServiceTestBase {
 
     @Test
     void detectionNeverOverwritesAnAdminsStart() {
-        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one")
+        stored.put(1, Comic.builder().id(1).name("One").source("daily").sourceIdentifier("one")
                 .sourceStartDate(LocalDate.of(2010, 1, 1)).startSource(StartSource.MANUAL).build());
         listInCatalog("one", "One", null);
         refreshes.refresh("daily");
@@ -56,7 +56,7 @@ class StartDetectionServiceTest extends SourceServiceTestBase {
 
     @Test
     void anAdminsStartSetDuringDetectionWins() {
-        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
+        stored.put(1, Comic.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
         daily.starts.put("one", StartInfo.ofDate(LocalDate.of(2005, 5, 5)));
         duringTheNextUpdate = () -> stored.computeIfPresent(1, (_, current) -> current.toBuilder()
                 .sourceStartDate(LocalDate.of(2010, 1, 1)).startSource(StartSource.MANUAL).build());
@@ -69,7 +69,7 @@ class StartDetectionServiceTest extends SourceServiceTestBase {
 
     @Test
     void detectionDoesNotBringBackADeletedComic() {
-        ComicItem comic = ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build();
+        Comic comic = Comic.builder().id(1).name("One").source("daily").sourceIdentifier("one").build();
         daily.starts.put("one", StartInfo.ofDate(LocalDate.of(2005, 5, 5)));
 
         assertThat(starts.detectStart(comic)).isEqualTo(DetectionOutcome.RECORDED);
@@ -95,13 +95,13 @@ class StartDetectionServiceTest extends SourceServiceTestBase {
         when(failing.detect(any())).thenThrow(failure);
         StartDetectionService failingService = servedBy(failing);
 
-        assertThat(failingService.detectStart(ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build())).isEqualTo(expected);
+        assertThat(failingService.detectStart(Comic.builder().id(1).name("One").source("daily").sourceIdentifier("one").build())).isEqualTo(expected);
     }
 
     @Test
     void detectMissingStartsIsLimitedPerSource() {
         for (int i = 1; i <= 3; i++) {
-            stored.put(i, ComicItem.builder().id(i).name("C" + i).source("daily").sourceIdentifier("c" + i).build());
+            stored.put(i, Comic.builder().id(i).name("C" + i).source("daily").sourceIdentifier("c" + i).build());
             daily.starts.put("c" + i, StartInfo.ofDate(LocalDate.of(2000, 1, i)));
         }
 
@@ -114,8 +114,8 @@ class StartDetectionServiceTest extends SourceServiceTestBase {
         StartDetector limited = mock(StartDetector.class);
         when(limited.detect(any())).thenThrow(new RateLimitedException("https://daily.example/one", Optional.empty()));
         StartDetectionService limitedService = servedBy(limited);
-        stored.put(1, ComicItem.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
-        stored.put(2, ComicItem.builder().id(2).name("Two").source("daily").sourceIdentifier("two").build());
+        stored.put(1, Comic.builder().id(1).name("One").source("daily").sourceIdentifier("one").build());
+        stored.put(2, Comic.builder().id(2).name("Two").source("daily").sourceIdentifier("two").build());
 
         assertThat(limitedService.detectMissingStarts(5)).isZero();
 
@@ -128,7 +128,7 @@ class StartDetectionServiceTest extends SourceServiceTestBase {
         when(blocked.detect(any())).thenThrow(new HttpStatusException("HTTP error fetching URL", 403, "https://daily.example/one"));
         StartDetectionService blockedService = servedBy(blocked);
         for (int i = 1; i <= 5; i++) {
-            stored.put(i, ComicItem.builder().id(i).name("C" + i).source("daily").sourceIdentifier("c" + i).build());
+            stored.put(i, Comic.builder().id(i).name("C" + i).source("daily").sourceIdentifier("c" + i).build());
         }
 
         assertThat(blockedService.detectStart(stored.get(1))).isEqualTo(DetectionOutcome.BLOCKED);

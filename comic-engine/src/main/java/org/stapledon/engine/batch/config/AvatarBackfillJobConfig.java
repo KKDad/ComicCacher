@@ -19,7 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.management.ComicAvatarService;
 
 /**
@@ -47,11 +47,11 @@ public class AvatarBackfillJobConfig {
      * Scheduler for AvatarBackfillJob - runs at configured cron time.
      */
     @Bean
-    public DailyJobScheduler avatarBackfillJobScheduler(
+    public CronJobScheduler avatarBackfillJobScheduler(
             @Qualifier("avatarBackfillJob") Job avatarBackfillJob,
             JobOperator jobOperator,
             BatchExecutionHistory history) {
-        return new DailyJobScheduler(avatarBackfillJob, cronExpression, timezone, jobOperator, history, "Downloads missing avatar images for comics with a configured source");
+        return new CronJobScheduler(avatarBackfillJob, cronExpression, timezone, jobOperator, history, "Downloads missing avatar images for comics with a configured source");
     }
 
     /**

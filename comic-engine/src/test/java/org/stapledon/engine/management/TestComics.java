@@ -8,8 +8,8 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
-import org.stapledon.common.dto.ComicItem;
 
 /**
  * What the tests on a real {@link ComicRecordService} start from.
@@ -22,13 +22,13 @@ final class TestComics {
     private TestComics() {
     }
 
-    static ComicItem comic() {
-        return ComicItem.builder().id(1).name("Test Comic").author("Test Author").description("Test Description")
+    static Comic comic() {
+        return Comic.builder().id(1).name("Test Comic").author("Test Author").description("Test Description")
                 .newest(LocalDate.now().minusDays(1)).oldest(LocalDate.now().minusDays(30))
                 .enabled(true).avatarAvailable(true).source("gocomics").sourceIdentifier("testcomic").build();
     }
 
-    static ComicConfig config(ComicItem comic) {
+    static ComicConfig config(Comic comic) {
         ComicConfig config = new ComicConfig();
         config.setItems(new ConcurrentHashMap<>(Map.of(comic.getId(), comic)));
         return config;

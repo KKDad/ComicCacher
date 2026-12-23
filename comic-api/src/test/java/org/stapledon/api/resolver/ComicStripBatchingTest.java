@@ -19,7 +19,7 @@ import org.springframework.graphql.execution.GraphQlSource;
 import org.springframework.graphql.support.DefaultExecutionGraphQlRequest;
 import org.stapledon.api.config.GraphQlScalarConfig;
 import org.stapledon.api.resolver.dataloader.ComicDataLoaderRegistrar;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicNavigationResult;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.StripLoaderKey;
@@ -49,8 +49,8 @@ class ComicStripBatchingTest {
 
     @Test
     void theReadersCalendarLoadsAllItsDatesInOneCall() throws IOException {
-        when(comicRecords.getComic(1)).thenReturn(Optional.of(ComicItem.builder().id(1).name("Test Comic").enabled(true).build()));
-        when(stripQueries.getComicStripsWithNavigation(any())).thenAnswer(invocation -> invocation.<Set<StripLoaderKey>>getArgument(0).stream()
+        when(comicRecords.getComic(1)).thenReturn(Optional.of(Comic.builder().id(1).name("Test Comic").enabled(true).build()));
+        when(stripQueries.getStripsWithNavigation(any())).thenAnswer(invocation -> invocation.<Set<StripLoaderKey>>getArgument(0).stream()
                 .collect(Collectors.toMap(Function.identity(), key -> strip(((DateStripKey) key).date()))));
 
         ExecutionGraphQlResponse response = execute("""
@@ -65,7 +65,7 @@ class ComicStripBatchingTest {
                 "early", List.of(Map.of("date", "2026-03-01", "available", true), Map.of("date", "2026-03-02", "available", false)),
                 "late", List.of(Map.of("date", "2026-03-03", "available", true), Map.of("date", "2026-03-02", "available", false),
                         Map.of("date", "2026-03-03", "available", true)))));
-        verify(stripQueries).getComicStripsWithNavigation(Set.of(key(DAY), key(DAY.plusDays(1)), key(DAY.plusDays(2))));
+        verify(stripQueries).getStripsWithNavigation(Set.of(key(DAY), key(DAY.plusDays(1)), key(DAY.plusDays(2))));
         verifyNoMoreInteractions(stripQueries);
     }
 

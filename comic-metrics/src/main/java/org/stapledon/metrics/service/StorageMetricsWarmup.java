@@ -12,7 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Runs the first storage metrics scan in the background once the application is ready, so the first metrics request doesn't wait
- * for it. On the NFS cache the scan takes the better part of a minute; until it finishes, {@link MetricsUpdateService} serves the
+ * for it. On the NFS cache the scan takes the better part of a minute; until it finishes, {@link CombinedMetricsService} serves the
  * latest daily snapshot.
  *
  * <p>

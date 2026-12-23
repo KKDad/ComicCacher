@@ -284,7 +284,7 @@ Derived fields (computed, not persisted): `averageAccessTime` = `totalAccessTime
 
 ## 6. metrics-history/{yyyy-MM-dd}.json
 
-Daily snapshots of combined metrics. `MetricsArchiveJob` builds combined metrics on demand (`MetricsUpdateService.buildCombinedMetrics()`, from a storage scan plus `access-metrics.json`) and `MetricsArchiver` writes them under the previous day's date. Archives older than `comics.metrics.history-retention-days` (default 90) are deleted after each successful run. Combined metrics are never persisted anywhere else. `combined-metrics.json`, `last_errors.json` and `stats.json` left in the cache by older versions are unused and safe to delete; `utils/verify-json-files.sh` flags them.
+Daily snapshots of combined metrics. `MetricsArchiveJob` builds combined metrics on demand (`CombinedMetricsService.buildCombinedMetrics()`, from a storage scan plus `access-metrics.json`) and `MetricsArchiver` writes them under the previous day's date. Archives older than `comics.metrics.history-retention-days` (default 90) are deleted after each successful run. Combined metrics are never persisted anywhere else. `combined-metrics.json`, `last_errors.json` and `stats.json` left in the cache by older versions are unused and safe to delete; `utils/verify-json-files.sh` flags them.
 
 **DTO:** `CombinedMetricsData` (`comic-metrics`)
 

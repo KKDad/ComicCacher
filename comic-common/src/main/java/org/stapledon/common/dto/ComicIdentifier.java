@@ -12,9 +12,9 @@ package org.stapledon.common.dto;
 public record ComicIdentifier(int id, String name) {
 
     /**
-     * Creates a ComicIdentifier from a ComicItem.
+     * Creates a ComicIdentifier from a Comic.
      */
-    public static ComicIdentifier from(ComicItem comic) {
+    public static ComicIdentifier from(Comic comic) {
         return new ComicIdentifier(comic.getId(), comic.getName());
     }
 

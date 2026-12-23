@@ -23,9 +23,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ComicStorageFacade;
@@ -40,7 +40,7 @@ class ComicRecordServiceTest {
     private ComicConfigurationService configFacade;
 
     private ComicRecordService service;
-    private ComicItem testComic;
+    private Comic testComic;
 
     @BeforeEach
     void setUp() {
@@ -54,7 +54,7 @@ class ComicRecordServiceTest {
     @Test
     void shouldGetAllComics() {
         // Act
-        List<ComicItem> comics = service.getAllComics();
+        List<Comic> comics = service.getAllComics();
 
         // Assert
         assertThat(comics.size()).isEqualTo(1);
@@ -65,20 +65,20 @@ class ComicRecordServiceTest {
     void shouldGetAllComicsWithNullNames() {
         // Arrange - Create a comic config with null name comic
         ComicConfig comicConfig = new ComicConfig();
-        Map<Integer, ComicItem> items = new ConcurrentHashMap<>();
+        Map<Integer, Comic> items = new ConcurrentHashMap<>();
 
         // Normal comic
-        ComicItem normalComic = ComicItem.builder().id(1).name("B Comic") // B will sort after A but before C
+        Comic normalComic = Comic.builder().id(1).name("B Comic") // B will sort after A but before C
                 .build();
 
         // Comic with null name
-        ComicItem nullNameComic = ComicItem.builder().id(2).name(null).build();
+        Comic nullNameComic = Comic.builder().id(2).name(null).build();
 
         // Another normal comic
-        ComicItem anotherComic = ComicItem.builder().id(3).name("C Comic").build();
+        Comic anotherComic = Comic.builder().id(3).name("C Comic").build();
 
         // Yet another normal comic
-        ComicItem yetAnotherComic = ComicItem.builder().id(4).name("A Comic").build();
+        Comic yetAnotherComic = Comic.builder().id(4).name("A Comic").build();
 
         // Add comics to the map
         items.put(normalComic.getId(), normalComic);
@@ -93,7 +93,7 @@ class ComicRecordServiceTest {
         ComicRecordService testService = new ComicRecordService(storageFacade, configFacade, NO_CACHE);
 
         // Act
-        List<ComicItem> comics = testService.getAllComics();
+        List<Comic> comics = testService.getAllComics();
 
         // Assert
         assertThat(comics.size()).isEqualTo(4);
@@ -107,7 +107,7 @@ class ComicRecordServiceTest {
     @Test
     void shouldGetComicById() {
         // Act
-        Optional<ComicItem> comic = service.getComic(1);
+        Optional<Comic> comic = service.getComic(1);
 
         // Assert
         assertThat(comic.isPresent()).isTrue();
@@ -117,20 +117,20 @@ class ComicRecordServiceTest {
     @Test
     void shouldReturnEmptyWhenComicNotFound() {
         // Act
-        Optional<ComicItem> comic = service.getComic(999);
+        Optional<Comic> comic = service.getComic(999);
 
         // Assert
         assertThat(comic.isPresent()).isFalse();
     }
 
     @Test
-    void shouldHandleComicItemWithNullName() {
+    void shouldHandleComicWithNullName() {
         // Arrange - create comic with null name
-        ComicItem nullNameComic = ComicItem.builder().id(123).name(null).build();
+        Comic nullNameComic = Comic.builder().id(123).name(null).build();
 
         // Add to comic config
         ComicConfig comicConfig = new ComicConfig();
-        Map<Integer, ComicItem> items = new ConcurrentHashMap<>();
+        Map<Integer, Comic> items = new ConcurrentHashMap<>();
         items.put(nullNameComic.getId(), nullNameComic);
         comicConfig.setItems(items);
 
@@ -147,10 +147,10 @@ class ComicRecordServiceTest {
     @Test
     void shouldCreateComic() {
         // Arrange
-        ComicItem newComic = ComicItem.builder().id(2).name("New Comic").build();
+        Comic newComic = Comic.builder().id(2).name("New Comic").build();
 
         // Act
-        Optional<ComicItem> created = service.createComic(newComic);
+        Optional<Comic> created = service.createComic(newComic);
 
         // Assert
         assertThat(created.isPresent()).isTrue();
@@ -161,7 +161,7 @@ class ComicRecordServiceTest {
     @Test
     void shouldNotCreateComicIfAlreadyExists() {
         // Act
-        Optional<ComicItem> created = service.createComic(testComic);
+        Optional<Comic> created = service.createComic(testComic);
 
         // Assert
         assertThat(created.isPresent()).isFalse();
@@ -170,8 +170,8 @@ class ComicRecordServiceTest {
 
     @Test
     void createComicAssignsTheNextId() {
-        ComicItem first = service.createComic(ComicItem.builder().name("New One").build()).orElseThrow();
-        ComicItem second = service.createComic(ComicItem.builder().name("New Two").build()).orElseThrow();
+        Comic first = service.createComic(Comic.builder().name("New One").build()).orElseThrow();
+        Comic second = service.createComic(Comic.builder().name("New Two").build()).orElseThrow();
 
         assertThat(first.getId()).isEqualTo(2);
         assertThat(second.getId()).isEqualTo(3);
@@ -180,7 +180,7 @@ class ComicRecordServiceTest {
 
     @Test
     void createComicRefusesATakenExplicitId() {
-        assertThat(service.createComic(ComicItem.builder().id(1).name("Clash").build())).isEmpty();
+        assertThat(service.createComic(Comic.builder().id(1).name("Clash").build())).isEmpty();
     }
 
     @Test
@@ -189,7 +189,7 @@ class ComicRecordServiceTest {
         Set<Integer> ids = ConcurrentHashMap.newKeySet();
         Runnable creator = () -> {
             for (int i = 0; i < perThread; i++) {
-                service.createComic(ComicItem.builder().name(Thread.currentThread().getName() + i).build()).ifPresent(c -> ids.add(c.getId()));
+                service.createComic(Comic.builder().name(Thread.currentThread().getName() + i).build()).ifPresent(c -> ids.add(c.getId()));
             }
         };
         Thread a = new Thread(creator, "a");
@@ -206,10 +206,10 @@ class ComicRecordServiceTest {
     @Test
     void shouldUpdateComic() {
         // Arrange
-        ComicItem updatedComic = ComicItem.builder().id(1).name("Updated Comic").build();
+        Comic updatedComic = Comic.builder().id(1).name("Updated Comic").build();
 
         // Act
-        Optional<ComicItem> updated = service.updateComic(1, _ -> updatedComic);
+        Optional<Comic> updated = service.updateComic(1, _ -> updatedComic);
 
         // Assert
         assertThat(updated.isPresent()).isTrue();
@@ -225,7 +225,7 @@ class ComicRecordServiceTest {
         service.updateComic(1, current -> current.toBuilder().author("First").build());
         service.updateComic(1, current -> current.toBuilder().description("Second").build());
 
-        ComicItem saved = service.getComic(1).orElseThrow();
+        Comic saved = service.getComic(1).orElseThrow();
         assertThat(saved.getAuthor()).isEqualTo("First");
         assertThat(saved.getDescription()).isEqualTo("Second");
         assertThat(service.updateComic(999, current -> current)).isEmpty();
@@ -279,7 +279,7 @@ class ComicRecordServiceTest {
         assertThat(cacheManager.getCache("comicMetadata").get("allComics")).isNull();
 
         cacheManager.getCache("comicMetadata").put("allComics", List.of());
-        cached.createComic(ComicItem.builder().name("Another").build());
+        cached.createComic(Comic.builder().name("Another").build());
         assertThat(cacheManager.getCache("comicMetadata").get("allComics")).isNull();
 
         cacheManager.getCache("comicMetadata").put("allComics", List.of());
@@ -291,13 +291,13 @@ class ComicRecordServiceTest {
 
     @Test
     void aStoredStripOlderThanTheStartDateCorrectsIt() {
-        ComicItem wrong = testComic.toBuilder()
+        Comic wrong = testComic.toBuilder()
                 .oldest(LocalDate.of(2020, 1, 1))
                 .sourceStartDate(LocalDate.of(2021, 6, 1))
                 .startSource(StartSource.MANUAL)
                 .build();
 
-        ComicItem saved = service.updateComic(1, _ -> wrong).orElseThrow();
+        Comic saved = service.updateComic(1, _ -> wrong).orElseThrow();
 
         assertThat(saved.getSourceStartDate()).isEqualTo(LocalDate.of(2020, 1, 1));
         assertThat(saved.getStartSource()).isEqualTo(StartSource.MANUAL);
@@ -305,7 +305,7 @@ class ComicRecordServiceTest {
 
     @Test
     void aStartDateBeforeEveryStoredStripIsKept() {
-        ComicItem fine = testComic.toBuilder().sourceStartDate(LocalDate.of(1990, 1, 1)).build();
+        Comic fine = testComic.toBuilder().sourceStartDate(LocalDate.of(1990, 1, 1)).build();
 
         assertThat(service.updateComic(1, _ -> fine).orElseThrow().getSourceStartDate()).isEqualTo(LocalDate.of(1990, 1, 1));
     }
@@ -313,7 +313,7 @@ class ComicRecordServiceTest {
     @Test
     void refreshComicListKeepsNewDatesInMemoryWithoutRewritingTheConfig() {
         LocalDate newest = LocalDate.now().plusDays(1);
-        when(storageFacade.getNewestDateWithComic(ComicIdentifier.from(testComic))).thenReturn(Optional.of(newest));
+        when(storageFacade.getNewestStripDate(ComicIdentifier.from(testComic))).thenReturn(Optional.of(newest));
 
         service.refreshComicList();
 

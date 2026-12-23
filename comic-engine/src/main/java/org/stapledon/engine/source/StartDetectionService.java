@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.downloader.DownloadFailure;
 import org.stapledon.engine.downloader.DownloaderConstants;
@@ -47,7 +47,7 @@ public class StartDetectionService {
     /**
      * Where the source says a configured comic starts, when known: from its catalog entry or a past detection.
      */
-    public Optional<StartInfo> reportedStart(ComicItem comic) {
+    public Optional<StartInfo> reportedStart(Comic comic) {
         return sources.find(comic.getSource())
                 .flatMap(source -> repository.find(source.id()).map(c -> c.getEntries().get(source.identifierFor(comic))))
                 .filter(entry -> entry.getStartDate() != null || entry.getStartStripNumber() != null)
@@ -65,7 +65,7 @@ public class StartDetectionService {
      * Queues start detection for a configured comic. Returns false when the comic doesn't exist, its source can't detect starts, or the queue is full.
      */
     public boolean requestStartDetection(int comicId) {
-        Optional<ComicItem> comic = comics.getComic(comicId);
+        Optional<Comic> comic = comics.getComic(comicId);
         if (comic.isEmpty() || sources.find(comic.get().getSource()).flatMap(ComicSource::startDetector).isEmpty()) {
             return false;
         }
@@ -93,7 +93,7 @@ public class StartDetectionService {
     /**
      * Asks the comic's source where it starts, records the answer on its catalog entry, and saves it on the comic unless an admin set the start.
      */
-    public DetectionOutcome detectStart(ComicItem comic) {
+    public DetectionOutcome detectStart(Comic comic) {
         Optional<ComicSource> source = sources.find(comic.getSource());
         Optional<StartDetector> detector = source.flatMap(ComicSource::startDetector);
         if (detector.isEmpty()) {
@@ -107,7 +107,7 @@ public class StartDetectionService {
             }
             repository.recordStart(source.get().id(), source.get().identifierFor(comic), start.get());
             // An admin may have set the start, or deleted the comic, while the source was asked
-            Optional<ComicItem> saved = comics.updateComic(comic.getId(),
+            Optional<Comic> saved = comics.updateComic(comic.getId(),
                     current -> current.getStartSource() == StartSource.MANUAL ? current : withDetectedStart(current, start.get()));
             if (saved.isEmpty() || saved.get().getStartSource() == StartSource.MANUAL) {
                 log.info("Start of {} at {}: {} ({})", comic.getName(), source.get().displayName(), describe(start.get()),
@@ -144,12 +144,12 @@ public class StartDetectionService {
             if (source.startDetector().isEmpty()) {
                 continue;
             }
-            List<ComicItem> missing = source.comicsIn(comics.getAllComics()).stream()
+            List<Comic> missing = source.comicsIn(comics.getAllComics()).stream()
                     .filter(comic -> comic.getStartSource() == null && (source.indexed() ? comic.getFirstStripNumber() == null : comic.getSourceStartDate() == null))
                     .limit(limit)
                     .toList();
             int blockedInARow = 0;
-            for (ComicItem comic : missing) {
+            for (Comic comic : missing) {
                 DetectionOutcome outcome = detectStart(comic);
                 blockedInARow = outcome == DetectionOutcome.BLOCKED ? blockedInARow + 1 : 0;
                 if (outcome == DetectionOutcome.APPLIED) {
@@ -171,7 +171,7 @@ public class StartDetectionService {
      */
     void applyCatalogStarts(ComicSource source) {
         Map<String, Entry> entries = repository.find(source.id()).map(SourceEntries::getEntries).orElse(Map.of());
-        for (ComicItem comic : source.comicsIn(comics.getAllComics())) {
+        for (Comic comic : source.comicsIn(comics.getAllComics())) {
             Entry entry = entries.get(source.identifierFor(comic));
             if (entry != null && entry.getStartDate() != null && lacksStart(comic) && !source.indexed()) {
                 comics.updateComic(comic.getId(), current -> lacksStart(current) ? withDetectedStart(current, StartInfo.ofDate(entry.getStartDate())) : current);
@@ -179,11 +179,11 @@ public class StartDetectionService {
         }
     }
 
-    private static boolean lacksStart(ComicItem comic) {
+    private static boolean lacksStart(Comic comic) {
         return comic.getStartSource() == null && comic.getSourceStartDate() == null;
     }
 
-    private static ComicItem withDetectedStart(ComicItem comic, StartInfo start) {
+    private static Comic withDetectedStart(Comic comic, StartInfo start) {
         LocalDate date = Optional.ofNullable(start.date()).orElse(comic.getSourceStartDate());
         Integer stripNumber = Optional.ofNullable(start.stripNumber()).orElse(comic.getFirstStripNumber());
         boolean unchanged = Objects.equals(date, comic.getSourceStartDate()) && Objects.equals(stripNumber, comic.getFirstStripNumber());

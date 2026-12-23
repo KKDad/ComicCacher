@@ -7,7 +7,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Sets where a {@link DailyJobScheduler} bean's startup makeup run goes relative to the others. {@link StartupJobRunner} runs the makeup
+ * Sets where a {@link CronJobScheduler} bean's startup makeup run goes relative to the others. {@link StartupJobRunner} runs the makeup
  * checks lightest first; a scheduler without this annotation weighs {@link #DEFAULT}, and equal weights keep their bean registration order.
  * Put it on the scheduler's {@code @Bean} method.
  * <p>

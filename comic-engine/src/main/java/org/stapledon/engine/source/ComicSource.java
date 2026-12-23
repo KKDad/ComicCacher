@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.downloader.ComicDownloaderStrategy;
 import org.stapledon.engine.downloader.IndexedComicDownloaderStrategy;
 
@@ -41,16 +41,16 @@ public interface ComicSource {
      * The identifier the downloader uses for {@code comic}: its {@code sourceIdentifier}, or the fallback the downloader derives from its name. Used to
      * match configured comics to catalog entries.
      */
-    String identifierFor(ComicItem comic);
+    String identifierFor(Comic comic);
 
     /** The comics in {@code comics} that come from this source. */
-    default List<ComicItem> comicsIn(List<ComicItem> comics) {
+    default List<Comic> comicsIn(List<Comic> comics) {
         return comics.stream().filter(comic -> id().equals(comic.getSource())).toList();
     }
 
     /** The comics in {@code comics} that come from this source, by {@link #identifierFor identifier}. The first one wins when two share an identifier. */
-    default Map<String, ComicItem> comicsByIdentifier(List<ComicItem> comics) {
-        Map<String, ComicItem> byIdentifier = new HashMap<>();
+    default Map<String, Comic> comicsByIdentifier(List<Comic> comics) {
+        Map<String, Comic> byIdentifier = new HashMap<>();
         comicsIn(comics).forEach(comic -> byIdentifier.putIfAbsent(identifierFor(comic), comic));
         return byIdentifier;
     }

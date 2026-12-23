@@ -39,21 +39,21 @@ import java.util.function.ToIntFunction;
 @ConditionalOnProperty(name = "batch.startup-catch-up.enabled", havingValue = "true", matchIfMissing = true)
 public class StartupJobRunner {
 
-    private final Map<String, DailyJobScheduler> dailySchedulers;
+    private final Map<String, CronJobScheduler> cronSchedulers;
     private final ToIntFunction<String> weights;
     private final Executor executor;
 
     @Autowired
-    public StartupJobRunner(Map<String, DailyJobScheduler> dailySchedulers, ListableBeanFactory beanFactory) {
-        this(dailySchedulers, beanName -> catchUpWeight(beanFactory, beanName), task -> Thread.ofVirtual().name("startup-catch-up").start(task));
+    public StartupJobRunner(Map<String, CronJobScheduler> cronSchedulers, ListableBeanFactory beanFactory) {
+        this(cronSchedulers, beanName -> catchUpWeight(beanFactory, beanName), task -> Thread.ofVirtual().name("startup-catch-up").start(task));
     }
 
-    StartupJobRunner(Map<String, DailyJobScheduler> dailySchedulers, Executor executor) {
-        this(dailySchedulers, beanName -> CatchUpWeight.DEFAULT, executor);
+    StartupJobRunner(Map<String, CronJobScheduler> cronSchedulers, Executor executor) {
+        this(cronSchedulers, beanName -> CatchUpWeight.DEFAULT, executor);
     }
 
-    StartupJobRunner(Map<String, DailyJobScheduler> dailySchedulers, ToIntFunction<String> weights, Executor executor) {
-        this.dailySchedulers = dailySchedulers;
+    StartupJobRunner(Map<String, CronJobScheduler> cronSchedulers, ToIntFunction<String> weights, Executor executor) {
+        this.cronSchedulers = cronSchedulers;
         this.weights = weights;
         this.executor = executor;
     }
@@ -74,7 +74,7 @@ public class StartupJobRunner {
     @EventListener(ApplicationReadyEvent.class)
     @Order(100)
     public void onApplicationReady(ApplicationReadyEvent event) {
-        if (dailySchedulers == null || dailySchedulers.isEmpty()) {
+        if (cronSchedulers == null || cronSchedulers.isEmpty()) {
             log.info("No daily schedulers registered");
             return;
         }
@@ -84,10 +84,10 @@ public class StartupJobRunner {
 
     private void runMissedExecutions() {
         log.info("======== CHECKING FOR MISSED JOB EXECUTIONS ========");
-        log.info("Found {} daily scheduler(s) to check", dailySchedulers.size());
+        log.info("Found {} daily scheduler(s) to check", cronSchedulers.size());
 
         // Stable sort: equal weights keep their registration order
-        dailySchedulers.entrySet().stream()
+        cronSchedulers.entrySet().stream()
                 .sorted(Comparator.comparingInt(entry -> weights.applyAsInt(entry.getKey())))
                 .map(Map.Entry::getValue)
                 .forEach(scheduler -> {

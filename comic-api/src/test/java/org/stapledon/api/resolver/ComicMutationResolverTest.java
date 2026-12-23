@@ -23,7 +23,7 @@ import org.stapledon.api.dto.payload.MutationPayloads.UpdateComicPayload;
 import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.api.resolver.ComicMutationResolver.CreateComicInput;
 import org.stapledon.api.resolver.ComicMutationResolver.UpdateComicInput;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.ComicValidator;
@@ -50,7 +50,7 @@ class ComicMutationResolverTest {
     @InjectMocks
     private ComicMutationResolver resolver;
 
-    private final ComicItem testComic = ComicItem.builder().id(1).name("Test Comic").newest(LocalDate.of(2026, 3, 15)).oldest(LocalDate.of(2026, 2, 13)).enabled(true).build();
+    private final Comic testComic = Comic.builder().id(1).name("Test Comic").newest(LocalDate.of(2026, 3, 15)).oldest(LocalDate.of(2026, 2, 13)).enabled(true).build();
 
     private static CreateComicInput createInput(String name) {
         return new CreateComicInput(name, "Author", "About", null, null, "gocomics", "slug", List.of(DayOfWeek.SUNDAY), null, null, null);
@@ -63,15 +63,15 @@ class ComicMutationResolverTest {
     @Test
     void createComicPassesEveryInputField() {
         when(validator.validateNew(any())).thenReturn(List.of());
-        when(comicRecords.createComic(any())).thenAnswer(inv -> Optional.of(((ComicItem) inv.getArgument(0)).toBuilder().id(7).build()));
+        when(comicRecords.createComic(any())).thenAnswer(inv -> Optional.of(((Comic) inv.getArgument(0)).toBuilder().id(7).build()));
         CreateComicInput input = new CreateComicInput("Freefall", "Mark Stanley", "Space", false, false, "freefall", "freefall",
                 List.of(DayOfWeek.MONDAY, DayOfWeek.FRIDAY), 1, 4000, null);
 
         CreateComicPayload payload = resolver.createComic(input);
 
-        ArgumentCaptor<ComicItem> saved = ArgumentCaptor.forClass(ComicItem.class);
+        ArgumentCaptor<Comic> saved = ArgumentCaptor.forClass(Comic.class);
         verify(comicRecords).createComic(saved.capture());
-        ComicItem comic = saved.getValue();
+        Comic comic = saved.getValue();
         assertThat(comic.getId()).isZero();
         assertThat(comic.getName()).isEqualTo("Freefall");
         assertThat(comic.getAuthor()).isEqualTo("Mark Stanley");
@@ -93,7 +93,7 @@ class ComicMutationResolverTest {
         when(validator.validateNew(any())).thenReturn(List.of());
         when(comicRecords.createComic(any())).thenAnswer(inv -> Optional.of(inv.getArgument(0)));
 
-        ComicItem comic = resolver.createComic(createInput("New Comic")).comic();
+        Comic comic = resolver.createComic(createInput("New Comic")).comic();
 
         assertThat(comic.isEnabled()).isTrue();
         assertThat(comic.isActive()).isTrue();
@@ -114,8 +114,8 @@ class ComicMutationResolverTest {
         verify(comicRecords, never()).createComic(any());
     }
 
-    private void givenUpdatesApplyTo(ComicItem current) {
-        when(comicRecords.updateComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.<UnaryOperator<ComicItem>>getArgument(1).apply(current)));
+    private void givenUpdatesApplyTo(Comic current) {
+        when(comicRecords.updateComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.<UnaryOperator<Comic>>getArgument(1).apply(current)));
     }
 
     @ParameterizedTest
@@ -146,7 +146,7 @@ class ComicMutationResolverTest {
 
         UpdateComicPayload payload = resolver.updateComic(1, input);
 
-        ComicItem comic = payload.comic();
+        Comic comic = payload.comic();
         assertThat(comic.getAuthor()).isEqualTo("Kept");
         // Recorded by a download after the resolver first read the comic
         assertThat(comic.getNewest()).isEqualTo(LocalDate.of(2026, 9, 28));
@@ -164,7 +164,7 @@ class ComicMutationResolverTest {
         when(validator.validateUpdate(any(), any())).thenReturn(List.of());
         givenUpdatesApplyTo(testComic.toBuilder().startSource(StartSource.DETECTED).build());
 
-        ComicItem comic = resolver.updateComic(1, emptyUpdate()).comic();
+        Comic comic = resolver.updateComic(1, emptyUpdate()).comic();
 
         assertThat(comic.getStartSource()).isEqualTo(StartSource.DETECTED);
     }
