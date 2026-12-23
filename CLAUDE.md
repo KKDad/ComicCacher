@@ -16,7 +16,7 @@ ComicCacher downloads web comics every morning and serves them through Comics Hu
 | `comic-api` | GraphQL-first API, REST for images, JWT auth. Roles are USER, OPERATOR and ADMIN; nothing assigns OPERATOR, so admins are the operators |
 | `comic-hub` | Comics Hub, the web app. Login tokens stay in httpOnly cookies |
 
-Each module has its own `CLAUDE.md` with its coding standards, which **override this file**. It loads by itself when you work on files in that module. Before planning a change to a module you haven't opened yet, read its `CLAUDE.md` first.
+Each module has its own `CLAUDE.md` with its coding standards, which **override this file**. It loads by itself when you work on files in that module. The Java rules all backend modules share, in `.claude/rules/java.md`, load the same way with any `.java` file. Before planning a change to a module you haven't opened yet, read its `CLAUDE.md` first.
 
 ## Commands
 
@@ -93,6 +93,8 @@ Before building, deploying or changing a script, read [scripts.md](docs/developm
 | Image checks, duplicates, color detection | [image-validation.md](docs/design/image-validation.md) |
 | Adding or fixing a comic source | [downloader-strategies.md](docs/design/downloader-strategies.md), and [sources.md](docs/sources.md) for the supported sites |
 | The Sources page, catalogs, start dates | [source-catalog.md](docs/design/source-catalog.md) |
+| Comics Hub: tokens, cookies, prefetching, the reader's loading | [comic-hub-data.md](docs/design/comic-hub-data.md) |
+| Comics Hub: page shell, theme, images, overlays, error pages | [comic-hub-ui.md](docs/design/comic-hub-ui.md) |
 | Batch jobs and schedules | [batch-jobs.md](docs/design/batch-jobs.md), and [adding-batch-jobs.md](docs/design/adding-batch-jobs.md) for a new one |
 | Files on disk: layout, atomic writes, safe reads | [storage/overview.md](docs/storage/overview.md), then the page for the file in `docs/storage/` |
 | Setting up an instance, the first admin | [running.md](docs/running.md) |

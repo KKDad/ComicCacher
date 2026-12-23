@@ -1,6 +1,6 @@
 # Comic Common Coding Standards
 
-Shared types and contracts. Sits at the bottom of the dependency graph — every other backend module depends on this one. Defers to [@~/comic-api/CLAUDE.md](../comic-api/CLAUDE.md) for cross-cutting Java standards.
+Shared types and contracts. Sits at the bottom of the dependency graph — every other backend module depends on this one. The shared Java standards are in [java.md](../.claude/rules/java.md), which loads with any `.java` file.
 
 ## What Lives Here
 
@@ -32,15 +32,4 @@ This module is the foundation everything else builds on. Treat changes here as b
 ## Serialization
 
 - DTOs intended for JSON-on-disk MUST round-trip through `GsonUtils`. Test the round-trip.
-- Use `@SerializedName` if the JSON key differs from the field name.
-- Records (used for immutable values; see the Modern Java rules in comic-api/CLAUDE.md) need no adapter: Gson 2.10+ handles them natively.
-- Use the `@Qualifier("gsonWithLocalDate")` Gson bean for date-time serialization. Prefer `OffsetDateTimeAdapter` for new code; `LocalDateTimeAdapter` is for backward-compat reads only.
-
-## DTO Standard
-
-Use Lombok (`@Builder`, `@Getter`, `@Setter`, `@AllArgsConstructor`, `@NoArgsConstructor`) for mutable and Gson-persisted DTOs. Records are fine for immutable values, keys and results (see the Modern Java rules in comic-api/CLAUDE.md).
-
-## Time Handling
-
-- Storage / wire instants: `OffsetDateTime` or `Instant`. Never bare `LocalDateTime`.
-- Date-only values (comic dates, filter ranges): `LocalDate`.
+- Which types to use (Lombok or records, Gson adapters, `@SerializedName`) is in [java.md](../.claude/rules/java.md). Dates and times are in [time-handling.md](../docs/development/time-handling.md).

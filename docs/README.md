@@ -37,6 +37,8 @@ Architecture decisions, data flows, and internal patterns.
 | [@~/docs/design/batch-jobs.md](design/batch-jobs.md) | Scheduler framework, job configs, execution tracking |
 | [@~/docs/design/image-validation.md](design/image-validation.md) | 3-layer validation, dedup, and analysis pipeline |
 | [@~/docs/design/adding-batch-jobs.md](design/adding-batch-jobs.md) | Developer guide for new job creation |
+| [@~/docs/design/comic-hub-data.md](design/comic-hub-data.md) | Comics Hub: API calls, tokens and cookies, prefetching and streaming |
+| [@~/docs/design/comic-hub-ui.md](design/comic-hub-ui.md) | Comics Hub: layout, theme, images, z-index, error pages |
 
 ## Storage
 
