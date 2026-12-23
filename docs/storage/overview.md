@@ -25,6 +25,7 @@ ComicCacher uses a flat-file JSON storage model on an NFS-mounted filesystem. Th
     {Year}/                                 # One directory per year (e.g., 2025)
       {yyyy-MM-dd}.png                      # Strip image
       {yyyy-MM-dd}.json                     # Metadata sidecar
+      {yyyy-MM-dd}/02.png, 03.png, ...      # The images of a strip that has several, after its first
       image-hashes.json                     # Perceptual hashes for duplicate detection
 ```
 

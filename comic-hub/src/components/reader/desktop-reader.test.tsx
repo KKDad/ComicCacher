@@ -49,8 +49,8 @@ vi.mock('sonner', () => ({
 function createMockReader(overrides?: Partial<ReturnType<typeof useReader>>): ReturnType<typeof useReader> {
   return {
     strips: [
-      { date: '2026-03-14', available: true, imageUrl: 'https://example.com/14.png', width: 900, height: 300, transcript: null, altText: null },
-      { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: 900, height: 300, transcript: null, altText: null },
+      { date: '2026-03-14', available: true, imageUrl: 'https://example.com/14.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
+      { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
     ],
     currentIndex: 0,
     setCurrentIndex: vi.fn(),
@@ -81,7 +81,7 @@ function stripsEndingMarch31(count: number): Strip[] {
   return Array.from({ length: count }, (_, i) => {
     const d = new Date(Date.UTC(2026, 2, 31 - (count - 1 - i)));
     const date = d.toISOString().slice(0, 10);
-    return { date, available: true, imageUrl: `https://example.com/${date}.png`, width: 900, height: 300, transcript: null, altText: null };
+    return { date, available: true, imageUrl: `https://example.com/${date}.png`, width: 900, height: 300, transcript: null, altText: null, extraImages: [] };
   });
 }
 
@@ -163,8 +163,8 @@ describe('DesktopReader', () => {
   it('renders with strips that have no dimensions (fallback aspect)', () => {
     const reader = createMockReader({
       strips: [
-        { date: '2026-03-14', available: true, imageUrl: 'https://example.com/14.png', width: null, height: null, transcript: null, altText: null },
-        { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: null, height: null, transcript: null, altText: null },
+        { date: '2026-03-14', available: true, imageUrl: 'https://example.com/14.png', width: null, height: null, transcript: null, altText: null, extraImages: [] },
+        { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: null, height: null, transcript: null, altText: null, extraImages: [] },
       ],
     });
     render(<DesktopReader comicId={1} reader={reader} />);
@@ -265,6 +265,43 @@ describe('DesktopReader', () => {
 
       expect(virtual.scrollToIndex).toHaveBeenCalledOnce();
       expect(virtual.scrollToIndex).toHaveBeenCalledWith(1, { align: 'center', behavior: 'auto' });
+    });
+
+    it('opens a strip taller than the view at its top', () => {
+      const extraImages = [{ url: '/2', width: 900, height: 1200, altText: null }];
+      const [first, ...rest] = stripsEndingMarch31(3);
+      render(<DesktopReader comicId={1} reader={createMockReader({ strips: [{ ...first, extraImages }, ...rest], currentIndex: 0 })} />);
+
+      expect(virtual.scrollToIndex).toHaveBeenCalledWith(0, { align: 'start', behavior: 'auto' });
+      const options = vi.mocked(useVirtualizer).mock.calls.at(-1)![0];
+      expect(options.estimateSize(0)).toBeGreaterThan(options.estimateSize(1) + 1000);
+    });
+
+    it('stays with a tall strip while the reader is anywhere in it', () => {
+      vi.useFakeTimers();
+      vi.mocked(useVirtualizer).mockReturnValue({
+        scrollToIndex: virtual.scrollToIndex,
+        getTotalSize: () => 10_600,
+        getVirtualItems: () => [{ index: 0, start: 0, size: 300, key: '0' }, { index: 1, start: 300, size: 10_000, key: '1' }, { index: 2, start: 10_300, size: 300, key: '2' }],
+        measureElement: vi.fn(),
+      } as unknown as ReturnType<typeof useVirtualizer>);
+      try {
+        const setCurrentIndex = vi.fn();
+        const { container } = render(
+          <DesktopReader comicId={1} reader={createMockReader({ strips: stripsEndingMarch31(3), currentIndex: 0, setCurrentIndex })} />,
+        );
+        const scrollEl = container.firstChild as HTMLElement;
+        Object.defineProperty(scrollEl, 'clientHeight', { value: 600 });
+
+        scrollEl.scrollTop = 400; // the first screen of the tall strip, nearest the middle of the one above
+        fireEvent.wheel(scrollEl);
+        fireEvent.scroll(scrollEl);
+        act(() => vi.advanceTimersByTime(150));
+        expect(setCurrentIndex).toHaveBeenCalledWith(1);
+      } finally {
+        vi.useRealTimers();
+        vi.mocked(useVirtualizer).mockReset();
+      }
     });
 
     it('does not scroll when older strips shift the current index', () => {

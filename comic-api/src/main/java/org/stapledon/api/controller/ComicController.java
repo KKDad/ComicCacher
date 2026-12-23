@@ -63,12 +63,23 @@ public class ComicController {
     public @ResponseBody ResponseEntity<byte[]> retrieveStrip(
             @PathVariable(name = "comic") Integer comicId,
             @PathVariable(name = "date") LocalDate date) {
+        return retrieveStripImage(comicId, date, 1);
+    }
+
+    /**
+     * Retrieve one image of a strip that has several, by its number, counted from 1.
+     */
+    @GetMapping("/comics/{comic}/strip/{date}/{number}")
+    public @ResponseBody ResponseEntity<byte[]> retrieveStripImage(
+            @PathVariable(name = "comic") Integer comicId,
+            @PathVariable(name = "date") LocalDate date,
+            @PathVariable(name = "number") int number) {
         long start = System.nanoTime();
         boolean hidden = comicRecords.getComic(comicId).map(comic -> !comic.isEnabled()).orElse(false);
         if (hidden) {
             throw new ComicImageNotFoundException(comicId, date);
         }
-        return stripQueries.getStripOnDate(comicId, date)
+        return stripQueries.getStripImage(comicId, date, number)
                 .map(imageDto -> {
                     byte[] imageBytes = Base64.getDecoder().decode(imageDto.getImageData());
                     trackAccess(comicId, true, (System.nanoTime() - start) / 1_000_000);

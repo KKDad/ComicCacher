@@ -197,6 +197,10 @@ The root abstract class providing shared infrastructure for all strategies:
 
 A strip with no image, or an invalid one, is `UNAVAILABLE` too. A failed result always has a kind: `ComicDownloadResult.failure(request, message)` gives `ERROR`.
 
+#### Strips of several images
+
+An indexed strategy passes the images after the first as `IndexedStripData.extraImages`, each with its own alt text. They are [stored separately](../storage/comic-data.md#strips-of-several-images) and stacked in the reader. Schlock Mercenary instead joins its pieces into one image (`VerticalImageStack`), because they are rows of a single strip.
+
 #### Strip text
 
 `StripText` is carried unchanged from the strategy through `ComicDownloadResult.getText()`, `ComicSaveData.text()` and `AnalysisService.analyzeImage()` into the metadata sidecar's `transcript` and `altText`, and from there to GraphQL `Strip.transcript` / `Strip.altText` and the promotion endpoint's `X-Transcript` / `X-Alt-Text` headers. So a source starts supplying text by filling in `StripText` where it builds its strip, with no other changes. Blank values become null.

@@ -88,15 +88,15 @@ class StripQueryServiceTest {
     }
 
     @Test
-    void shouldGetStripOnDate() {
+    void shouldGetOneImageOfAStrip() {
         // Arrange
         LocalDate date = LocalDate.now();
         ImageDto imageDto = new ImageDto();
 
-        when(storageFacade.getStrip(any(ComicIdentifier.class), eq(date))).thenReturn(Optional.of(imageDto));
+        when(storageFacade.getStripImage(any(ComicIdentifier.class), eq(date), eq(2))).thenReturn(Optional.of(imageDto));
 
         // Act
-        Optional<ImageDto> result = service.getStripOnDate(1, date);
+        Optional<ImageDto> result = service.getStripImage(1, date, 2);
 
         // Assert
         assertThat(result.isPresent()).isTrue();

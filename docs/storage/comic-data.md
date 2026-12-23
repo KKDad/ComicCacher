@@ -11,6 +11,7 @@ Each comic has its own directory under the cache root. Within that directory, st
   {Year}/                                 # e.g., 2025/
     2025-01-15.png                        # Strip image
     2025-01-15.json                       # Metadata sidecar
+    2025-01-15/02.png, 03.png, ...        # The images of a strip that has several, after its first
     image-hashes.json                     # Duplicate detection hashes
 ```
 
@@ -25,14 +26,18 @@ Strip images are named by date in ISO-8601 format. The name always ends in `.png
 - **Validation before save:** Images must pass `ImageValidationService` checks -- minimum dimensions of 100x50 pixels, valid decodable format, max 15MB file size
 - **Duplicate check:** Before saving, `DuplicateValidationService` checks the image hash against existing hashes for the same comic/year. Duplicates are skipped.
 
+### Strips of Several Images
+
+A strip can be several images, read top to bottom. The first is `{yyyy-MM-dd}.png` like any strip; the others are `{yyyy-MM-dd}/02.png`, `03.png` and so on, in a folder of their own (`ExtraStripImages`). Everything that lists a year directory's `*.png` files therefore still finds one file per strip. The first image is written last, so a strip that exists is whole. The sidecar and the duplicate hash belong to the first image; the sidecar's `extraImages` describes the others, and `ImageMetadataBackfillJob` measures them again if the sidecar is lost.
+
 ### Save Sequence (FileSystemComicStorageFacade.saveStrip)
 
-1. Validate image (format, dimensions, size)
+1. Validate every image (format, dimensions, size). Only the first has a minimum size
 2. Check for duplicates via `DuplicateValidationService`
 3. Create `{ComicDirName}/{year}/` directory if needed
-4. Write image bytes to `{yyyy-MM-dd}.png`
+4. Write the images after the first, then the first to `{yyyy-MM-dd}.png`
 5. Add hash to `image-hashes.json` via `DuplicateHashCacheService` (non-critical)
-6. **CRITICAL:** Update `available-dates.json` via `ComicIndexService.addDateToIndex()` -- if this fails, the image file is deleted to maintain consistency
+6. **CRITICAL:** Update `available-dates.json` via `ComicIndexService.addDateToIndex()` -- if this fails, the images are deleted to maintain consistency
 7. For indexed comics, record the strip number via `StripNumberIndexService.addStripNumberToIndex()` (non-critical)
 8. Analyze and save metadata sidecar `{yyyy-MM-dd}.json` via `ImageMetadataRepository` (non-critical)
 
@@ -223,6 +228,7 @@ Each strip image has a companion JSON sidecar containing image analysis metadata
 | `sourceUrl` | `String` (nullable) | Original download URL. Not set for downloaded strips today |
 | `transcript` | `String` (nullable) | Transcript the source gave with the strip |
 | `altText` | `String` (nullable) | Alt (hover) text the source gave with the strip. Missing in sidecars written before it was captured |
+| `extraImages` | `List<StripImage>` (nullable) | `width`, `height` and `altText` of each image after the first. Missing when the strip is one image |
 
 ### Validation Rules
 

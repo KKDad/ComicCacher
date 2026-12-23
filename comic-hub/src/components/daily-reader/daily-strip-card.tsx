@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ExtraStripImages } from '@/components/reader/extra-strip-images';
 import { StripImage } from '@/components/reader/strip-image';
 import { StripText, stripAlt } from '@/components/reader/strip-text';
 import { formatFullDate } from '@/lib/date-utils';
@@ -105,6 +106,7 @@ export function DailyStripCard({ comic, date, onImageClick, onRandom }: DailyStr
             width={strip.width}
             height={strip.height}
           />
+          <ExtraStripImages images={strip.extraImages} comicName={comic.name} formattedDate={formattedDate} />
         </button>
       ) : (
         <div className="flex items-center justify-center py-8 text-sm text-ink-subtle">

@@ -6,7 +6,7 @@ vi.mock('react-dom', async (importOriginal) => ({ ...(await importOriginal<typeo
 
 const strip = (overrides: Partial<OpeningStrip>): OpeningStrip => ({
   date: '2026-03-05', available: true, imageUrl: '/api/v1/comics/42/strip/2026-03-05',
-  width: 900, height: 300, transcript: null, altText: null, ...overrides,
+  width: 900, height: 300, transcript: null, altText: null, images: [], ...overrides,
 });
 
 describe('OpeningStripPreload', () => {

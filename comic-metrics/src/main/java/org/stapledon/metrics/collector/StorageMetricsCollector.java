@@ -138,7 +138,7 @@ public class StorageMetricsCollector {
     }
 
     /**
-     * Sizes and counts the images in one comic's year directories.
+     * Sizes and counts the images in one comic's year directories, including those of a strip after its first. Only first images are named by date.
      */
     private ComicScan scanComic(Path comicDir) throws IOException {
         ComicScan scan = new ComicScan();
@@ -158,6 +158,16 @@ public class StorageMetricsCollector {
                         }
                         if (scan.newest == null || date(path).compareTo(date(scan.newest)) > 0) {
                             scan.newest = path;
+                        }
+                    }
+                }
+                try (DirectoryStream<Path> extraDirs = Files.newDirectoryStream(yearDir, entry -> CacheLayout.isExtraImagesDirectory(entry.getFileName().toString()))) {
+                    for (Path extraDir : extraDirs) {
+                        try (DirectoryStream<Path> extras = Files.newDirectoryStream(extraDir, StorageMetricsCollector::isImageName)) {
+                            for (Path extra : extras) {
+                                yearBytes += Files.size(extra);
+                                yearCount++;
+                            }
                         }
                     }
                 }

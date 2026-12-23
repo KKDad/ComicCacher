@@ -97,9 +97,9 @@ sequenceDiagram
 
 `FileSystemComicStorageFacade.saveStrip()` executes a multi-step pipeline:
 
-1. **Image validation** -- `validateWithMinDimensions(imageData, 100, 50)` ensures the image is decodable and meets minimum strip dimensions.
+1. **Image validation** -- `validateWithMinDimensions(imageData, 100, 50)` ensures the image is decodable and meets minimum strip dimensions. The images after the first, in a strip that has several, need only be decodable.
 2. **Duplicate detection** -- `DuplicateImageValidationService.validateNoDuplicate()` computes a hash and checks against the year-scoped hash cache. Same-date re-downloads are allowed (overwrite).
-3. **File write** -- Creates `{cache-root}/{ComicName}/{yyyy}/{yyyy-MM-dd}.png`.
+3. **File write** -- Creates `{cache-root}/{ComicName}/{yyyy}/{yyyy-MM-dd}.png`, after the images of `{yyyy-MM-dd}/` when the strip has [several](../storage/comic-data.md#strips-of-several-images).
 4. **Hash cache update** -- `DuplicateHashCacheService.addImageToCache()` stores the hash for future dedup.
 5. **Index update (CRITICAL)** -- `ComicIndexService.addDateToIndex()` adds the date to the persistent index. If this fails, the file is deleted to maintain consistency.
 6. **Strip number (non-critical)** -- for indexed comics, `StripNumberIndexService.addStripNumberToIndex()` records the number as downloaded.

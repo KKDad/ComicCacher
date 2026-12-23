@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Added
 - Comics Hub: **About Comics Hub** in the account menu shows the version, build time and commit of both the UI and the API, with a button to copy them for a bug report
+- A strip can be several images, shown one under the other in every reader (#588)
 
 ### Changed
 - "Keep me signed in" lasts 7 days without a visit, up from 24 hours (#585)

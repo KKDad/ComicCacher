@@ -19,6 +19,7 @@ How Comics Hub lays out pages, shows images and handles errors. The rules in sho
 - Give every image `sizes`. In a box that sets the aspect ratio, use `fill` (the strips: `STRIP_SIZES` in `components/reader/strip-sizes.ts`); otherwise pass the strip's `width` / `height`, falling back to 900×300.
 - For the LCP strip, set `loading="eager"` and `fetchPriority="high"`, not the `preload` prop of `next/image`: the reader has several candidate LCP images, where the Next 16 docs recommend against it.
 - The one strip the reader opens on is preloaded with `react-dom`'s `preload()` (`PreloadStrip`), as the viewport-dependent readers aren't in the server HTML. Keep the call in a client component: from a server component it reaches the HTML only as a hint that JavaScript applies. Its `sizes` (`OPENING_STRIP_SIZES`) must resolve to the same width as the readers' images, or the strip is downloaded twice.
+- A strip of several images is stacked under its first one (`ExtraStripImages`), loading as they near the screen. In the mobile reader and the lightbox, which fit a single image to the screen, a stack scrolls instead. The desktop reader opens a strip taller than the view at its top, and any other strip centred.
 - `ImageWithFallback` shows its fallback text when there is no image or it fails to load.
 
 ## Z-Index Rules

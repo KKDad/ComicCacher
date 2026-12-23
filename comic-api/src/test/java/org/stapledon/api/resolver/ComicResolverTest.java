@@ -24,6 +24,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicNavigationResult;
 import org.stapledon.common.dto.ImageDto;
+import org.stapledon.common.dto.StripImage;
 import org.stapledon.common.dto.StripLoaderKey;
 import org.stapledon.common.dto.StripLoaderKey.DateStripKey;
 import org.stapledon.engine.management.ComicRecordService;
@@ -103,6 +104,20 @@ class ComicResolverTest {
             assertThat(result.available()).isTrue();
             assertThat(result.date()).isEqualTo(testDate);
             assertThat(result.imageUrl()).contains("/api/v1/comics/1/strip/" + testDate);
+        }
+
+        @Test
+        void listsEveryImageOfTheStrip() {
+            when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic));
+            when(stripQueries.getRandomDate(1)).thenReturn(Optional.of(testDate));
+            when(stripQueries.getStripWithNavigation(1, testDate)).thenReturn(ComicNavigationResult.found(
+                    ImageDto.builder().imageDate(testDate).width(700).height(400).altText("One").extraImages(List.of(new StripImage(700, 900, "Two"))).build(), null, null));
+
+            ComicResolver.ComicStrip strip = resolver.randomStrip(1);
+
+            assertThat(strip.images()).containsExactly(
+                    new ComicResolver.StripImageView(strip.imageUrl(), 700, 400, "One"),
+                    new ComicResolver.StripImageView(strip.imageUrl() + "/2", 700, 900, "Two"));
         }
 
         @Test

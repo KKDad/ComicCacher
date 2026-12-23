@@ -1,6 +1,7 @@
 package org.stapledon.common.dto;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -33,4 +34,8 @@ public class ImageDto {
     String transcript;
 
     String altText;
+
+    /** The strip's images after this one, in order, without their image data. */
+    @Builder.Default
+    List<StripImage> extraImages = List.of();
 }

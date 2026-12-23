@@ -44,7 +44,7 @@ describe('lastReadDate', () => {
 describe('strip window paging', () => {
   function page(dates: string[], oldest: string | null, newest: string | null): GetStripWindowQuery {
     const stripWindow = dates.map((date) => ({
-      date, available: true, imageUrl: null, width: null, height: null, transcript: null, altText: null,
+      date, available: true, imageUrl: null, width: null, height: null, transcript: null, altText: null, images: [],
     }));
     return { comic: { id: 1, name: 'Freefall', oldest, newest, avatarUrl: null, stripWindow } };
   }

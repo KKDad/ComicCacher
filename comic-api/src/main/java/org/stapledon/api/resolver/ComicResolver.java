@@ -17,6 +17,7 @@ import org.stapledon.engine.management.StripQueryService;
 import org.stapledon.metrics.collector.AccessMetricsCollector;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
@@ -368,6 +369,7 @@ public class ComicResolver {
                     null,
                     null,
                     null,
+                    List.of(),
                     ComicStrip.navStub(result.getNearestPreviousDate()),
                     ComicStrip.navStub(result.getNearestNextDate()));
         }
@@ -389,8 +391,20 @@ public class ComicResolver {
                 height,
                 transcript,
                 altText,
+                stripImages(imageUrl, result.getImage()),
                 ComicStrip.navStub(result.getNearestPreviousDate()),
                 ComicStrip.navStub(result.getNearestNextDate()));
+    }
+
+    /** The strip's images in order, the first being the one the strip's own fields describe. */
+    private static List<StripImageView> stripImages(String imageUrl, ImageDto first) {
+        if (imageUrl == null || first == null) {
+            return List.of();
+        }
+        List<StripImageView> images = new ArrayList<>();
+        images.add(new StripImageView(imageUrl, first.getWidth(), first.getHeight(), first.getAltText()));
+        first.getExtraImages().forEach(extra -> images.add(new StripImageView(imageUrl + "/" + (images.size() + 1), extra.width(), extra.height(), extra.altText())));
+        return images;
     }
 
     // =========================================================================
@@ -407,12 +421,16 @@ public class ComicResolver {
     }
 
     public record ComicStrip(LocalDate date, boolean available, String imageUrl, Integer width, Integer height,
-            String transcript, String altText, ComicStrip previous, ComicStrip next) {
+            String transcript, String altText, List<StripImageView> images, ComicStrip previous, ComicStrip next) {
 
         /** Navigation-only stub with just a date (used for previous/next links). */
         static ComicStrip navStub(LocalDate date) {
-            return date != null ? new ComicStrip(date, false, null, null, null, null, null, null, null) : null;
+            return date != null ? new ComicStrip(date, false, null, null, null, null, null, List.of(), null, null) : null;
         }
+    }
+
+    /** One image of a strip. */
+    public record StripImageView(String url, Integer width, Integer height, String altText) {
     }
 
     public record SearchResults(List<Comic> comics, int totalCount, String query) {

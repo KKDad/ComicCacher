@@ -7,6 +7,7 @@ import { useSwipe } from '@/hooks/use-swipe';
 import { usePinchZoom } from '@/hooks/use-pinch-zoom';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Maximize2, Minimize2 } from 'lucide-react';
+import { ExtraStripImages } from './extra-strip-images';
 import { ReaderBar } from './reader-bar';
 import { FavoriteButton } from './favorite-button';
 import { StripSkeleton } from './strip-skeleton';
@@ -58,6 +59,10 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
   const { state: zoomState, handlers: zoomHandlers, isZoomed, resetZoom } = usePinchZoom();
 
   const currentStrip = strips[currentIndex] ?? null;
+
+  // Several images: too tall for one screen, so the strip scrolls instead of being fitted to it
+  const stacked = (currentStrip?.extraImages.length ?? 0) > 0;
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const formattedDate = currentStrip ? formatMediumDate(currentStrip.date) : '';
 
@@ -152,9 +157,10 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
     };
   }, []);
 
-  // Reset zoom when strip changes
+  // A new strip starts unzoomed, at its top
   useEffect(() => {
     resetZoom();
+    if (contentRef.current) contentRef.current.scrollTop = 0;
   }, [currentIndex, resetZoom]);
 
   // Dismiss controls on Escape
@@ -169,6 +175,12 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
     return () => window.removeEventListener('keydown', handleKey);
   }, [controlsVisible]);
 
+  const zoomStyle = {
+    transform: `scale(${zoomState.scale}) translate(${zoomState.translateX / zoomState.scale}px, ${zoomState.translateY / zoomState.scale}px)`,
+    transformOrigin: `${zoomState.originX}% ${zoomState.originY}%`,
+    transition: isZoomed ? 'none' : 'transform 200ms ease-out',
+  };
+
   return (
     <div
       className="fixed inset-0 bg-canvas flex flex-col overflow-hidden"
@@ -179,11 +191,13 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
     >
       {/* Content area with swipe */}
       <div
+        // The top padding starts a stack below the top bar; anything else is centred between the bars.
         // The bottom padding keeps the strip and its text clear of the reader bar. A sideways
         // phone is short, so there it applies only while the bar shows.
-        className={`flex-1 flex items-center justify-center px-2 overflow-hidden relative ${!landscape || controlsVisible ? 'pb-24' : ''}`}
+        ref={contentRef}
+        className={`flex-1 flex justify-center px-2 relative ${stacked ? 'items-start pt-12' : 'items-center'} ${stacked && !isZoomed ? 'overflow-x-hidden overflow-y-auto' : 'overflow-hidden'} ${!landscape || controlsVisible ? 'pb-24' : ''}`}
         onClick={toggleControls}
-        {...mergedTouchHandlers}
+        {...(stacked ? {} : mergedTouchHandlers)}
       >
         {isLoading ? (
           <StripSkeleton className="w-full" />
@@ -197,21 +211,20 @@ export function MobileReader({ comicId, reader }: MobileReaderProps) {
           >
             {currentStrip?.imageUrl && currentStrip.available ? (
               <>
-                <Image
-                  src={currentStrip.imageUrl}
-                  alt={stripAlt(comicName, formattedDate, currentStrip.altText)}
-                  // A 3:1 box for strips without recorded dimensions; h-auto takes the real ratio once loaded
-                  width={currentStrip.width ?? 900}
-                  height={currentStrip.height ?? 300}
-                  sizes="100vw"
-                  loading="eager"
-                  className="w-full h-auto max-h-[65dvh] object-contain"
-                  style={{
-                    transform: `scale(${zoomState.scale}) translate(${zoomState.translateX / zoomState.scale}px, ${zoomState.translateY / zoomState.scale}px)`,
-                    transformOrigin: `${zoomState.originX}% ${zoomState.originY}%`,
-                    transition: isZoomed ? 'none' : 'transform 200ms ease-out',
-                  }}
-                />
+                {/* Zooming needs a stack's own position, so it takes the touches itself */}
+                <div className="w-full" style={zoomStyle} {...(stacked ? mergedTouchHandlers : {})}>
+                  <Image
+                    src={currentStrip.imageUrl}
+                    alt={stripAlt(comicName, formattedDate, currentStrip.altText)}
+                    // A 3:1 box for strips without recorded dimensions; h-auto takes the real ratio once loaded
+                    width={currentStrip.width ?? 900}
+                    height={currentStrip.height ?? 300}
+                    sizes="100vw"
+                    loading="eager"
+                    className={`w-full h-auto object-contain ${stacked ? '' : 'max-h-[65dvh]'}`}
+                  />
+                  <ExtraStripImages images={currentStrip.extraImages} comicName={comicName} formattedDate={formattedDate} />
+                </div>
                 <p className="text-sm text-ink-subtle mt-3" aria-live="polite">{formattedDate}</p>
                 {/* Keyed by date so a toggle left open doesn't give away the next strip's text */}
                 <StripText

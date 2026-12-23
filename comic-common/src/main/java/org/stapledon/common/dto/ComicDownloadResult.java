@@ -1,6 +1,7 @@
 package org.stapledon.common.dto;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import lombok.Builder;
 import lombok.Data;
@@ -57,6 +58,12 @@ public class ComicDownloadResult {
      */
     @Builder.Default
     private final StripText text = StripText.NONE;
+
+    /**
+     * The strip's images after {@link #imageData}, in order. Empty for a strip of one image.
+     */
+    @Builder.Default
+    private final List<StripImageData> extraImages = List.of();
 
     /**
      * Why the download failed. Null only for successful results: a failure nobody classified is an {@link FailureKind#ERROR}.

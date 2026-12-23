@@ -7,6 +7,7 @@ import {
   useInfiniteGetStripWindowQuery,
   type GetStripWindowQuery,
 } from '@/generated/graphql';
+import { toExtraImages, type ExtraImage } from '@/components/reader/extra-strip-images';
 import { useRandomStrip } from './use-random-strip';
 import { useSaveLastRead } from './use-save-last-read';
 import { latestStripVariables, STRIP_WINDOW_OPTIONS, stripWindowVariables } from '@/lib/reader-window';
@@ -19,6 +20,8 @@ export interface Strip {
   height: number | null;
   transcript: string | null;
   altText: string | null;
+  /** The images of a strip that has more than one, after the first. */
+  extraImages: ExtraImage[];
 }
 
 interface UseReaderOptions {
@@ -82,6 +85,7 @@ function flattenStrips(pages: StripPage[] | undefined): Strip[] {
         height: s.height ?? null,
         transcript: s.transcript ?? null,
         altText: s.altText ?? null,
+        extraImages: toExtraImages(s.images),
       });
     }
   }

@@ -22,12 +22,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
+import org.stapledon.common.dto.ImageFormat;
+import org.stapledon.common.dto.ImageValidationResult;
+import org.stapledon.common.dto.StripImageData;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
 import org.stapledon.common.service.ValidationService;
@@ -57,6 +62,20 @@ class AbstractIndexedDownloaderStrategyTest {
         comic = new Comic();
         comic.setId(1);
         comic.setName("Freefall");
+    }
+
+    @Test
+    @DisplayName("passes every image of a strip on")
+    void severalImages() {
+        List<StripImageData> extras = List.of(new StripImageData(new byte[] {2}, null));
+        strategy.serve(new byte[] {1}, extras);
+        when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 700, 400, 1));
+
+        ComicDownloadResult result = strategy.downloadStrip(comic, 5);
+
+        assertThat(result.isSuccessful()).isTrue();
+        assertThat(result.getStripNumber()).isEqualTo(5);
+        assertThat(result.getExtraImages()).isEqualTo(extras);
     }
 
     @Test
@@ -136,6 +155,8 @@ class AbstractIndexedDownloaderStrategyTest {
 
     private static final class TestIndexedStrategy extends AbstractIndexedDownloaderStrategy {
         private Exception failure;
+        private byte[] image;
+        private List<StripImageData> extraImages;
 
         TestIndexedStrategy(InspectorService webInspector, ValidationService imageValidationService, UserAgentService userAgentService,
                 SourceThrottleService throttleService) {
@@ -146,6 +167,11 @@ class AbstractIndexedDownloaderStrategyTest {
             this.failure = failure;
         }
 
+        void serve(byte[] image, List<StripImageData> extraImages) {
+            this.image = image;
+            this.extraImages = extraImages;
+        }
+
         @Override
         protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
             throw failure;
@@ -153,7 +179,10 @@ class AbstractIndexedDownloaderStrategyTest {
 
         @Override
         protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
-            throw failure;
+            if (failure != null) {
+                throw failure;
+            }
+            return new IndexedStripData(image, LocalDate.of(2026, 1, 1), stripNumber, null, extraImages);
         }
 
         @Override

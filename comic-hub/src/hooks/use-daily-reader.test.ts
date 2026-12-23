@@ -41,13 +41,13 @@ const mockComicsData = {
       {
         node: {
           id: 1, name: 'Garfield', avatarUrl: '/avatar/1', oldest: '2020-01-01', newest: '2026-03-29',
-          strip: { date: '2026-03-29', available: true, imageUrl: '/strip/1/2026-03-29', width: 900, height: 300, transcript: null },
+          strip: { date: '2026-03-29', available: true, imageUrl: '/strip/1/2026-03-29', width: 900, height: 300, transcript: null, images: [{ url: '/strip/1/2026-03-29' }, { url: '/strip/1/2026-03-29/2', width: 900, height: 1200, altText: 'Two' }] },
         },
       },
       {
         node: {
           id: 2, name: 'Dilbert', avatarUrl: '/avatar/2', oldest: '2019-01-01', newest: '2026-03-29',
-          strip: { date: '2026-03-29', available: true, imageUrl: '/strip/2/2026-03-29', width: 800, height: 400, transcript: 'Hello' },
+          strip: { date: '2026-03-29', available: true, imageUrl: '/strip/2/2026-03-29', width: 800, height: 400, transcript: 'Hello', images: [] },
         },
       },
     ],
@@ -147,6 +147,7 @@ describe('useDailyReader', () => {
     expect(garfield?.strip?.available).toBe(true);
     expect(garfield?.strip?.imageUrl).toBe('/strip/1/2026-03-29');
     expect(garfield?.strip?.width).toBe(900);
+    expect(garfield?.strip?.extraImages).toEqual([{ url: '/strip/1/2026-03-29/2', width: 900, height: 1200, altText: 'Two' }]);
   });
 
   it('handles comics with null strip', () => {

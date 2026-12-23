@@ -44,6 +44,7 @@ vi.mock('@/lib/graphql-client', () => ({
               date,
               available,
               imageUrl: available ? `https://example.com/${date}.png` : null,
+              images: available ? [{ url: `https://example.com/${date}.png` }] : [],
               width: available ? 900 : null,
               height: available ? 300 : null,
             };

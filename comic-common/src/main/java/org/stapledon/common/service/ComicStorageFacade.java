@@ -33,6 +33,11 @@ public interface ComicStorageFacade {
     Optional<ImageDto> getStrip(ComicIdentifier comic, LocalDate date);
 
     /**
+     * One image of a strip by its number, counted from 1.
+     */
+    Optional<ImageDto> getStripImage(ComicIdentifier comic, LocalDate date, int number);
+
+    /**
      * A strip's date, size, transcript and alt text, without its image data: what a GraphQL strip needs, read from the metadata sidecar
      * instead of the image.
      */

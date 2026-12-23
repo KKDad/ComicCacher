@@ -10,6 +10,7 @@ ComicCacher exposes a **GraphQL-first** API for all metadata operations, with RE
 | `/graphiql` | GET | Interactive GraphQL IDE (browser) |
 | `/api/v1/comics/{id}/avatar` | GET | Binary avatar image |
 | `/api/v1/comics/{id}/strip/{date}` | GET | Binary strip image |
+| `/api/v1/comics/{id}/strip/{date}/{number}` | GET | One image of a strip that has several |
 | `/api/v1/sources/{source}/thumbnails/{identifier}` | GET | Cached catalog thumbnail (see [Sources API](sources.md)) |
 | `/api/v1/promotion/**` | GET | Strips for prod to copy, on dev only (see [Promotion](promotion.md)) |
 | `/actuator/health` | GET | Health check for the container and monitoring |

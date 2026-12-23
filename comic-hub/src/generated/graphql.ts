@@ -332,7 +332,7 @@ export type GetStripWindowQueryVariables = Exact<{
 }>;
 
 
-export type GetStripWindowQuery = { comic: { id: number, name: string, oldest: string | null, newest: string | null, avatarUrl: string | null, stripWindow: Array<{ date: string, available: boolean, imageUrl: string | null, width: number | null, height: number | null, transcript: string | null, altText: string | null }> } | null };
+export type GetStripWindowQuery = { comic: { id: number, name: string, oldest: string | null, newest: string | null, avatarUrl: string | null, stripWindow: Array<{ date: string, available: boolean, imageUrl: string | null, width: number | null, height: number | null, transcript: string | null, altText: string | null, images: Array<{ url: string, width: number | null, height: number | null, altText: string | null }> }> } | null };
 
 export type GetRandomStripQueryVariables = Exact<{
   comicId?: number | null | undefined;
@@ -357,7 +357,7 @@ export type GetComicsForDateQueryVariables = Exact<{
 }>;
 
 
-export type GetComicsForDateQuery = { comics: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: number, name: string, avatarUrl: string | null, oldest: string | null, newest: string | null, strip: { date: string, available: boolean, imageUrl: string | null, width: number | null, height: number | null, transcript: string | null, altText: string | null } | null } }> } };
+export type GetComicsForDateQuery = { comics: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: number, name: string, avatarUrl: string | null, oldest: string | null, newest: string | null, strip: { date: string, available: boolean, imageUrl: string | null, width: number | null, height: number | null, transcript: string | null, altText: string | null, images: Array<{ url: string, width: number | null, height: number | null, altText: string | null }> } | null } }> } };
 
 export type GetCombinedMetricsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -1380,6 +1380,12 @@ export const GetStripWindowDocument = new TypedDocumentString(`
       height
       transcript
       altText
+      images {
+        url
+        width
+        height
+        altText
+      }
     }
   }
 }
@@ -1557,6 +1563,12 @@ export const GetComicsForDateDocument = new TypedDocumentString(`
           height
           transcript
           altText
+          images {
+            url
+            width
+            height
+            altText
+          }
         }
       }
     }

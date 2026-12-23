@@ -7,7 +7,8 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { usePinchZoom } from '@/hooks/use-pinch-zoom';
 import { formatFullDate } from '@/lib/date-utils';
-import { stripAlt } from '@/components/reader/strip-text';
+import type { ExtraImage } from '@/components/reader/extra-strip-images';
+import { extraStripAlt, stripAlt } from '@/components/reader/strip-text';
 
 // Strips without recorded dimensions reserve a typical 3:1 box until the image loads
 const FALLBACK_WIDTH = 900;
@@ -21,6 +22,8 @@ export interface LightboxItem {
   width: number | null;
   height: number | null;
   altText?: string | null;
+  /** The images of a strip that has more than one, after the first. */
+  extraImages: ExtraImage[];
 }
 
 interface LightboxProps {
@@ -50,6 +53,9 @@ export function Lightbox({ items, currentIndex, onClose, onNext, onPrevious }: L
 
   if (!item?.imageUrl) return null;
 
+  const formattedDate = formatFullDate(item.date);
+  // Several images are too tall for one screen, so they scroll at their own size
+  const stacked = item.extraImages.length > 0;
   const hasPrevious = currentIndex > 0;
   const hasNext = currentIndex < items.length - 1;
 
@@ -64,25 +70,47 @@ export function Lightbox({ items, currentIndex, onClose, onNext, onPrevious }: L
           onClick={handleBackdropClick}
           aria-describedby={undefined}
         >
-          {/* Strip image (first, so the controls below paint over it) */}
+          {/* Strip image (first, so the controls below paint over it). Keyed by image, so the next strip starts at its top */}
           <div
-            className="max-w-[90vw] max-h-[85vh]"
-            {...zoomHandlers}
-            style={{
-              transform: `scale(${zoom.scale}) translate(${zoom.translateX / zoom.scale}px, ${zoom.translateY / zoom.scale}px)`,
-              transformOrigin: `${zoom.originX}% ${zoom.originY}%`,
-              transition: isZoomed ? 'none' : 'transform 200ms ease-out',
-            }}
+            key={item.imageUrl}
+            className={stacked
+              ? `absolute inset-0 flex items-start justify-center py-16 outline-none ${isZoomed ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'}`
+              : 'contents'}
+            // Scrolls with the keyboard too
+            tabIndex={stacked ? 0 : undefined}
+            onClick={stacked ? handleBackdropClick : undefined}
           >
-            <Image
-              src={item.imageUrl}
-              alt={stripAlt(item.title, formatFullDate(item.date), item.altText)}
-              width={item.width ?? FALLBACK_WIDTH}
-              height={item.height ?? FALLBACK_HEIGHT}
-              sizes="90vw"
-              className="w-auto h-auto max-w-full max-h-[85vh] object-contain select-none"
-              draggable={false}
-            />
+            <div
+              className={stacked ? 'max-w-[90vw] flex flex-col items-center' : 'max-w-[90vw] max-h-[85vh]'}
+              {...zoomHandlers}
+              style={{
+                transform: `scale(${zoom.scale}) translate(${zoom.translateX / zoom.scale}px, ${zoom.translateY / zoom.scale}px)`,
+                transformOrigin: `${zoom.originX}% ${zoom.originY}%`,
+                transition: isZoomed ? 'none' : 'transform 200ms ease-out',
+              }}
+            >
+              <Image
+                src={item.imageUrl}
+                alt={stripAlt(item.title, formattedDate, item.altText)}
+                width={item.width ?? FALLBACK_WIDTH}
+                height={item.height ?? FALLBACK_HEIGHT}
+                sizes="90vw"
+                className={`w-auto h-auto max-w-full object-contain select-none ${stacked ? '' : 'max-h-[85vh]'}`}
+                draggable={false}
+              />
+              {item.extraImages.map((image, i) => (
+                <Image
+                  key={image.url}
+                  src={image.url}
+                  alt={extraStripAlt(item.title, formattedDate, i, item.extraImages.length, image.altText)}
+                  width={image.width ?? FALLBACK_WIDTH}
+                  height={image.height ?? FALLBACK_HEIGHT}
+                  sizes="90vw"
+                  className="w-auto h-auto max-w-full select-none"
+                  draggable={false}
+                />
+              ))}
+            </div>
           </div>
 
           <DialogPrimitive.Title className="absolute top-4 left-4 font-sans text-white/80 text-sm font-medium">

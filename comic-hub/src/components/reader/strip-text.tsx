@@ -9,6 +9,12 @@ export function stripAlt(comicName: string, formattedDate: string, altText: stri
   return altText ? `${comicName}, ${formattedDate}: ${altText}` : `${comicName} - ${formattedDate}`;
 }
 
+/** The alt of an image after the strip's first: `index` counts from 0, of `count` such images. */
+export function extraStripAlt(comicName: string, formattedDate: string, index: number, count: number, altText: string | null): string {
+  const image = `${comicName}, ${formattedDate}, image ${index + 2} of ${count + 1}`;
+  return altText ? `${image}: ${altText}` : image;
+}
+
 interface StripTextProps {
   transcript: string | null | undefined;
   altText: string | null | undefined;
