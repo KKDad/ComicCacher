@@ -48,8 +48,9 @@ ComicCacher is a self-hosted comic strip reader. It downloads your favorite stri
 
 ## The story
 
-This project started in **2013** as a quick C#/.NET 3.0 script to grab a few comics. Since then it has been rewritten and rearchitected more than once: first in Java and Spring, then as Spring Boot 4 with a GraphQL API, and most recently with a Next.js 16 front end. After 500+ commits it has been serving up daily laughs for over a decade.
-This is a personal project, running in one form or another since 2013. Bug reports, ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+This project started in **2013** as a quick C#/.NET 3.0 script to grab a few comics. It has been rewritten and rearchitected more than once since then: first in Java and Spring, then as a Spring Boot 4 application with a GraphQL API, and most recently with a Next.js 16 front end. More than 500 commits later, it has been serving up daily laughs for over a decade.
+
+It is still a personal project. Bug reports, ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Notice
 
