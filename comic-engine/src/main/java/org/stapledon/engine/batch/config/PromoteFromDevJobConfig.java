@@ -24,6 +24,8 @@ import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.CatchUpWeight;
 import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
+import org.stapledon.engine.promotion.ArchivePromotionService;
+import org.stapledon.engine.promotion.DevInstance;
 import org.stapledon.engine.promotion.DevPromotionService;
 import org.stapledon.engine.promotion.DevPromotionService.PromotionResult;
 import org.stapledon.engine.source.SourceRegistry;
@@ -41,6 +43,8 @@ public class PromoteFromDevJobConfig {
 
     public static final String JOB_NAME = "PromoteFromDevJob";
 
+    private final ArchivePromotionService archivePromotionService;
+    private final DevInstance dev;
     private final DevPromotionService promotionService;
     private final SourceRegistry sourceRegistry;
 
@@ -67,8 +71,8 @@ public class PromoteFromDevJobConfig {
                 new JobParameterDefinition("source", "Source Filter", "ENUM", false, "ALL", sourceRegistry.jobSourceOptions()),
                 new JobParameterDefinition("comic", "Comic ID (blank for all)", "INTEGER", false, null, null));
         CronJobScheduler scheduler = new CronJobScheduler(promoteFromDevJob, cronExpression, timezone, jobOperator, history,
-                "Copies the strips dev already downloaded that this instance is missing", parameters);
-        scheduler.setPrecondition(promotionService::isConfigured, "promotion isn't configured (comics.promotion.source-url and token)");
+                "Copies the strips dev already downloaded that this instance is missing, and dev's complete archives", parameters);
+        scheduler.setPrecondition(dev::isConfigured, "promotion isn't configured (comics.promotion.source-url and token)");
         return scheduler;
     }
 
@@ -85,7 +89,7 @@ public class PromoteFromDevJobConfig {
     }
 
     /**
-     * The single step: read dev's manifest and copy the missing strips.
+     * The single step: read dev's manifest and copy the missing strips, then the full archives dev has completed.
      */
     @Bean
     public Step promoteFromDevStep(JobRepository jobRepository, PlatformTransactionManager transactionManager,
@@ -96,8 +100,9 @@ public class PromoteFromDevJobConfig {
     }
 
     /**
-     * Promotes the last "days" days (default {@code batch.promote-from-dev.days}), optionally only one "source" or one "comic". Fails when
-     * "days" is out of range, when dev can't be read, or when any strip failed, so the batch history shows it.
+     * Promotes the last "days" days (default {@code batch.promote-from-dev.days}), and then the full archives dev has completed,
+     * optionally only of one "source" or one "comic". Fails when "days" is out of range, when dev can't be read, or when any strip failed, so the batch
+     * history shows it.
      */
     @Bean
     @StepScope
@@ -107,8 +112,9 @@ public class PromoteFromDevJobConfig {
             int dayCount = days == null || days.isBlank() ? defaultDays : Integer.parseInt(days.strip());
             Integer comicId = comic == null || comic.isBlank() ? null : Integer.valueOf(comic.strip());
             PromotionResult result = promotionService.promote(dayCount, source, comicId);
-            if (result.failed() > 0) {
-                throw new IllegalStateException(result.failed() + " strip(s) couldn't be promoted; see the WARN and ERROR lines above");
+            int failed = result.failed() + archivePromotionService.promote(source, comicId).failed();
+            if (failed > 0) {
+                throw new IllegalStateException(failed + " strip(s) couldn't be promoted; see the WARN and ERROR lines above");
             }
             return RepeatStatus.FINISHED;
         };

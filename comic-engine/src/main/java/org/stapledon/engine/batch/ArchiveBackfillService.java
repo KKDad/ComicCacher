@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.util.MdcTaskDecorator;
 import org.stapledon.engine.management.StripDownloadService;
+import org.stapledon.engine.promotion.DevInstance;
 import org.stapledon.engine.source.BackfillMode;
 
 /**
@@ -35,6 +36,7 @@ public class ArchiveBackfillService {
     private final BackfillCandidates candidates;
     private final BackfillConfigurationService config;
     private final BackfillStateService backfillState;
+    private final DevInstance dev;
     private final StripDownloadService stripDownloads;
     private final int maxPerRun;
 
@@ -42,11 +44,13 @@ public class ArchiveBackfillService {
      * Allows {@code maxPerRun} strips per source and run.
      */
     public ArchiveBackfillService(ArchiveBackfillStrategy archiveStrategy, BackfillCandidates candidates, BackfillConfigurationService config,
-            BackfillStateService backfillState, StripDownloadService stripDownloads, @Value("${batch.archive-backfill.max-per-run:1500}") int maxPerRun) {
+            BackfillStateService backfillState, DevInstance dev, StripDownloadService stripDownloads,
+            @Value("${batch.archive-backfill.max-per-run:1500}") int maxPerRun) {
         this.archiveStrategy = archiveStrategy;
         this.candidates = candidates;
         this.config = config;
         this.backfillState = backfillState;
+        this.dev = dev;
         this.stripDownloads = stripDownloads;
         this.maxPerRun = maxPerRun;
     }
@@ -73,6 +77,13 @@ public class ArchiveBackfillService {
         IN_PROGRESS,
         /** Every strip is stored or given up. */
         COMPLETE
+    }
+
+    /**
+     * Whether this instance copies full archives from another (dev), which then decides which comics get one, instead of fetching them.
+     */
+    public boolean isCopiedFromDev() {
+        return dev.isConfigured();
     }
 
     /**
@@ -104,6 +115,9 @@ public class ArchiveBackfillService {
      * True when a run would have anything to fetch. Never calls a source. Records an archive that turns out to have everything as complete.
      */
     public boolean hasMissingStrips() {
+        if (isCopiedFromDev()) {
+            return false;
+        }
         boolean missing = archivesBySource(null, null).entrySet().stream().anyMatch(entry -> candidates.budget(entry.getKey(), maxPerRun) > 0
                 && !archiveStrategy.select(entry.getKey(), entry.getValue(), 1, BackfillScan.localOnly()).isEmpty());
         backfillState.flush();
@@ -111,9 +125,14 @@ public class ArchiveBackfillService {
     }
 
     /**
-     * Fetches missing strips of the full archives wanted, optionally only one source's or one comic's. Returns when every source is done or stopped.
+     * Fetches missing strips of the full archives wanted, optionally only one source's or one comic's. Returns when every source is done or stopped. Does
+     * nothing on an instance that copies them from dev.
      */
     public ArchiveRunResult run(String sourceFilter, Integer comicId) {
+        if (isCopiedFromDev()) {
+            log.info("Full archives are copied by the promotion from dev here; nothing to fetch");
+            return new ArchiveRunResult(0, 0);
+        }
         Map<String, List<Comic>> archives = archivesBySource(sourceFilter, comicId);
         AtomicInteger attempted = new AtomicInteger();
         AtomicInteger saved = new AtomicInteger();

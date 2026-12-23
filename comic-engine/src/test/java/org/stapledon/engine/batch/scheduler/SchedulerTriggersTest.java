@@ -58,6 +58,8 @@ import org.stapledon.engine.batch.logging.BatchJobLogService;
 import org.stapledon.engine.health.SchedulerHealthCheck;
 import org.stapledon.engine.management.ComicAvatarService;
 import org.stapledon.engine.management.StripDownloadService;
+import org.stapledon.engine.promotion.ArchivePromotionService;
+import org.stapledon.engine.promotion.DevInstance;
 import org.stapledon.engine.promotion.DevPromotionService;
 import org.stapledon.engine.source.CatalogDetailsService;
 import org.stapledon.engine.source.CatalogRefreshService;
@@ -193,10 +195,11 @@ class SchedulerTriggersTest {
 
     private static ApplicationContextRunner jobContext() {
         List<String> keys = jobKeys().toList();
-        return withMocks(new ApplicationContextRunner(), AnalysisService.class, ArchiveBackfillService.class, BackfillStateService.class, BatchExecutionHistory.class,
+        return withMocks(new ApplicationContextRunner(), AnalysisService.class, ArchiveBackfillService.class, ArchivePromotionService.class,
+                BackfillStateService.class, BatchExecutionHistory.class,
                 BatchJobLogService.class, CacheProperties.class, CatalogDetailsService.class, CatalogRefreshService.class,
                 CatalogThumbnailService.class, ComicAvatarService.class, ComicBackfillService.class, ComicConfigurationService.class,
-                DevPromotionService.class, ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class,
+                DevInstance.class, DevPromotionService.class, ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class,
                 MetricsArchiveService.class, PlatformTransactionManager.class, RetrievalStatusService.class, SchedulerStateService.class,
                 SourceRegistry.class, StartDetectionService.class, StripDownloadService.class, StripTextMigrationService.class,
                 ValidationService.class)

@@ -393,12 +393,12 @@ export type RetryComicRetrievalMutationVariables = Exact<{
 
 export type RetryComicRetrievalMutation = { retryComicRetrieval: { queued: boolean, errors: Array<{ message: string }> } };
 
-export type SourceComicFieldsFragment = { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null };
+export type SourceComicFieldsFragment = { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, copiedFromDev: boolean, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null };
 
 export type GetSourcesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetSourcesQuery = { sources: Array<{ id: string, displayName: string, kind: SourceKind, hasCatalog: boolean, catalogCount: number, configuredCount: number, activeCount: number, lastRefreshed: string | null, lastRefreshError: string | null, refreshing: boolean, fullArchives: Array<{ id: number, archive: { status: ArchiveStatus, stripsLeft: number | null, stripsGivenUp: number } | null }>, settings: { userAgent: string | null, throttleMinDelayMs: number, throttleMaxDelayMs: number, retryMaxAttempts: number, retryInitialBackoffMs: number, retryMaxBackoffMs: number, backfillEnabled: boolean, backfillMaxDaysBack: number, backfillMaxPerRun: number, backfillMaxPerDay: number, backfillRecentDays: number, backfillPreferColor: boolean } }> };
+export type GetSourcesQuery = { sources: Array<{ id: string, displayName: string, kind: SourceKind, hasCatalog: boolean, catalogCount: number, configuredCount: number, activeCount: number, lastRefreshed: string | null, lastRefreshError: string | null, refreshing: boolean, fullArchives: Array<{ id: number, archive: { status: ArchiveStatus, copiedFromDev: boolean, stripsLeft: number | null, stripsGivenUp: number } | null }>, settings: { userAgent: string | null, throttleMinDelayMs: number, throttleMaxDelayMs: number, retryMaxAttempts: number, retryInitialBackoffMs: number, retryMaxBackoffMs: number, backfillEnabled: boolean, backfillMaxDaysBack: number, backfillMaxPerRun: number, backfillMaxPerDay: number, backfillRecentDays: number, backfillPreferColor: boolean } }> };
 
 export type GetSourceCatalogQueryVariables = Exact<{
   id: string;
@@ -407,7 +407,7 @@ export type GetSourceCatalogQueryVariables = Exact<{
 }>;
 
 
-export type GetSourceCatalogQuery = { source: { id: string, displayName: string, kind: SourceKind, hasCatalog: boolean, canDetectStart: boolean, catalogCount: number, configuredCount: number, activeCount: number, lastRefreshed: string | null, lastRefreshError: string | null, refreshing: boolean, catalog: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { identifier: string, name: string, author: string | null, description: string | null, tags: Array<string>, pageUrl: string, thumbnailUrl: string | null, thumbnailPending: boolean, startDate: string | null, startStripNumber: number | null, removedAt: string | null, comic: { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null } | null } }> }, orphans: Array<{ id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null }> } | null };
+export type GetSourceCatalogQuery = { source: { id: string, displayName: string, kind: SourceKind, hasCatalog: boolean, canDetectStart: boolean, catalogCount: number, configuredCount: number, activeCount: number, lastRefreshed: string | null, lastRefreshError: string | null, refreshing: boolean, catalog: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { identifier: string, name: string, author: string | null, description: string | null, tags: Array<string>, pageUrl: string, thumbnailUrl: string | null, thumbnailPending: boolean, startDate: string | null, startStripNumber: number | null, removedAt: string | null, comic: { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, copiedFromDev: boolean, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null } | null } }> }, orphans: Array<{ id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, copiedFromDev: boolean, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null }> } | null };
 
 export type RefreshSourceCatalogMutationVariables = Exact<{
   source: string;
@@ -421,7 +421,7 @@ export type AddComicFromCatalogMutationVariables = Exact<{
 }>;
 
 
-export type AddComicFromCatalogMutation = { addComicFromCatalog: { comic: { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null } | null, errors: Array<{ message: string, field: string | null, code: ErrorCode | null }> } };
+export type AddComicFromCatalogMutation = { addComicFromCatalog: { comic: { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, copiedFromDev: boolean, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null } | null, errors: Array<{ message: string, field: string | null, code: ErrorCode | null }> } };
 
 export type UpdateSourceComicMutationVariables = Exact<{
   id: number;
@@ -429,7 +429,7 @@ export type UpdateSourceComicMutationVariables = Exact<{
 }>;
 
 
-export type UpdateSourceComicMutation = { updateComic: { comic: { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null } | null, errors: Array<{ message: string, field: string | null, code: ErrorCode | null }> } };
+export type UpdateSourceComicMutation = { updateComic: { comic: { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, copiedFromDev: boolean, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null } | null, errors: Array<{ message: string, field: string | null, code: ErrorCode | null }> } };
 
 export type FetchComicAvatarMutationVariables = Exact<{
   id: number;
@@ -451,7 +451,7 @@ export type SetComicFullArchiveMutationVariables = Exact<{
 }>;
 
 
-export type SetComicFullArchiveMutation = { setComicFullArchive: { comic: { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null } | null, errors: Array<{ message: string }> } };
+export type SetComicFullArchiveMutation = { setComicFullArchive: { comic: { id: number, name: string, sourceIdentifier: string | null, enabled: boolean | null, active: boolean | null, avatarUrl: string | null, avatarAvailable: boolean | null, avatarPending: boolean, oldest: string | null, firstStripNumber: number | null, sourceStartDate: string | null, startSource: StartSource | null, startPending: boolean, reportedStartDate: string | null, reportedStartStripNumber: number | null, archive: { status: ArchiveStatus, copiedFromDev: boolean, completedAt: string | null, stripsLeft: number | null, stripsGivenUp: number } | null } | null, errors: Array<{ message: string }> } };
 
 export type RetryGivenUpStripsMutationVariables = Exact<{
   comicId: number;
@@ -523,6 +523,7 @@ export const SourceComicFieldsFragmentDoc = new TypedDocumentString(`
   reportedStartStripNumber
   archive {
     status
+    copiedFromDev
     completedAt
     stripsLeft
     stripsGivenUp
@@ -1879,6 +1880,7 @@ export const GetSourcesDocument = new TypedDocumentString(`
       id
       archive {
         status
+        copiedFromDev
         stripsLeft
         stripsGivenUp
       }
@@ -2004,6 +2006,7 @@ export const GetSourceCatalogDocument = new TypedDocumentString(`
   reportedStartStripNumber
   archive {
     status
+    copiedFromDev
     completedAt
     stripsLeft
     stripsGivenUp
@@ -2114,6 +2117,7 @@ export const AddComicFromCatalogDocument = new TypedDocumentString(`
   reportedStartStripNumber
   archive {
     status
+    copiedFromDev
     completedAt
     stripsLeft
     stripsGivenUp
@@ -2167,6 +2171,7 @@ export const UpdateSourceComicDocument = new TypedDocumentString(`
   reportedStartStripNumber
   archive {
     status
+    copiedFromDev
     completedAt
     stripsLeft
     stripsGivenUp
@@ -2272,6 +2277,7 @@ export const SetComicFullArchiveDocument = new TypedDocumentString(`
   reportedStartStripNumber
   archive {
     status
+    copiedFromDev
     completedAt
     stripsLeft
     stripsGivenUp

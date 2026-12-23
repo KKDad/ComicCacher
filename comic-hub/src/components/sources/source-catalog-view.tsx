@@ -17,6 +17,7 @@ import { useSourceCatalog } from '@/hooks/use-source-catalog';
 import { useUser } from '@/contexts/user-context';
 import { isAdmin } from '@/lib/roles';
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/date-utils';
+import { isFetchingArchive } from '@/lib/archive-text';
 import type { SourceComic } from '@/types/sources';
 
 function orphanItem(comic: SourceComic): CatalogRowItem {
@@ -53,7 +54,7 @@ export function SourceCatalogView({ sourceId }: { sourceId: string }) {
         markBusy();
       }
     },
-    onBackfill: (comic: SourceComic) => actions.backfillComic(comic.id, comic.archive?.status === 'IN_PROGRESS'),
+    onBackfill: (comic: SourceComic) => actions.backfillComic(comic.id, isFetchingArchive(comic.archive)),
     onFullArchiveChange: (comic: SourceComic, on: boolean) => actions.setFullArchive(comic.id, on),
     onRetryGivenUp: (comic: SourceComic) => actions.retryGivenUp(comic.id),
     onFetchAvatar: (comic: SourceComic) => {

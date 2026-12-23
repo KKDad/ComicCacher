@@ -212,6 +212,9 @@ How much of a comic's full archive is stored, back to its first strip.
 type ComicArchive {
     status: ArchiveStatus!
 
+    """True on an instance that copies full archives from dev once they are complete there. Which comics get one is then chosen on dev."""
+    copiedFromDev: Boolean!
+
     """When the archive was first complete; null unless it is."""
     completedAt: DateTime
 
@@ -292,7 +295,7 @@ extend type Mutation {
     fetchComicAvatar(id: Int!): QueueComicTaskPayload! @hasRole(role: "ADMIN")
 
     """
-    Switch fetching a comic's full archive on or off. Off keeps the strips already stored.
+    Switch fetching a comic's full archive on or off. Off keeps the strips already stored. Refused where archives are copied from dev.
     """
     setComicFullArchive(comicId: Int!, enabled: Boolean!): UpdateComicPayload! @hasRole(role: "ADMIN")
 

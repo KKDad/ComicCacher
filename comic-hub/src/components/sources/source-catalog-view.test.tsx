@@ -182,7 +182,7 @@ describe('SourceCatalogView', () => {
   });
 
   it('switches a full archive and retries what it skipped', async () => {
-    const archive = { status: 'IN_PROGRESS', completedAt: null, stripsLeft: 12, stripsGivenUp: 2 } as const;
+    const archive = { status: 'IN_PROGRESS', copiedFromDev: false, completedAt: null, stripsLeft: 12, stripsGivenUp: 2 } as const;
     loaded([mockEntry({ identifier: 'freefall', name: 'Freefall', comic: mockSourceComic({ name: 'Freefall', archive }) }), configured]);
     renderView();
 
@@ -198,6 +198,18 @@ describe('SourceCatalogView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More for Freefall' }));
     await userEvent.click(screen.getByRole('menuitem', { name: /Backfill this comic/ }));
     expect(actions.backfillComic).toHaveBeenCalledWith(1, true);
+  });
+
+  it('has no switch where full archives are copied from dev', async () => {
+    const archive = { status: 'IN_PROGRESS', copiedFromDev: true, completedAt: null, stripsLeft: 12, stripsGivenUp: 0 } as const;
+    loaded([mockEntry({ identifier: 'freefall', name: 'Freefall', comic: mockSourceComic({ name: 'Freefall', archive }) })]);
+    renderView();
+
+    expect(screen.getByText('Full archive: copied from dev once it is complete there')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /full archive/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'More for Freefall' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /Backfill this comic/ }));
+    expect(actions.backfillComic).toHaveBeenCalledWith(1, false);
   });
 
   it('edits the start date in a dialog', async () => {

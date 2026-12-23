@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { SourceSettingsList } from './source-settings';
-import { describeArchives } from '@/lib/archive-text';
+import { describeArchives, isFetchingArchive } from '@/lib/archive-text';
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/date-utils';
 import type { SourceSummary } from '@/types/sources';
 
@@ -127,7 +127,7 @@ export function SourceCard({ source, canChange, onRefresh, onBackfill }: SourceC
             </Button>
             <Button
               onClick={() => {
-                onBackfill(source.id, archives.some((archive) => archive.status === 'IN_PROGRESS'));
+                onBackfill(source.id, archives.some(isFetchingArchive));
                 setConfirmBackfill(false);
               }}
             >

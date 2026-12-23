@@ -186,6 +186,8 @@ What both jobs share:
 - **A broken site:** the comic is left until the next run after `max-consecutive-failures` failed downloads in a row. For a numbered comic, strips that aren't there count too, so a redesigned site doesn't get the whole archive given up at once. A daily comic's archive has many days without a strip, so those don't count.
 - **Job parameters:** `source`, `comic`, `resetState`, as for `ComicBackfillJob`
 
+**On prod** the job never fetches anything: [PromoteFromDevJob](#promotefromdevjob) copies the archives dev has completed.
+
 **Expected time** at the configured delays: Kevin and Kell (about 11,000 strips since 1995, one every 10-12 s) needs about 34 hours. The others finish within about a day.
 
 ### AvatarBackfillJob
@@ -222,13 +224,16 @@ What both jobs share:
 
 **Config class:** `PromoteFromDevJobConfig`
 
-**Pattern:** Tasklet (single step), delegating to `DevPromotionService`.
+**Pattern:** Tasklet (single step), delegating to `DevPromotionService` for the last days and then to `ArchivePromotionService` for full archives. `DevInstance` is the client for dev's endpoints.
 
 - Runs at 07:00, after dev's 06:00 download and before prod's own (07:30, set in `utils/prod/docker-compose.yml`), so on most days prod's download finds every strip already cached
 - Parameters: `days` (default `batch.promote-from-dev.days`, 1 = today only; at most `comics.promotion.max-days`, 7), `source` (one source, or `ALL`) and `comic` (prod's comic id). A larger `days` fails the run at once
 - Reads dev's manifest for the window, then for each comic enabled on prod that matches on source and source identifier (the two instances number comics separately), fetches each strip prod has no file for and saves it with `ComicStorageFacade.saveStrip`. That validates it, skips duplicates and writes the date index, image hashes and metadata sidecar (with dev's transcript and alt text), as a download would. A strip already on disk is never fetched or overwritten
 - Raises the comic's `oldest` / `newest` in `comics.json` to cover what it saved
-- Indexed sources are left out: their strip numbers aren't in the manifest, and prod's own download tracks them
+- Indexed sources are left out of the last days: their strip numbers aren't in the manifest, and prod's own download tracks them. Their full archives are copied
+- **Full archives:** copies every strip of the archives dev has completed (see [ArchiveBackfillJob](#archivebackfilljob)), numbered comics too, newest first, at most `batch.promote-from-dev.archive-max-per-run` (5000) a run; the next run continues. Once every strip is here, the comic's start and strip numbers are filled in and its archive is recorded as complete
+  - Dev chooses which comics get one: prod's `fullArchive` follows dev's list. A comic dev doesn't archive is backfilled on prod as usual
+  - A strip prod can't store is given up after `give-up-after` tries, and **Retry N skipped** asks for it again. Three failed answers from dev in a row stop the run, and aren't held against the strips
 - Only prod sets `comics.promotion.source-url`; elsewhere scheduled and startup makeup runs are skipped by its precondition and a manual run does nothing. The job stays registered there, so every environment runs the same jobs and only the missing URL keeps this one idle
 - Dev unreachable or rejecting the token fails the run. A strip that can't be fetched or saved is logged at WARN and counted; the rest go on, and the step fails at the end so the batch history shows it. One INFO line sums up each run: `Promoted 46 strips from http://comics-api-dev:8888 for 2026-10-01 to 2026-10-01 (comics=46 already-here=0 duplicate=0 failed=0 not-here=3) in 9120ms`
 

@@ -20,19 +20,25 @@ import java.util.Arrays;
 import org.stapledon.engine.batch.config.ComicDownloadJobConfig;
 import org.stapledon.engine.batch.config.PromoteFromDevJobConfig;
 import org.stapledon.engine.batch.scheduler.CatchUpWeight;
+import org.stapledon.engine.promotion.ArchivePromotionService;
+import org.stapledon.engine.promotion.ArchivePromotionService.ArchivePromotionResult;
+import org.stapledon.engine.promotion.DevInstance;
 import org.stapledon.engine.promotion.DevPromotionService;
 import org.stapledon.engine.promotion.DevPromotionService.PromotionResult;
 import org.stapledon.engine.source.SourceRegistry;
 
 class PromoteFromDevJobConfigTest {
 
+    private ArchivePromotionService archives;
     private DevPromotionService promotionService;
     private PromoteFromDevJobConfig config;
 
     @BeforeEach
     void setUp() {
+        archives = mock(ArchivePromotionService.class);
+        when(archives.promote(any(), any())).thenReturn(new ArchivePromotionResult(0, 0));
         promotionService = mock(DevPromotionService.class);
-        config = new PromoteFromDevJobConfig(promotionService, mock(SourceRegistry.class));
+        config = new PromoteFromDevJobConfig(archives, mock(DevInstance.class), promotionService, mock(SourceRegistry.class));
         setField(config, "defaultDays", 1);
     }
 
@@ -71,16 +77,18 @@ class PromoteFromDevJobConfigTest {
         config.promoteFromDevTasklet("7", "gocomics", "42").execute(null, null);
 
         verify(promotionService).promote(7, "gocomics", 42);
+        verify(archives).promote("gocomics", 42);
     }
 
     @Test
     void failedStrips_failTheStep() {
         when(promotionService.promote(anyInt(), any(), any())).thenReturn(new PromotionResult(true, 1, 3, 0, 0, 2, 0));
+        when(archives.promote(any(), any())).thenReturn(new ArchivePromotionResult(10, 1));
 
         Tasklet tasklet = config.promoteFromDevTasklet("1", null, null);
 
         assertThatThrownBy(() -> tasklet.execute(null, null))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("2 strip(s)");
+                .hasMessageContaining("3 strip(s)");
     }
 }

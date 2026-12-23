@@ -40,7 +40,7 @@ export interface CatalogRowActions {
   /** Visible (enabled) switched; adds the comic first when it isn't configured. */
   onVisibleChange: (item: CatalogRowItem, on: boolean) => void;
   onBackfill: (comic: SourceComic) => void;
-  /** Full archive switched; only for a comic whose source can serve one. */
+  /** Full archive switched; only for a comic whose source can serve one, and not where it is copied from dev. */
   onFullArchiveChange: (comic: SourceComic, on: boolean) => void;
   onRetryGivenUp: (comic: SourceComic) => void;
   onFetchAvatar: (comic: SourceComic) => void;
@@ -160,7 +160,7 @@ export function CatalogRow({ item, numbered, canChange, busy, activeTag, onTagCl
           />
           <span>Visible</span>
         </label>
-        {comic && archive && (
+        {comic && archive && !archive.copiedFromDev && (
           <label className="flex items-center gap-2 text-sm">
             <Switch
               checked={archive.status !== 'OFF'}
