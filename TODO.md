@@ -1,26 +1,15 @@
 # ComicCacher TODO
 
-## Backfill single-comic sources quickly, then stop
+## Full archives from GoComics with a subscription
 
-- Goal: a source that carries one comic (xkcd, Questionable Content, Freefall, Kevin and Kell, Penny Arcade) gets its whole archive in 1–3 days. After that it is recorded as complete and never backfilled again
-- Why it's slow now:
-  - A numbered comic gets at most `max-consecutive-failures` (3) strips per run, whatever `max-per-run` says, because the scan counts strips it hasn't tried yet as failures. At 7 runs a day that is 21 strips: about 160 days for xkcd (3,340 strips) and 280 for Questionable Content (about 5,900)
-  - Kevin and Kell and Penny Arcade have the same limit on older strips, and also stop at `max-days-back=365`
-  - `delay-between-comics-ms` (10 s) is added on top of each source's own throttle
-- Why it never finishes: `BackfillStateService` only learns from dates, not strip numbers. A strip that can't be stored (xkcd #404 and the interactive ones, or a Questionable Content strip whose date is already taken) is retried on every run. Three of those in a row block everything older
-- Review the whole backfill first (`ComicBackfillService`, `BackfillStateService`, `ComicBackfillJobConfig`), then:
-  - Count only real failures towards the consecutive limit, and let the per-source budget decide how many strips a run takes
-  - Give single-comic sources a higher budget and no `max-days-back`. Keep each source's throttle, Kevin and Kell's 10 s crawl delay, and stopping on a 429 or repeated 403s
-  - Don't let a long archive run hold up the other sources' recent strips: a run that would overlap one in progress isn't launched
-  - Record given-up strip numbers in `backfill-state.json`, as for dates
-- Make it adaptive: record per comic whether its archive is complete (every strip back to the first is stored or given up)
-  - Skip the history scan for a complete comic, with no disk checks or web requests. Still check the recent days, so a missed daily download is filled in
-  - Decide whether given-up strips in a complete archive are still retried after `retry-given-up-after-days` (30)
-  - Reopen it when the comic's start moves earlier, its stored strips are deleted, or an admin runs the job with `resetState=true`
-  - Show the state (complete, or strips left) on the Sources page
-- Prod only copies the last 7 days from dev, so dev and prod would each download the full archive. Consider letting `PromoteFromDevJob` copy a completed archive instead
-- Priority: Medium
-
+- GoComics serves only the last 14 days for free. A subscription serves the rest, so chosen comics could get their full archive
+- The backfill is ready for it: `GoComicsSource.archiveAvailable()` returning true lets one GoComics comic use the archive strategy while the rest stay on the 14-day window
+- Still to do:
+  - Check what the subscription's terms allow
+  - Sign in, with the credentials from environment variables, never logged. `archiveAvailable()` returns true only when they are set
+  - Set `max-per-day` so the archive uses only what the 14-day window leaves over, and stop both for the day after a 429
+- For scale: Garfield has about 17,000 strips since 1978. At today's 8-20 s pacing that is about 3 days non-stop, or 12 weeks at 200 a day
+- Priority: Low, until there is a subscription
 
 ## Generate missing transcripts with an LLM
 

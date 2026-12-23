@@ -61,8 +61,8 @@ Download engine, filesystem storage, image validation, and Spring Batch job infr
 | Hash algorithms | `MD5ImageHasher`, `SHA256ImageHasher`, `AverageImageHasher`, `DifferenceImageHasher` |
 | Analysis | `ImageAnalysisService` (color/grayscale detection via pixel sampling) |
 | Batch infrastructure | `CronJobScheduler`, `ManualJobLauncher`, `SchedulerTriggers`, `StartupJobRunner`, `SchedulerStateService`, `JsonBatchExecutionTracker`, `BatchExecutionHistory`, `BatchJobBaseConfig` |
-| Batch jobs | `ComicDownloadJobConfig`, `ComicBackfillJobConfig`, `AvatarBackfillJobConfig`, `ImageMetadataBackfillJobConfig`, `MetricsArchiveJobConfig`, `PromoteFromDevJobConfig`, `RetrievalRecordPurgeJobConfig`, `SourceCatalogJobConfig` |
-| Batch support | `ComicBackfillService`, `BackfillConfigurationService`, `BackfillStateService`, `StripTextMigrationService`, `BatchJobMonitoringService`, `LoggingJobExecutionListener` |
+| Batch jobs | `ArchiveBackfillJobConfig`, `ComicDownloadJobConfig`, `ComicBackfillJobConfig`, `AvatarBackfillJobConfig`, `ImageMetadataBackfillJobConfig`, `MetricsArchiveJobConfig`, `PromoteFromDevJobConfig`, `RetrievalRecordPurgeJobConfig`, `SourceCatalogJobConfig` |
+| Batch support | `ComicBackfillService`, `ArchiveBackfillService`, `BackfillStrategy` (window, history and archive), `BackfillRun`, `BackfillCandidates`, `BackfillConfigurationService`, `BackfillStateService`, `StripTextMigrationService`, `BatchJobMonitoringService`, `LoggingJobExecutionListener` |
 | Health | `SchedulerHealthCheck` |
 
 ### comic-api

@@ -9,7 +9,7 @@ Six JSON files and the daily metrics snapshots track runtime state, job history 
 | `batch-executions.json` | Spring Batch job execution history | `comic-engine` | `BatchExecutionHistory` | Yes |
 | `retrieval-status.json` | Comic retrieval attempt records | `comic-engine` | `JsonRetrievalStatusRepository` | Yes |
 | `scheduler-state.json` | Scheduler pause/resume state | `comic-engine` | `SchedulerStateService` | Yes |
-| `backfill-state.json` | What the comic backfill learned: given-up dates, history horizons, daily attempt counts | `comic-engine` | `BackfillStateService` | Yes |
+| `backfill-state.json` | What the comic backfill learned: given-up dates and strips, history horizons, complete archives, daily attempt counts | `comic-engine` | `BackfillStateService` | Yes |
 | `source-catalog.json` | Every source's list of comics, for the Sources page | `comic-engine` | `SourceCatalogRepository` | Yes |
 | `access-metrics.json` | Per-comic access statistics | `comic-metrics` | `AccessMetricsRepository` | Yes |
 | `metrics-history/{yyyy-MM-dd}.json` | Daily snapshot of combined metrics | `comic-metrics` | `MetricsArchiver` | Yes |
@@ -202,7 +202,7 @@ Written with `NfsFileOperations.atomicWrite()`, like the other state files.
 
 ## 4. backfill-state.json
 
-What `ComicBackfillJob` has learned about what isn't worth asking for again. Kept in memory and written once per chunk; expired entries are dropped when it is written. See [ComicBackfillJob](../design/batch-jobs.md#comicbackfilljob) for the rules, and pass `resetState=true` to the job to forget it all.
+What `ComicBackfillJob` and `ArchiveBackfillJob` have learned about what isn't worth asking for again. Kept in memory and written as they go; expired entries are dropped when it is written. See [Backfill Strategies](../design/batch-jobs.md#backfill-strategies) for the rules, and pass `resetState=true` to a job to forget it all, or with `source` or `comic` only theirs.
 
 **DTO:** `BackfillState` (`comic-engine`)
 
@@ -213,7 +213,8 @@ What `ComicBackfillJob` has learned about what isn't worth asking for again. Kep
       "horizonDays": 7,
       "horizonDetectedAt": "2026-10-05T11:32:10Z",
       "attemptDate": "2026-10-06",
-      "attemptsOnDate": 12
+      "attemptsOnDate": 12,
+      "stoppedOn": null
     }
   },
   "comics": {
@@ -225,8 +226,16 @@ What `ComicBackfillJob` has learned about what isn't worth asking for again. Kep
       "consecutiveOldFailures": 1,
       "consecutiveOldFailuresNewest": "2026-09-14",
       "failures": {
-        "2026-09-14": { "count": 2, "lastOutcome": "UNAVAILABLE", "lastAttempt": "2026-10-06T13:31:05Z" }
+        "2026-09-14": { "count": 2, "lastOutcome": "UNAVAILABLE", "lastAttempt": "2026-10-06T13:31:05Z", "archive": false }
       }
+    },
+    "57": {
+      "name": "xkcd",
+      "source": "xkcd",
+      "stripFailures": {
+        "404": { "count": 2, "lastOutcome": "UNAVAILABLE", "lastAttempt": "2026-12-24T03:15:20Z", "archive": true }
+      },
+      "archive": { "completedAt": "2026-12-24T03:15:22Z", "start": "1", "through": "3340" }
     }
   }
 }
@@ -237,11 +246,14 @@ What `ComicBackfillJob` has learned about what isn't worth asking for again. Kep
 | `sources` | `Map<String, SourceState>` | By source id |
 | `horizonDays` | `Integer` (nullable) | How many days back the source still serves strips; null when not learned |
 | `attemptDate` / `attemptsOnDate` | `LocalDate` / `int` | The day being counted, and the backfill downloads attempted that day (for `max-per-day`) |
+| `stoppedOn` | `LocalDate` (nullable) | The day the source refused so much that the backfill asks it for nothing more until the next. Only for sources with a window (GoComics) |
 | `comics` | `Map<String, ComicState>` | By comic id |
 | `horizonDate` | `LocalDate` (nullable) | Dates on or before it aren't scanned; null when not learned |
 | `horizonDetectedAt` | `OffsetDateTime` (nullable) | When the source's or comic's horizon was learned (UTC) |
 | `consecutiveOldFailures` / `consecutiveOldFailuresNewest` | `int` / `LocalDate` | Different old dates in a row that came back unavailable, and the newest of them |
-| `failures` | `Map<String, DateFailure>` | By date: how often it failed (`count`), the `lastOutcome` (`UNAVAILABLE` or `DUPLICATE`) and the `lastAttempt` |
+| `failures` | `Map<String, Failure>` | By date: how often it failed (`count`), the `lastOutcome` (`UNAVAILABLE`, `DUPLICATE`, `ERROR` or `NOT_SAVED`), the `lastAttempt`, and `archive`: true when it failed while the full archive was fetched, so it never expires |
+| `stripFailures` | `Map<String, Failure>` | The same by strip number, for a numbered comic |
+| `archive` | `ArchiveState` (nullable) | Set once every strip of the full archive is stored or given up: when that first happened (`completedAt`), and the first (`start`) and newest (`through`) strip it covers, as dates or strip numbers |
 
 ---
 

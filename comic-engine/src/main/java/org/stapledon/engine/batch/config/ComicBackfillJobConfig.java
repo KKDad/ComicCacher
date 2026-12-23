@@ -2,7 +2,6 @@ package org.stapledon.engine.batch.config;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.MDC;
 import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
@@ -24,39 +23,27 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
-import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
-import org.stapledon.common.dto.Comic;
-import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.SaveResult;
-import org.stapledon.common.util.LogContext;
+import org.stapledon.engine.batch.BackfillRun;
 import org.stapledon.engine.batch.BackfillStateService;
-import org.stapledon.engine.batch.ComicBackfillService;
-import org.stapledon.engine.batch.ComicBackfillService.BackfillTask;
-import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
-import org.stapledon.engine.batch.ComicBackfillService.StripBackfillTask;
+import org.stapledon.engine.batch.BackfillTask;
 import org.stapledon.engine.batch.BatchExecutionHistory;
+import org.stapledon.engine.batch.ComicBackfillService;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition.Option;
-import org.stapledon.engine.downloader.DownloaderConstants;
-import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.source.SourceRegistry;
 
 /**
  * Spring Batch configuration for comic backfill job. Gradually backfills missing comic strips: recent days first, then older history.
  * <p>
  * The job runs at every cron time (several times a day), but a scheduled run is skipped without any web request when
- * {@link ComicBackfillService#hasMissingStrips(String)} finds nothing to do. Within a run, the first HTTP 429 from a source, or
- * {@link DownloaderConstants#BLOCKED_IN_A_ROW_TO_STOP_SOURCE} HTTP 403s in a row, stop backfill for that source until the next run.
- * Unavailable and duplicate results are recorded in {@link BackfillStateService} so later runs can skip them.
+ * {@link ComicBackfillService#hasMissingStrips(String)} finds nothing to do. Failures are recorded in {@link BackfillStateService} so later runs can
+ * skip them. {@link ArchiveBackfillJobConfig} fetches full archives.
  */
 @Slf4j
 @Configuration(proxyBeanMethods = false)
@@ -64,7 +51,6 @@ import org.stapledon.engine.source.SourceRegistry;
 @ConditionalOnProperty(name = "batch.comic-backfill.enabled", havingValue = "true", matchIfMissing = true)
 public class ComicBackfillJobConfig {
 
-    private final StripDownloadService stripDownloads;
     private final ComicBackfillService backfillService;
     private final BackfillStateService backfillState;
 
@@ -136,7 +122,7 @@ public class ComicBackfillJobConfig {
     /**
      * Reader that provides the list of backfill tasks (comic + date pairs). Uses @StepScope so findMissingStrips() is called when the job runs, not at application startup. Accepts an
      * optional "source" job parameter to filter by comic source, an optional "comic" id to backfill just that comic, and "resetState=true" to forget
-     * what earlier runs learned first.
+     * what earlier runs learned about them first.
      */
     @Bean
     @StepScope
@@ -144,10 +130,10 @@ public class ComicBackfillJobConfig {
     public ItemReader<BackfillTask> backfillTaskReader(@Value("#{jobParameters['source']}") String sourceFilter,
             @Value("#{jobParameters['comic']}") String comicFilter,
             @Value("#{jobParameters['resetState']}") String resetState) {
-        if (Boolean.parseBoolean(resetState)) {
-            backfillState.reset();
-        }
         Integer comicId = parseComicId(comicFilter);
+        if (Boolean.parseBoolean(resetState)) {
+            backfillState.reset(sourceFilter, comicId);
+        }
         log.debug("Building backfill task list for job execution (sourceFilter={}, comic={})", sourceFilter, comicId);
         List<BackfillTask> tasks = backfillService.findMissingStrips(sourceFilter, comicId);
         if (tasks.isEmpty()) {
@@ -159,68 +145,30 @@ public class ComicBackfillJobConfig {
     }
 
     /**
-     * Processor that downloads a comic for a specific date. Uses downloadStripForDate for efficient single-comic downloads - the comic has already been validated and filtered by
-     * ComicBackfillService. Step-scoped so each run starts with an empty set of rate-limited sources.
-     * <ul>
-     * <li>A 429 fails at once (the source still backs off) and stops that source's remaining tasks for this run; so do
-     * {@link DownloaderConstants#BLOCKED_IN_A_ROW_TO_STOP_SOURCE} 403s in a row.</li>
-     * <li>Unavailable and duplicate results are recorded so later runs can give up on the date or learn the source's history horizon.</li>
-     * <li>A numbered strip's failures are recorded so later runs can give up on it and carry on to older ones.</li>
-     * </ul>
+     * Processor that downloads one strip through a {@link BackfillRun}, which skips the rest of a source that refuses us. Step-scoped, so each run starts
+     * with no source stopped.
      */
     @Bean
     @StepScope
     @Qualifier("backfillTaskProcessor")
     public ItemProcessor<BackfillTask, ComicDownloadResult> backfillTaskProcessor() {
-        Set<String> stoppedSources = new HashSet<>();
-        Map<String, Integer> blockedInARow = new HashMap<>();
+        BackfillRun run = backfillService.newRun();
         return task -> {
-            String source = task.comic().getSource();
-            if (stoppedSources.contains(source)) {
-                log.debug("Skipping {} backfill for {} - source was stopped this run", source, task.comic().getName());
+            if (run.isStopped(task)) {
+                log.debug("Skipping {} backfill for {} - stopped this run", task.comic().getSource(), task.comic().getName());
                 return null;
             }
-            try (var _ = MDC.putCloseable(LogContext.COMIC, task.comic().getName());
-                    var _ = MDC.putCloseable(task instanceof StripBackfillTask ? LogContext.STRIP : LogContext.DATE, taskTarget(task))) {
-                // Add a small delay between comics to avoid overwhelming sources
-                if (delayBetweenComics > 0) {
-                    Thread.sleep(delayBetweenComics);
-                }
-
-                return switch (task) {
-                    case DateBackfillTask dateTask -> {
-                        log.info("Backfilling {} for date: {}", dateTask.comic().getName(), dateTask.date());
-                        ComicDownloadResult result = stripDownloads.downloadStripForDate(dateTask.comic(), dateTask.date(), true).orElse(null);
-                        backfillState.recordAttempt(source);
-                        recordOutcome(dateTask, result);
-                        noteSourceResponse(source, result, stoppedSources, blockedInARow);
-                        yield result;
-                    }
-                    case StripBackfillTask(var comic, var stripNumber) -> {
-                        log.info("Backfilling {} for strip #{}", comic.getName(), stripNumber);
-                        ComicDownloadResult result = stripDownloads.downloadStripByNumber(comic, stripNumber).orElse(null);
-                        backfillState.recordAttempt(source);
-                        recordStripOutcome(comic, stripNumber, result);
-                        noteSourceResponse(source, result, stoppedSources, blockedInARow);
-                        yield result;
-                    }
-                };
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                log.warn("Backfill interrupted for {} ({})", task.comic().getName(), taskTarget(task));
-                return failedResult(task, "Backfill interrupted");
-            } catch (Exception e) {
-                // Return a failure rather than null: null would be counted as filtered and the error would vanish from the step counts
-                log.error("Error backfilling {} ({})", task.comic().getName(), taskTarget(task), e);
-                return failedResult(task, "Error backfilling: " + e.getMessage());
-            }
+            // A small delay between comics avoids overwhelming sources. An interrupted one fails the step: the app is shutting down
+            Thread.sleep(delayBetweenComics);
+            log.info("Backfilling {} for {}", task.comic().getName(), task.target());
+            return run.download(task, backfillService.strategyFor(task.comic())).orElse(null);
         };
     }
 
     /**
      * The "comic" job parameter as a comic id, or null when it is blank. A value that isn't a number is ignored with a warning.
      */
-    public static Integer parseComicId(String comicFilter) {
+    static Integer parseComicId(String comicFilter) {
         if (comicFilter == null || comicFilter.isBlank()) {
             return null;
         }
@@ -229,83 +177,6 @@ public class ComicBackfillJobConfig {
         } catch (NumberFormatException _) {
             log.warn("Ignoring backfill comic parameter '{}': not a comic id", comicFilter);
             return null;
-        }
-    }
-
-    private static String taskTarget(BackfillTask task) {
-        return switch (task) {
-            case DateBackfillTask(var _, var date) -> date.toString();
-            case StripBackfillTask(var _, var stripNumber) -> "#" + stripNumber;
-        };
-    }
-
-    private static ComicDownloadResult failedResult(BackfillTask task, String message) {
-        ComicDownloadRequest.ComicDownloadRequestBuilder request = ComicDownloadRequest.builder()
-                .comicId(task.comic().getId())
-                .comicName(task.comic().getName())
-                .source(task.comic().getSource())
-                .sourceIdentifier(task.comic().getSourceIdentifier());
-        if (task instanceof DateBackfillTask(var _, var date)) {
-            request.date(date);
-        }
-        return ComicDownloadResult.failure(request.build(), message, FailureKind.ERROR);
-    }
-
-    /**
-     * Feeds one date task's result to the backfill state.
-     */
-    private void recordOutcome(DateBackfillTask task, ComicDownloadResult result) {
-        if (result == null || result.isRateLimited() || result.isBlocked()) {
-            // Already cached, the save failed, or the source turned us away: nothing learned about the date
-            return;
-        }
-        if (result.isSuccessful() && result.getSaveOutcome() == SaveResult.Outcome.DUPLICATE_SKIPPED) {
-            backfillState.recordUnavailable(task.comic(), task.date(), BackfillStateService.OUTCOME_DUPLICATE);
-        } else if (result.isSuccessful()) {
-            backfillState.recordSuccess(task.comic(), task.date());
-        } else if (result.getFailureKind() == FailureKind.UNAVAILABLE) {
-            backfillState.recordUnavailable(task.comic(), task.date(), BackfillStateService.OUTCOME_UNAVAILABLE);
-        }
-        // Other failures (network errors, exceptions) are transient: retry next run
-    }
-
-    /**
-     * Feeds one numbered task's result to the backfill state.
-     */
-    private void recordStripOutcome(Comic comic, int stripNumber, ComicDownloadResult result) {
-        if (result == null || result.isRateLimited() || result.isBlocked()) {
-            // The save failed, or the source turned us away: nothing learned about the strip
-            return;
-        }
-        if (result.isSuccessful() && result.getSaveOutcome() == SaveResult.Outcome.DUPLICATE_SKIPPED) {
-            backfillState.recordStripFailure(comic, stripNumber, BackfillStateService.OUTCOME_DUPLICATE);
-        } else if (result.isSuccessful()) {
-            backfillState.recordStripSuccess(comic, stripNumber);
-        } else {
-            backfillState.recordStripFailure(comic, stripNumber,
-                    result.getFailureKind() == FailureKind.UNAVAILABLE ? BackfillStateService.OUTCOME_UNAVAILABLE : BackfillStateService.OUTCOME_ERROR);
-        }
-    }
-
-    /**
-     * Stops the source for this run on a 429, or on {@link DownloaderConstants#BLOCKED_IN_A_ROW_TO_STOP_SOURCE} 403s in a row.
-     */
-    private static void noteSourceResponse(String source, ComicDownloadResult result, Set<String> stoppedSources, Map<String, Integer> blockedInARow) {
-        if (result == null) {
-            // Already cached, or the save failed: the source wasn't asked
-            return;
-        }
-        if (result.isRateLimited()) {
-            stoppedSources.add(source);
-            log.warn("Source {} rate limited backfill (HTTP 429); skipping its remaining backfill tasks until the next run", source);
-            return;
-        }
-        int blocked = result.isBlocked() ? blockedInARow.merge(source, 1, Integer::sum) : 0;
-        if (blocked == 0) {
-            blockedInARow.remove(source);
-        } else if (blocked >= DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE) {
-            stoppedSources.add(source);
-            log.warn("Source {} refused {} backfill downloads in a row (HTTP 403); skipping its remaining backfill tasks until the next run", source, blocked);
         }
     }
 

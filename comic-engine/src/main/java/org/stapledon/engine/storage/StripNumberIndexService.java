@@ -73,6 +73,14 @@ public class StripNumberIndexService {
     }
 
     /**
+     * True when a comic's index was read, so a number missing from {@link #getDownloadedStripNumbers} really isn't downloaded.
+     */
+    public boolean isReadable(int comicId, String comicName) {
+        getDownloadedStripNumbers(comicId, comicName);
+        return !getIndexFile(comicId, comicName).isUnreadable();
+    }
+
+    /**
      * Records a downloaded strip number in the index.
      * Thread-safe: holds the comic's lock to prevent concurrent modification.
      */

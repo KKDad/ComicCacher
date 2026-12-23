@@ -35,7 +35,7 @@ import org.stapledon.common.dto.BackfillSourceConfig;
  * batch.comic-backfill.default-recent-days=7
  * batch.comic-backfill.default-max-days-back=365
  * batch.comic-backfill.sources.gocomics.max-per-run=30
- * batch.comic-backfill.sources.gocomics.max-days-back=730
+ * batch.comic-backfill.sources.gocomics.max-days-back=13
  * </pre>
  */
 @Getter
@@ -57,8 +57,8 @@ public class BackfillConfigurationService {
     private final boolean enabled;
 
     /**
-     * Maximum consecutive failures before stopping scan for a comic.
-     * This helps detect comics that don't exist as far back as we're scanning.
+     * Failures in a row after which a run leaves the rest of a comic for the next one. For a daily comic's older dates it counts the missing dates a scan
+     * picks, which helps detect comics that don't exist as far back as we're scanning.
      */
     private final int maxConsecutiveFailures;
 
@@ -208,5 +208,15 @@ public class BackfillConfigurationService {
                 .map(s -> s.get(source))
                 .map(BackfillSourceConfig::isPreferColor)
                 .orElse(true);
+    }
+
+    /**
+     * Whether a source's comics get their full archive fetched. False if no explicit config.
+     */
+    public boolean isFullArchiveForSource(String source) {
+        return Optional.ofNullable(sources)
+                .map(s -> s.get(source))
+                .map(BackfillSourceConfig::isFullArchive)
+                .orElse(false);
     }
 }

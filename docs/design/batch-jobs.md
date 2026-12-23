@@ -102,39 +102,91 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 
 **Data source:** `StripDownloadService` -> `DownloaderFacade` -> each source's strategy
 
+### Backfill Strategies
+
+Two jobs fetch missing strips: `ComicBackfillJob` fills recent days and older gaps, and `ArchiveBackfillJob` fetches full archives. How a comic is backfilled is decided per comic by `BackfillCandidates.modeOf`, which picks one `BackfillStrategy`:
+
+| `BackfillMode` | Strategy | Used by | What it does |
+|----------------|----------|---------|--------------|
+| `WINDOW` | `WindowBackfillStrategy` | GoComics | Only the days the source serves for free (`max-days-back`), newest first across all comics. No history scan, no learned horizon. A 429, or three 403s in a row, stop the source **for the rest of the day** |
+| `HISTORY` | `HistoryBackfillStrategy` | Every other source | Recent days, then older gaps a few at a time, learning how far back the source goes |
+| `ARCHIVE` | `ArchiveBackfillStrategy` | Comics whose full archive is wanted | Every strip back to the comic's first, then never again |
+
+`ComicSource.backfillMode()` gives a source's usual mode. A comic uses `ARCHIVE` instead when its source can serve a full archive (`ComicSource.archiveAvailable()`, true for sources that carry one comic) and has `batch.comic-backfill.sources.<id>.full-archive=true`: Freefall, Kevin and Kell, Penny Arcade, Questionable Content and xkcd.
+
+```mermaid
+flowchart LR
+    C[Comic] --> M{modeOf}
+    M -->|WINDOW| W[Last 14 days]
+    M -->|HISTORY| H[Recent days, then older gaps]
+    M -->|ARCHIVE, recent days| W2[Recent days]
+    M -->|ARCHIVE, older| A[Every strip back to the first]
+    W & H & W2 --> CB[ComicBackfillJob]
+    A --> AB[ArchiveBackfillJob]
+```
+
+What both jobs share:
+
+- `BackfillCandidates` lists the active comics whose source has backfill enabled, and works out a source's budget: `max-per-run`, capped by what is left of the optional `max-per-day`.
+- `BackfillRun` downloads each strip and tells the strategy what it came to (`BackfillOutcome`). It stops asking a source for the rest of the run after an HTTP 429, or `DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE` (3) HTTP 403s in a row. It stops asking for one comic after `max-consecutive-failures` (3) failures in a row. A 429 fails at once instead of being retried, and the source still backs off through `SourceThrottleService`.
+- `BackfillStateService` remembers what didn't work.
+
+**Learned state (`backfill-state.json`, `BackfillStateService`):**
+- A date that comes back unavailable, or as a duplicate of another date's image, `give-up-after` times (default 2) is skipped. An HTTP 404 or 410 counts as unavailable. HTTP 429 and 403 are never counted.
+- A numbered comic's strip is given up the same way, also when its date already has a strip. Any other error on it counts too, once a day at most, so a strip that always errors is passed over while a short outage gives nothing up. For dates, other errors count only while a full archive is fetched.
+- `horizon-consecutive-failures` (default 3) different dates in a row, older than the recent window, coming back unavailable set a **comic horizon**: dates on or before the newest of them are no longer scanned. Only the history strategy learns horizons.
+- When `horizon-min-comics` (default 3) comics on one source have horizons within `horizon-tolerance-days` (default 2) of each other, that age becomes the **source horizon**, for example a paywall after about 7 days.
+- Given-up dates and strips, and horizons, expire after `retry-given-up-after-days` (default 30). What was given up while fetching a full archive never expires. A successful download older than a horizon clears it.
+- A complete archive, and the day a source was last stopped, are remembered too.
+- The state is kept in memory and written as the jobs go; expired entries are dropped when it is written.
+- Both jobs take `resetState=true`, which forgets all of this. With `comic` it forgets only that comic's, with `source` only that source's.
+
 ### ComicBackfillJob
 
 **Purpose:** Backfills missing comic strips, recent days first, then older gaps.
 
 **Config class:** `ComicBackfillJobConfig`
 
-**Schedule:** Runs at every cron time (default `0 30 7-19/2 * * ?`, every 2 h from 90 minutes after the daily download until evening). A run that would overlap one still in progress is not launched. Before each scheduled run, `ComicBackfillService.hasMissingStrips()` checks local storage only. With `batch.comic-backfill.remember-cached-strips=true` (off when unset), strips it finds on disk are remembered for the rest of the day, so later checks and the run's own scan only look at the gaps again. This memory only decides which dates are scanned; it never serves images. The recent window is always rechecked on disk. Logging:
+**Schedule:** Runs at every cron time (default `0 30 7-19/2 * * ?`, every 2 h from 90 minutes after the daily download until evening). A run that would overlap one still in progress is not launched. Before each scheduled run, `ComicBackfillService.hasMissingStrips()` checks local storage only. If nothing is missing, the run is skipped: no web requests, and no execution recorded. There is no catch-up run at startup; the next cron time picks up the work. Manual triggers always run.
+
+**Stored-strip memory:** with `batch.comic-backfill.remember-cached-strips=true` (off when unset), `StoredStripMemory` remembers the strips it finds on disk for the rest of the day, so later checks and the run's own scan only look at the gaps again. This memory only decides which dates are scanned; it never serves images. The recent window is always rechecked on disk. Logging:
   - A remembered strip that has gone missing logs `Backfill cached-strip memory was wrong: ...` at WARN, and all of that comic's remembered strips are forgotten.
   - Each scan logs `Backfill scan: N dates checked on disk, M skipped as remembered on disk, K memory mismatches (...)`, at INFO for a run and at DEBUG for the pre-run check.
   - The daily reset logs `Backfill cached-strip memory reset for ...` at INFO.
-  - Set the property to `false` to check every date on disk on every scan. If nothing is missing, the run is skipped: no web requests, and no execution recorded. There is no catch-up run at startup; the next cron time picks up the work. Manual triggers always run.
+  - Set the property to `false` to check every date on disk on every scan.
 
 **Pattern:** Chunk-oriented with configurable chunk size (`batch.comic-backfill.chunk-size`, default 10).
 
-- **Reader:** `ListItemReader<BackfillTask>` from `ComicBackfillService.findMissingStrips()` (step-scoped, evaluated at job run time). Per source, up to `max-per-run` tasks (capped by what's left of the optional `max-per-day`):
-  1. **Recent pass:** the last `recent-days` (default 7) days, newest first, across every comic.
-  2. **History pass:** older gaps, round-robin one per comic per round, so comics early in the alphabet can't take the whole budget.
-- **Processor:** Calls `stripDownloadService.downloadStripForDate(comic, date, true)` per task, with a delay between downloads (`batch.comic-backfill.delay-between-comics-ms`, 10000 ms in `application.properties`). The `true` makes an HTTP 429 fail at once. The source still backs off through `SourceThrottleService`, and the processor skips that source's remaining tasks for the rest of the run. Strip-number tasks (indexed sources) stop the same way on a 429.
+- **Reader:** `ListItemReader<BackfillTask>` from `ComicBackfillService.findMissingStrips()` (step-scoped, evaluated at job run time). Per source, up to its budget:
+  1. **Recent pass:** the last `recent-days` (default 7) days, newest first, across every comic. For GoComics, its whole window.
+  2. **History pass:** older gaps, round-robin one per comic per round, so comics early in the alphabet can't take the whole budget. Each run takes at most `max-consecutive-failures` missing dates in a row from one comic. A numbered comic instead gives as many strips as the budget allows, newest first.
+- **Processor:** Downloads each task through a `BackfillRun`, with a delay between downloads (`batch.comic-backfill.delay-between-comics-ms`, 10000 ms in `application.properties`).
 - **Writer:** Logs per-chunk success, duplicate and failure counts, then flushes `BackfillStateService` (also flushed when the step ends)
-- **Job parameters:** `source` (filter; options come from `SourceRegistry`), `comic` (a comic id, to backfill just that comic; the Sources page uses it), `resetState=true` (forget learned state before the run)
+- **Job parameters:** `source` (filter; options come from `SourceRegistry`), `comic` (a comic id, to backfill just that comic; the Sources page uses it), `resetState=true` (see above)
 - **Scan floor:** a comic's dates are scanned back to the latest of the source's `max-days-back`, the comic's start, and any learned horizon. The start is the comic's `sourceStartDate` when known, otherwise the oldest stored strip, so a known start lets backfill reach further back than what is stored (see [start dates](source-catalog.md#start-dates)).
-
-**Learned state (`backfill-state.json`, `BackfillStateService`):**
-- A date that comes back unavailable, or as a duplicate of another date's image, `give-up-after` times (default 2) is skipped.
-- `horizon-consecutive-failures` (default 3) different dates in a row, older than the recent window, coming back unavailable set a **comic horizon**: dates on or before the newest of them are no longer scanned.
-- When `horizon-min-comics` (default 3) comics on one source have horizons within `horizon-tolerance-days` (default 2) of each other, that age becomes the **source horizon**, for example a paywall after about 7 days.
-- A numbered comic's strip is given up the same way, when it is unavailable, its image is another date's, or its date already has a strip. The walk back passes over it without counting it towards `max-consecutive-failures`, so strips that can't be saved don't end the walk.
-- Any other error on a numbered strip counts too, once a day at most, so a strip that always errors is also passed over while a short outage gives nothing up. HTTP 429 and 403 are never counted.
-- Given-up dates and strips, and horizons, expire after `retry-given-up-after-days` (default 30). A successful download older than a horizon clears it.
-- For dates, transient errors and 429s are never recorded. An HTTP 404 or 410 counts as unavailable.
-- The state is kept in memory and written once per chunk; expired entries are dropped when it is written.
+- **Full archives:** only the recent days of a daily comic whose full archive is wanted are filled here, and nothing of a numbered one.
 
 **Data source:** `ComicBackfillService` identifies gaps; `StripDownloadService` downloads individual strips; `BackfillStateService` remembers what didn't work
+
+### ArchiveBackfillJob
+
+**Purpose:** Fetches every strip of the comics whose full archive is wanted, once.
+
+**Config class:** `ArchiveBackfillJobConfig`
+
+**Schedule:** Hourly (`0 15 * * * ?`). It is separate from `ComicBackfillJob` because a run can last hours and must not hold up the other sources' recent strips. A run that would overlap one in progress isn't launched, and a scheduled run is skipped, with no web request, when no archive has anything left to fetch.
+
+**Pattern:** One tasklet, `ArchiveBackfillService.run()`. Sources run side by side on virtual threads. Each is paced only by its own throttle (`SourceThrottleService`), up to `batch.archive-backfill.max-per-run` strips (1500) and the source's `max-per-day`, if it has one. The state is saved every 25 strips, so a restart loses little, and the next run continues.
+
+- **What an archive covers:** from the comic's first strip (`firstStripNumber`, or `sourceStartDate`) to its newest number, or for a daily comic to the day before the `recent-days`. It waits until the first strip is known (see [start dates](source-catalog.md#start-dates)). `max-days-back` and horizons don't apply.
+- **Order:** newest first. Only days on the comic's schedule are asked for.
+- **Complete:** once every strip is stored or given up. The history up to there is never scanned again. Strips missed since then, for example because the server was off for two weeks, are still fetched.
+- **Given up for good:** a strip that fails `give-up-after` times is never asked for again, unless `resetState=true`. A strip that `ComicBackfillJob` gave up is still tried.
+- **Reopened** when the comic's start moves earlier, its source changes, or the job runs with `resetState=true`. A strip file deleted by hand isn't noticed; use `resetState=true` with the comic's id.
+- **A broken site:** the comic is left until the next run after `max-consecutive-failures` failed downloads in a row. For a numbered comic, strips that aren't there count too, so a redesigned site doesn't get the whole archive given up at once. A daily comic's archive has many days without a strip, so those don't count.
+- **Job parameters:** `source`, `comic`, `resetState`, as for `ComicBackfillJob`
+
+**Expected time** at the configured delays: Kevin and Kell (about 11,000 strips since 1995, one every 10-12 s) needs about 34 hours. The others finish within about a day.
 
 ### AvatarBackfillJob
 
@@ -233,6 +285,7 @@ All jobs follow the same pattern: a `@Configuration` class that defines a `Job` 
 | Job | Pattern | Default Cron | Enabled Default | Data Source | Key Dependencies |
 |-----|---------|-------------|----------------|-------------|-----------------|
 | ComicDownloadJob | Chunk (R/P/W) | `0 0 6 * * ?` | `true` | Every source, by its own strategy | `StripDownloadService` |
+| ArchiveBackfillJob | Tasklet | `0 15 * * * ?` (runs only while an archive is incomplete) | `true` | `ArchiveBackfillStrategy` gap detection | `ArchiveBackfillService`, `StripDownloadService` |
 | ComicBackfillJob | Chunk (R/P/W) | `0 30 7-19/2 * * ?` (several runs a day) | `true` | `ComicBackfillService` gap detection | `StripDownloadService`, `ComicBackfillService` |
 | AvatarBackfillJob | Tasklet | `0 15 7 * * ?` | `true` | Web scraping (avatar pages) | `ComicAvatarService` |
 | ImageMetadataBackfillJob | Tasklet (2 steps) | `0 30 6 * * ?` | `true` | Filesystem walk | `ValidationService`, `AnalysisService`, `ImageMetadataRepository` |

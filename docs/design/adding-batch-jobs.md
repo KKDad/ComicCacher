@@ -116,6 +116,7 @@ Add your job name to `BatchJobBaseConfig.KNOWN_JOBS` in `comic-engine/src/main/j
 
 ```java
 public static final Set<String> KNOWN_JOBS = Set.of(
+        "ArchiveBackfillJob",
         "AvatarBackfillJob",
         "ComicBackfillJob",
         "ComicDownloadJob",

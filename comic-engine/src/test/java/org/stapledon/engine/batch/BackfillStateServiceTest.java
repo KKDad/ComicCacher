@@ -7,6 +7,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,10 +21,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.util.GsonUtils;
+import org.stapledon.engine.batch.BackfillTask.DateBackfillTask;
+import org.stapledon.engine.batch.BackfillTask.StripBackfillTask;
 import org.stapledon.engine.management.ComicIdFreedEvent;
 
 @DisplayName("BackfillStateService")
@@ -54,10 +61,10 @@ class BackfillStateServiceTest {
         Comic comic = comic(1, "BC");
         LocalDate date = LocalDate.of(2025, 6, 29);
 
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
         assertThat(service.isGivenUp(comic, date)).isFalse();
 
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
         assertThat(service.isGivenUp(comic, date)).isTrue();
     }
 
@@ -66,8 +73,8 @@ class BackfillStateServiceTest {
     void givenUpDatesExpire() {
         Comic comic = comic(1, "Agnes");
         LocalDate date = LocalDate.of(2026, 7, 5);
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_DUPLICATE);
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_DUPLICATE);
+        service.recordUnavailable(comic, date, BackfillOutcome.DUPLICATE);
+        service.recordUnavailable(comic, date, BackfillOutcome.DUPLICATE);
         service.flush();
 
         BackfillStateService later = new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusDays(31)));
@@ -80,8 +87,8 @@ class BackfillStateServiceTest {
     void forgetsAComicThatIsGone() {
         LocalDate date = LocalDate.of(2025, 6, 29);
         for (Comic comic : List.of(comic(1, "Gone"), comic(2, "Kept"))) {
-            service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
-            service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+            service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
+            service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
         }
         service.flush();
 
@@ -97,8 +104,8 @@ class BackfillStateServiceTest {
     void successClearsFailures() {
         Comic comic = comic(1, "BC");
         LocalDate date = TODAY.minusDays(1);
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
+        service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
 
         service.recordSuccess(comic, date);
 
@@ -110,10 +117,10 @@ class BackfillStateServiceTest {
     void givesUpOnAStrip() {
         Comic comic = comic(1, "Freefall");
 
-        service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordStripFailure(comic, 7, BackfillOutcome.UNAVAILABLE);
         assertThat(service.isStripGivenUp(comic, 7)).isFalse();
 
-        service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_DUPLICATE);
+        service.recordStripFailure(comic, 7, BackfillOutcome.DUPLICATE);
         service.flush();
 
         assertThat(new BackfillStateService(cacheProperties, gson, config, clock).isStripGivenUp(comic, 7)).isTrue();
@@ -124,13 +131,13 @@ class BackfillStateServiceTest {
     @DisplayName("counts a strip's errors once a day")
     void stripErrorsCountOnceADay() {
         Comic comic = comic(1, "Freefall");
-        service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_ERROR);
-        service.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_ERROR);
+        service.recordStripFailure(comic, 7, BackfillOutcome.ERROR);
+        service.recordStripFailure(comic, 7, BackfillOutcome.ERROR);
         service.flush();
         assertThat(service.isStripGivenUp(comic, 7)).isFalse();
 
         BackfillStateService tomorrow = new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusDays(1)));
-        tomorrow.recordStripFailure(comic, 7, BackfillStateService.OUTCOME_ERROR);
+        tomorrow.recordStripFailure(comic, 7, BackfillOutcome.ERROR);
 
         assertThat(tomorrow.isStripGivenUp(comic, 7)).isTrue();
     }
@@ -140,8 +147,8 @@ class BackfillStateServiceTest {
     void givenUpStripsAreForgotten() {
         Comic comic = comic(1, "Freefall");
         for (int stripNumber : new int[] {7, 8}) {
-            service.recordStripFailure(comic, stripNumber, BackfillStateService.OUTCOME_UNAVAILABLE);
-            service.recordStripFailure(comic, stripNumber, BackfillStateService.OUTCOME_UNAVAILABLE);
+            service.recordStripFailure(comic, stripNumber, BackfillOutcome.UNAVAILABLE);
+            service.recordStripFailure(comic, stripNumber, BackfillOutcome.UNAVAILABLE);
         }
         service.recordStripSuccess(comic, 7);
         service.flush();
@@ -157,11 +164,11 @@ class BackfillStateServiceTest {
         Comic comic = comic(1, "Luann");
         LocalDate newest = TODAY.minusDays(8);
 
-        service.recordUnavailable(comic, newest, BackfillStateService.OUTCOME_UNAVAILABLE);
-        service.recordUnavailable(comic, newest.minusDays(1), BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, newest, BackfillOutcome.UNAVAILABLE);
+        service.recordUnavailable(comic, newest.minusDays(1), BackfillOutcome.UNAVAILABLE);
         assertThat(service.horizonFloor(comic)).isEmpty();
 
-        service.recordUnavailable(comic, newest.minusDays(2), BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, newest.minusDays(2), BackfillOutcome.UNAVAILABLE);
 
         assertThat(service.horizonFloor(comic)).contains(newest);
     }
@@ -172,7 +179,7 @@ class BackfillStateServiceTest {
         Comic comic = comic(1, "Luann");
 
         for (int i = 0; i < 5; i++) {
-            service.recordUnavailable(comic, TODAY.minusDays(i), BackfillStateService.OUTCOME_UNAVAILABLE);
+            service.recordUnavailable(comic, TODAY.minusDays(i), BackfillOutcome.UNAVAILABLE);
         }
 
         assertThat(service.horizonFloor(comic)).isEmpty();
@@ -185,7 +192,7 @@ class BackfillStateServiceTest {
         LocalDate date = LocalDate.of(2025, 6, 29);
 
         for (int i = 0; i < 5; i++) {
-            service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+            service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
         }
 
         assertThat(service.horizonFloor(comic)).isEmpty();
@@ -197,10 +204,10 @@ class BackfillStateServiceTest {
         Comic comic = comic(1, "Luann");
         LocalDate start = TODAY.minusDays(20);
 
-        service.recordUnavailable(comic, start, BackfillStateService.OUTCOME_UNAVAILABLE);
-        service.recordUnavailable(comic, start.minusDays(1), BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, start, BackfillOutcome.UNAVAILABLE);
+        service.recordUnavailable(comic, start.minusDays(1), BackfillOutcome.UNAVAILABLE);
         service.recordSuccess(comic, start.minusDays(2));
-        service.recordUnavailable(comic, start.minusDays(3), BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, start.minusDays(3), BackfillOutcome.UNAVAILABLE);
 
         assertThat(service.horizonFloor(comic)).isEmpty();
     }
@@ -250,8 +257,8 @@ class BackfillStateServiceTest {
     void persistsAndReloads() {
         Comic comic = comic(1, "BC");
         LocalDate date = LocalDate.of(2025, 6, 29);
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
+        service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
         assertThat(Files.exists(tempDir.resolve(BackfillStateService.STATE_FILENAME))).isFalse();
 
         service.flush();
@@ -275,7 +282,7 @@ class BackfillStateServiceTest {
     @DisplayName("flush drops expired failures and horizons from the file")
     void flushDropsExpiredEntries() throws Exception {
         Comic comic = comic(1, "Agnes");
-        service.recordUnavailable(comic, LocalDate.of(2026, 7, 5), BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, LocalDate.of(2026, 7, 5), BackfillOutcome.UNAVAILABLE);
         hitWall(comic(2, "Luann"), 8);
         service.flush();
         assertThat(Files.readString(tempDir.resolve(BackfillStateService.STATE_FILENAME))).contains("2026-07-05", "Luann");
@@ -292,15 +299,120 @@ class BackfillStateServiceTest {
     void resetForgetsEverything() {
         Comic comic = comic(1, "BC");
         LocalDate date = LocalDate.of(2025, 6, 29);
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
-        service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
+        service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
         hitWall(comic(2, "Luann"), 8);
 
-        service.reset();
+        service.reset(null, null);
 
         assertThat(service.isGivenUp(comic, date)).isFalse();
         assertThat(service.horizonFloor(comic(2, "Luann"))).isEmpty();
         assertThat(new BackfillStateService(cacheProperties, gson, config, clock).isGivenUp(comic, date)).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "-", value = {"-, 1, false, true, true", "gocomics, -, false, false, true", "XKCD, -, true, true, false", "ALL, -, false, false, false"})
+    @DisplayName("reset with a comic or a source forgets only theirs")
+    void resetForgetsOnlyItsScope(String source, Integer comicId, boolean firstKept, boolean secondKept, boolean otherSourceKept) {
+        LocalDate date = LocalDate.of(2025, 6, 29);
+        Comic first = comic(1, "BC");
+        Comic second = comic(2, "Luann");
+        Comic otherSource = comic(3, "xkcd");
+        otherSource.setSource("xkcd");
+        for (Comic comic : List.of(first, second, otherSource)) {
+            service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
+            service.recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
+        }
+
+        service.reset(source, comicId);
+
+        assertThat(List.of(service.isGivenUp(first, date), service.isGivenUp(second, date), service.isGivenUp(otherSource, date)))
+                .containsExactly(firstKept, secondKept, otherSourceKept);
+    }
+
+    static Stream<BackfillTask> archiveTasks() {
+        return Stream.of(new DateBackfillTask(comic(1, "Kevin and Kell"), LocalDate.of(1995, 9, 4)), new StripBackfillTask(comic(1, "xkcd"), 404));
+    }
+
+    @ParameterizedTest
+    @MethodSource("archiveTasks")
+    @DisplayName("a strip given up in a full archive stays given up, also after a restart")
+    void archiveFailuresNeverExpire(BackfillTask task) {
+        service.recordArchiveFailure(task, BackfillOutcome.UNAVAILABLE);
+        assertThat(service.isArchiveGivenUp(task)).isFalse();
+        service.recordArchiveFailure(task, BackfillOutcome.UNAVAILABLE);
+        service.flush();
+
+        BackfillStateService later = new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusYears(1)));
+        later.recordAttempt("gocomics");
+        later.flush();
+
+        assertThat(later.isArchiveGivenUp(task)).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = BackfillOutcome.class, names = {"ERROR", "NOT_SAVED"})
+    @DisplayName("an outage while fetching an archive counts once a day")
+    void archiveErrorsCountOnceADay(BackfillOutcome outcome) {
+        BackfillTask task = new DateBackfillTask(comic(1, "Kevin and Kell"), LocalDate.of(1995, 9, 4));
+        for (int i = 0; i < 3; i++) {
+            service.recordArchiveFailure(task, outcome);
+        }
+        service.flush();
+        assertThat(service.isArchiveGivenUp(task)).isFalse();
+
+        BackfillStateService tomorrow = new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusDays(1)));
+        tomorrow.recordArchiveFailure(task, outcome);
+
+        assertThat(tomorrow.isArchiveGivenUp(task)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a date given up by the daily backfill is still tried for the archive")
+    void otherFailuresDoNotCountForTheArchive() {
+        Comic comic = comic(1, "Ctrl+Alt+Del");
+        LocalDate date = TODAY.minusDays(3);
+        service.recordFailure(comic, date, BackfillOutcome.UNAVAILABLE);
+        service.recordFailure(comic, date, BackfillOutcome.UNAVAILABLE);
+        BackfillTask task = new DateBackfillTask(comic, date);
+        assertThat(service.isGivenUp(comic, date)).isTrue();
+        assertThat(service.isArchiveGivenUp(task)).isFalse();
+
+        service.recordArchiveFailure(task, BackfillOutcome.UNAVAILABLE);
+
+        assertThat(service.isArchiveGivenUp(task)).isFalse();
+    }
+
+    @Test
+    @DisplayName("remembers a complete archive, and when it was first complete, until the comic's source changes")
+    void remembersACompleteArchive() {
+        Comic comic = comic(1, "xkcd");
+        service.recordArchiveComplete(comic, "1", "3340");
+        service.flush();
+
+        BackfillStateService later = new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusDays(40)));
+        later.recordArchiveComplete(comic, "1", "3360");
+        later.flush();
+
+        assertThat(later.completedArchive(comic)).hasValueSatisfying(archive -> {
+            assertThat(archive.getThrough()).isEqualTo("3360");
+            assertThat(archive.getCompletedAt().toInstant()).isEqualTo(clock.instant());
+        });
+        comic.setSource("comicskingdom");
+        assertThat(later.completedArchive(comic)).isEmpty();
+        later.recordFailure(comic, TODAY, BackfillOutcome.UNAVAILABLE);
+        assertThat(later.completedArchive(comic)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a source stopped for the day may be asked again tomorrow")
+    void stopsASourceForTheDay() {
+        service.stopForToday("gocomics");
+        service.flush();
+
+        assertThat(service.isStoppedToday("gocomics")).isTrue();
+        assertThat(service.isStoppedToday("comicskingdom")).isFalse();
+        assertThat(new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusDays(1))).isStoppedToday("gocomics")).isFalse();
     }
 
     @Test
@@ -316,8 +428,8 @@ class BackfillStateServiceTest {
     void unreadableFileIsKept() throws Exception {
         Comic comic = comic(1, "BC");
         LocalDate givenUp = LocalDate.of(2025, 6, 29);
-        service.recordUnavailable(comic, givenUp, BackfillStateService.OUTCOME_UNAVAILABLE);
-        service.recordUnavailable(comic, givenUp, BackfillStateService.OUTCOME_UNAVAILABLE);
+        service.recordUnavailable(comic, givenUp, BackfillOutcome.UNAVAILABLE);
+        service.recordUnavailable(comic, givenUp, BackfillOutcome.UNAVAILABLE);
         service.flush();
         Path file = tempDir.resolve(BackfillStateService.STATE_FILENAME);
         String before = Files.readString(file);
@@ -326,7 +438,7 @@ class BackfillStateServiceTest {
         setReadable(file, false);
         restarted.recordAttempt("gocomics");
         restarted.flush();
-        restarted.reset();
+        restarted.reset(null, null);
         assertThat(restarted.attemptsToday("gocomics")).isEqualTo(1);
 
         setReadable(file, true);
@@ -347,7 +459,7 @@ class BackfillStateServiceTest {
     private void hitWall(Comic comic, int daysBack) {
         LocalDate newest = TODAY.minusDays(daysBack);
         for (int i = 0; i < 3; i++) {
-            service.recordUnavailable(comic, newest.minusDays(i), BackfillStateService.OUTCOME_UNAVAILABLE);
+            service.recordUnavailable(comic, newest.minusDays(i), BackfillOutcome.UNAVAILABLE);
         }
     }
 
