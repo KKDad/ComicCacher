@@ -65,7 +65,9 @@ A configured comic is matched to its catalog entry by `ComicSource.identifierFor
 
 Steps 2–4 stop a source at its first HTTP 429, and also after 3 HTTP 403s in a row (`DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE`): the source has been backed off (honouring `Retry-After`), and the rest wait for the next day's run. Every request is paced by the source's throttle, the same one the daily download uses: at GoComics' 8–20 s, 100 about pages take about 25 minutes, so a full run ends before the 06:00 download. After the first week or so, most days have little to do.
 
-A failed refresh fails the step after the other sources have run, so the batch history shows it. The page's **Refresh catalog** button runs this job for one source with `force=true`, so manual refreshes appear in the batch history and logs too. One refresh per source runs at a time.
+A failed refresh fails the step after the other sources have run, so the batch history shows it. The page's **Refresh catalog** button runs this job for one source with `force=true`, so manual refreshes appear in the batch history and logs too. One refresh per source runs at a time, and one run of the job: refreshing a second source meanwhile answers that another refresh is still running.
+
+The catalog of a source that carries one comic needs no request (`SourceCatalog.isBuiltIn()`). One that was never read is read at startup (`CatalogRefreshService.readNewBuiltInCatalogs`), so a new source can be used right after an upgrade.
 
 ## Details
 

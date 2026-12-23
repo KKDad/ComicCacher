@@ -1,5 +1,7 @@
 package org.stapledon.engine.downloader;
 
+import java.io.IOException;
+import java.time.LocalDate;
 import java.util.Optional;
 
 import org.stapledon.common.dto.Comic;
@@ -43,6 +45,13 @@ public interface DownloaderFacade {
     int releaseDelayDays(String source);
 
     /**
+     * The source's {@link DailyComicDownloaderStrategy#isHeldBack}; false for any other source.
+     *
+     * @throws IOException if the source can't be asked
+     */
+    boolean isHeldBack(String source, LocalDate date) throws IOException;
+
+    /**
      * The source's {@link IndexedComicDownloaderStrategy#runEnded()}; false for any other source.
      */
     boolean hasRunEnded(String source);
@@ -51,6 +60,11 @@ public interface DownloaderFacade {
      * The source's {@link IndexedComicDownloaderStrategy#movesTakenDates()}; false for any other source.
      */
     boolean movesTakenDates(String source);
+
+    /**
+     * The source's {@link IndexedComicDownloaderStrategy#publishesIrregularly()}; false for any other source.
+     */
+    boolean publishesIrregularly(String source);
 
     /**
      * The source's {@link IndexedComicDownloaderStrategy#latestStripNumber()}; empty for any other source.

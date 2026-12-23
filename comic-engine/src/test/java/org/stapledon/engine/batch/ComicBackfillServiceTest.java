@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -85,7 +86,7 @@ class ComicBackfillServiceTest {
 
     private ComicBackfillService service(Clock clock) {
         StoredStripMemory storedStrips = new StoredStripMemory(storageFacade, configService, clock);
-        MissingDates missingDates = new MissingDates(configService, backfillState, storedStrips, clock);
+        MissingDates missingDates = new MissingDates(configService, backfillState, downloaderFacade, storedStrips, clock);
         BackfillCandidates candidates = new BackfillCandidates(comicRecords, configService, sources, backfillState);
         HistoryBackfillStrategy history = new HistoryBackfillStrategy(configService, backfillState, downloaderFacade, missingDates,
                 new NumberedStrips(stripDownloads, stripNumberIndexService), storedStrips);
@@ -649,6 +650,50 @@ class ComicBackfillServiceTest {
 
         assertThat(tasks).hasSize(14).startsWith(new DateBackfillTask(comic, today)).endsWith(new DateBackfillTask(comic, today.minusDays(13)));
         verify(backfillState, never()).horizonFloor(any());
+    }
+
+    @Test
+    void findMissingStrips_passesOverStripsStillHeldBack() throws IOException {
+        earlyAccessComic();
+        LocalDate today = LocalDate.now();
+        when(downloaderFacade.isHeldBack(eq("test-source"), any())).thenAnswer(inv -> inv.<LocalDate>getArgument(1).isAfter(today.minusDays(3)));
+
+        List<BackfillTask> tasks = service.findMissingStrips(null, null);
+
+        // Nothing is asked about the dates every strip is free by
+        assertThat(tasks).extracting(BackfillTask::target).containsExactly(
+                today.minusDays(3).toString(), today.minusDays(4).toString(), today.minusDays(5).toString(), today.minusDays(6).toString());
+        verify(downloaderFacade, times(5)).isHeldBack(eq("test-source"), any());
+    }
+
+    @Test
+    void findMissingStrips_leavesRecentDatesWhenTheSourceCantSayWhatItHoldsBack() throws IOException {
+        earlyAccessComic();
+        when(downloaderFacade.isHeldBack(eq("test-source"), any())).thenThrow(new IOException("HTTP 503"));
+
+        assertThat(service.findMissingStrips(null, null)).isEmpty();
+
+        verify(downloaderFacade).isHeldBack(eq("test-source"), any());
+    }
+
+    @Test
+    void hasMissingStrips_neverAsksWhatASourceHoldsBack() throws IOException {
+        sourceIsEnabled();
+        sourceOf(BackfillMode.WINDOW, false);
+        when(comicRecords.getAllComics()).thenReturn(List.of(createComic(1, "Early access", true)));
+        when(configService.getEarliestAllowedDate("test-source", LocalDate.now())).thenReturn(LocalDate.now().minusDays(6));
+
+        assertThat(service.hasMissingStrips(null)).isTrue();
+
+        verify(downloaderFacade, never()).isHeldBack(any(), any());
+    }
+
+    private void earlyAccessComic() {
+        sourceIsEnabled();
+        sourceOf(BackfillMode.WINDOW, false);
+        when(comicRecords.getAllComics()).thenReturn(List.of(createComic(1, "Early access", true)));
+        when(configService.getEarliestAllowedDate("test-source", LocalDate.now())).thenReturn(LocalDate.now().minusDays(6));
+        when(downloaderFacade.releaseDelayDays("test-source")).thenReturn(5);
     }
 
     @Test

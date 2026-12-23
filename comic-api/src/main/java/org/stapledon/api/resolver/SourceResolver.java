@@ -233,6 +233,9 @@ public class SourceResolver {
         if (refreshes.isRefreshing(source)) {
             return new TriggerBatchJobPayload(null, List.of(new UserError(found.get().displayName() + " is already being refreshed", "source", ErrorCode.VALIDATION_ERROR)));
         }
+        if (batchJobResolver.isRunning(SourceCatalogJobConfig.JOB_NAME)) {
+            return new TriggerBatchJobPayload(null, List.of(new UserError("Another catalog refresh is still running. Try again when it has finished.", "source", null)));
+        }
         log.info("AUDIT source catalog refresh requested: source={}", source);
         return batchJobResolver.triggerJob(SourceCatalogJobConfig.JOB_NAME, Map.of("source", source, "force", "true"));
     }

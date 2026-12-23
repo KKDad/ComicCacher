@@ -42,6 +42,9 @@ import java.util.List;
 
 import com.google.gson.Gson;
 
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
+
 /**
  * Promotion end to end. The serving side: the endpoints answer only a request carrying the shared token, and list and hand out the strips on
  * disk. The receiving side: PromoteFromDevJob's service, pointed at a stand-in for dev, writes a strip with its sidecar, date index and image
@@ -93,6 +96,17 @@ class PromotionIT extends AbstractIntegrationTest {
         mockMvc.perform(get(manifest).header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)).andExpect(status().isForbidden());
 
         mockMvc.perform(get(manifest).header(DevInstance.TOKEN_HEADER, TOKEN)).andExpect(status().isOk());
+    }
+
+    @Test
+    void aRefusalKeepsItsStatusWhenForwardedToTheErrorPage() throws Exception {
+        mockMvc.perform(get("/error").requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 403).with(request -> {
+            request.setDispatcherType(DispatcherType.ERROR);
+            return request;
+        })).andExpect(status().isForbidden());
+
+        // Asked for directly, it needs a session like any other page
+        mockMvc.perform(get("/error")).andExpect(status().isUnauthorized());
     }
 
     @Test

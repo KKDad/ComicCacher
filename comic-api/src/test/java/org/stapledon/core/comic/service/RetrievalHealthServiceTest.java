@@ -191,6 +191,19 @@ class RetrievalHealthServiceTest {
         assertThat(only(service.getHealth(7, 20)).noNewStrips()).isEqualTo(reported);
     }
 
+    @ParameterizedTest
+    @CsvSource({"true, false", "false, true"})
+    void anIrregularComicIsReportedOnlyWithoutAnyStrip(boolean hasStrip, boolean reported) {
+        when(downloaderFacade.isIndexedSource("theoatmeal")).thenReturn(true);
+        comic(1, "Irregular", "theoatmeal", null);
+        if (hasStrip) {
+            when(downloaderFacade.publishesIrregularly("theoatmeal")).thenReturn(true);
+            dates.put(1, List.of(TODAY.minusDays(200)));
+        }
+
+        assertThat(only(service.getHealth(7, 20)).noNewStrips()).isEqualTo(reported);
+    }
+
     @Test
     void successRecordWithNothingOnDiskIsMissing() {
         comic(1, "Daily", "gocomics", null);

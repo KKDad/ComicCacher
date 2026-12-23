@@ -16,6 +16,7 @@ classDiagram
         <<interface>>
         +downloadStrip(request) ComicDownloadResult
         +releaseDelayDays() int
+        +isHeldBack(date) boolean
     }
 
     class IndexedComicDownloaderStrategy {
@@ -117,6 +118,7 @@ classDiagram
 
     class TheOatmealDownloaderStrategy {
         +movesTakenDates() boolean
+        +publishesIrregularly() boolean
         +latestStripNumber() Optional~Integer~
     }
     class SchlockMercenaryDownloaderStrategy {
@@ -401,14 +403,14 @@ Both sites run on the ComicControl CMS, and `ComicControlPages` reads their page
 
 - **Run:** the original strips, 1 (2004-09-29) to 2008 (2015-03-12). The site has since been posting them again under other addresses (`gws-chaser-…`, `gws-hair-of-the-dog-…`); those are not downloaded. The latest strip is always 2008.
 - **Pages:** `/comic/gws{n}` or `/comic/gws-{n}`, with no rule for which, so the second is tried when the first has no strip. An unused address is an empty page with HTTP 200. A few strips may be at other addresses, and are `UNAVAILABLE`.
-- **Date:** the page's "Posted" date. A date with two strips keeps the one stored first.
+- **Date:** the page's "Posted" date. A few dates have two strips, so `movesTakenDates()` is on: the one stored second goes to the nearest earlier free day.
 - **Text:** `img#cc-comic`'s `title` as alt text, except where it only names the file (`GWS500`).
 - **Avatar:** the site's header logo.
 
 ### CtrlAltDelDownloaderStrategy Details
 
 - **Early access:** patrons get each strip months before it is free (126 to 186 days in December 2026). Only strips the site marks `unlocked` are downloaded; a locked one is `UNAVAILABLE` without its page being requested. A strip is filed under the date the site shows for it, not the day it was freed.
-- **Release delay:** `releaseDelayDays()` is 190, so the daily download doesn't ask for newer dates and the health report doesn't expect them. The backfill fetches freed strips: its `recent-days` (210) covers the delay, so locked dates are retried instead of counting towards the history horizon.
+- **Release delay:** `releaseDelayDays()` is 190, so the daily download doesn't ask for newer dates and the health report doesn't expect them. The backfill fetches freed strips: its `recent-days` (210) covers the delay, so all of it is looked at. Before picking a date within the delay the backfill asks `isHeldBack()`, which reads the month's list, and passes over locked strips: they use up no run and are never given up.
 - **Archive:** `/comic/?comic_month=yyyyMM` lists a month's strips with their date, page and lock state. Each month is reused for `remember-archive-minutes`.
 - **Image:** the page's `/comic-image/` image. The page's shown date must be the requested one.
 - **Schedule:** Monday, Wednesday and Friday, from 2002-10-23. Strips on other days (some Saturdays in the early years) are skipped.
@@ -426,7 +428,7 @@ Both sites run on the ComicControl CMS, and `ComicControlPages` reads their page
 
 - **Numbering:** the site has neither numbers nor dates. Its list (`/c2index/page:{n}`, 15 pages in December 2026, newest first) is numbered from the oldest, 1, and the names are kept in [`theoatmeal-comics.json`](../storage/operational-state.md#8-theoatmeal-comicsjson). New comics are added at the end, so one taken off the site leaves the other numbers alone. A daily check reads the list only up to a comic it knows, usually one page.
 - **Images:** every `/theoatmeal-img/comics/` image on `/comics/{name}`, 1 to 47 in the comics sampled, stored as a strip of several images. An interactive comic without any is `UNAVAILABLE`.
-- **Date:** the first image's `Last-Modified`. Comics uploaded together share it, so `movesTakenDates()` is on. Some were uploaded again later (`america` is stamped 2021), and appear later in the reader than they were published.
+- **Date:** the first image's `Last-Modified`. Comics uploaded together share it, so `movesTakenDates()` is on. New ones come months apart, so `publishesIrregularly()` keeps it out of **No new strips**. Some were uploaded again later (`america` is stamped 2021), and appear later in the reader than they were published.
 - **Avatar:** the 180×180 touch icon.
 
 ### XkcdDownloaderStrategy Details

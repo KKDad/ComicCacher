@@ -14,6 +14,7 @@ import org.stapledon.api.dto.payload.MutationPayloads.UpdateProfilePayload;
 import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.core.auth.model.AuthenticationException;
+import org.stapledon.core.preference.service.PreferenceService;
 import org.stapledon.core.user.service.AccountRules;
 import org.stapledon.core.user.service.UserService;
 
@@ -33,6 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class UserResolver {
 
+    private final PreferenceService preferenceService;
     private final UserService userService;
 
     // =========================================================================
@@ -79,6 +81,10 @@ public class UserResolver {
             return new UpdateProfilePayload(currentUser, problems);
         }
 
+        if (input.email() != null && !input.email().equalsIgnoreCase(currentUser.getEmail()) && userService.isEmailTaken(input.email(), currentUser.getUsername())) {
+            return new UpdateProfilePayload(currentUser, List.of(invalid("That email address already has an account.", "email")));
+        }
+
         // Update fields if provided
         User updatedUser = User.builder()
                 .username(currentUser.getUsername())
@@ -122,12 +128,15 @@ public class UserResolver {
     }
 
     /**
-     * Delete a user account (admin only).
+     * Delete a user account with its favorites and reading positions (admin only).
      */
     @MutationMapping
     @PreAuthorize("hasRole('ADMIN')")
     public DeleteAccountPayload deleteAccount(@Argument String username) {
         boolean deleted = userService.deleteUser(username);
+        if (deleted) {
+            preferenceService.forgetUser(username);
+        }
         log.info("AUDIT user account delete: username={}, deleted={}", username, deleted);
         return new DeleteAccountPayload(deleted, List.of());
     }

@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.graphql.test.tester.HttpGraphQlTester;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
 import org.stapledon.api.dto.user.User;
+import org.stapledon.core.preference.service.PreferenceService;
 import org.stapledon.core.user.service.UserService;
 import org.stapledon.infrastructure.config.properties.JwtProperties;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
@@ -17,6 +18,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -50,7 +52,7 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
                         email
                         displayName
                     }
-                    errors { message }
+                    errors { field message }
                 }
             }
             """;
@@ -74,6 +76,9 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
 
     @Autowired
     private JwtProperties jwtProperties;
+
+    @Autowired
+    private PreferenceService preferenceService;
 
     @Autowired
     private UserService userService;
@@ -184,6 +189,32 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .path("updateProfile.user.displayName")
                 .entity(String.class)
                 .isEqualTo("Updated Display Name");
+    }
+
+    @Test
+    void updateProfile_withAnotherAccountsEmail_changesNothing() {
+        givens.givenAdministrator();
+        String jwtToken = authenticateUser();
+
+        as(jwtToken).document(MUTATION_UPDATE_PROFILE)
+                .variable("input", new UserResolver.UpdateProfileInput("Admin@Stapledon.ca", null))
+                .execute()
+                .errors().verify()
+                .path("updateProfile.errors[0].field").entity(String.class).isEqualTo("email");
+    }
+
+    @Test
+    void deleteAccount_dropsThePreferencesToo() {
+        authenticateUser();
+        preferenceService.updateLastRead(TEST_USER, 1, LocalDate.of(2026, 12, 20));
+
+        as(givens.givenAdministrator().roles(List.of("ADMIN")).authenticate())
+                .document("mutation { deleteAccount(username: \"" + TEST_USER + "\") { success } }")
+                .execute()
+                .errors().verify()
+                .path("deleteAccount.success").entity(Boolean.class).isEqualTo(true);
+
+        assertThat(preferenceService.getPreference(TEST_USER)).get().satisfies(preference -> assertThat(preference.getLastReadDates()).isEmpty());
     }
 
     @Test

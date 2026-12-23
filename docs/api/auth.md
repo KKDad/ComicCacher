@@ -37,7 +37,7 @@ The API checks a new account's details; Comics Hub's forms have the same rules. 
 | `email` | A valid address of at most 100 characters | `register`, `updateProfile` |
 | `displayName` | 1 to 50 characters, when given | `register`, `updateProfile` |
 
-`register` and `resetPassword` answer a broken rule, or `register` a username that is taken, with a `VALIDATION_ERROR` whose message says what is wrong. `updateProfile` and `updatePassword` report it in their payload's `errors`. A rejected `resetPassword` leaves the emailed token usable.
+`register` and `resetPassword` answer a broken rule, or `register` a username or email address that is taken (whatever its capitals), with a `VALIDATION_ERROR` whose message says what is wrong. `updateProfile` and `updatePassword` report it in their payload's `errors`. A rejected `resetPassword` leaves the emailed token usable.
 
 ### register
 

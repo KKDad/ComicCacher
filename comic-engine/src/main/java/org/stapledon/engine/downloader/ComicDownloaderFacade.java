@@ -5,6 +5,7 @@ import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -156,6 +157,14 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      * {@inheritDoc}
      */
     @Override
+    public boolean isHeldBack(String source, LocalDate date) throws IOException {
+        return downloaderStrategies.get(source) instanceof DailyComicDownloaderStrategy daily && daily.isHeldBack(date);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
     public boolean hasRunEnded(String source) {
         return downloaderStrategies.get(source) instanceof IndexedComicDownloaderStrategy indexed && indexed.runEnded();
     }
@@ -166,6 +175,14 @@ public class ComicDownloaderFacade implements DownloaderFacade {
     @Override
     public boolean movesTakenDates(String source) {
         return downloaderStrategies.get(source) instanceof IndexedComicDownloaderStrategy indexed && indexed.movesTakenDates();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean publishesIrregularly(String source) {
+        return downloaderStrategies.get(source) instanceof IndexedComicDownloaderStrategy indexed && indexed.publishesIrregularly();
     }
 
     /**

@@ -20,6 +20,7 @@ import org.stapledon.api.dto.user.UserRegistrationDto;
 import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.mail.service.MailService;
+import org.stapledon.core.preference.service.PreferenceService;
 import org.stapledon.core.user.service.UserService;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
 import org.stapledon.infrastructure.security.TokenType;
@@ -48,11 +49,14 @@ class JwtAuthServiceTest {
     @Mock
     private MailService mailService;
 
+    @Mock
+    private PreferenceService preferenceService;
+
     private JwtAuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new JwtAuthService(userService, jwtTokenUtil, mailService, tokenVerifier);
+        authService = new JwtAuthService(userService, jwtTokenUtil, mailService, preferenceService, tokenVerifier);
     }
 
     @Test
@@ -92,6 +96,7 @@ class JwtAuthServiceTest {
         assertThat(result.get().refreshToken()).isEqualTo("refreshToken");
 
         verify(userService).registerUser(registrationDto);
+        verify(preferenceService).forgetUser("newuser");
         verify(jwtTokenUtil).generateToken(newUser);
         verify(jwtTokenUtil).generateRefreshToken(newUser);
     }
@@ -103,6 +108,15 @@ class JwtAuthServiceTest {
         assertThatExceptionOfType(AccountRuleException.class)
                 .isThrownBy(() -> authService.register(UserRegistrationDto.builder().username("taken").password("Password1").build()))
                 .withMessageStartingWith("That username is taken");
+    }
+
+    @Test
+    void registerShouldSayThatAnEmailHasAnAccount() {
+        when(userService.isEmailTaken("taken@example.com", "newuser")).thenReturn(true);
+
+        assertThatExceptionOfType(AccountRuleException.class)
+                .isThrownBy(() -> authService.register(UserRegistrationDto.builder().username("newuser").password("Password1").email("taken@example.com").build()))
+                .withMessageStartingWith("That email address already has an account");
     }
 
     @Test
@@ -123,7 +137,7 @@ class JwtAuthServiceTest {
         // Then
         assertThat(result.isEmpty()).isTrue();
         verify(userService).registerUser(registrationDto);
-        verifyNoInteractions(jwtTokenUtil);
+        verifyNoInteractions(jwtTokenUtil, preferenceService);
     }
 
     @Test

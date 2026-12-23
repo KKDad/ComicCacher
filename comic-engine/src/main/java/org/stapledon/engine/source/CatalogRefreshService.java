@@ -2,6 +2,8 @@ package org.stapledon.engine.source;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -53,6 +55,19 @@ public class CatalogRefreshService {
      * A catalog refresh's outcome, with what changed when it worked and why not when it didn't.
      */
     public record RefreshResult(RefreshStatus status, MergeResult changes, String error) {
+    }
+
+    /**
+     * Reads the catalogs that need no request and were never read, so a source that is new in this version can be added from at once instead of after the
+     * next SourceCatalogJob.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void readNewBuiltInCatalogs() {
+        sources.all().stream()
+                .filter(source -> source.catalog().filter(SourceCatalog::isBuiltIn).isPresent())
+                .map(ComicSource::id)
+                .filter(source -> repository.find(source).map(SourceEntries::getLastRefreshed).isEmpty())
+                .forEach(this::refresh);
     }
 
     /**

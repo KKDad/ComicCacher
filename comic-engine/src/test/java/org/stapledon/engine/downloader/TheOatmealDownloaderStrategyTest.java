@@ -130,6 +130,7 @@ class TheOatmealDownloaderStrategyTest {
         assertThat(result.getExtraImages()).extracting(StripImageData::altText).containsExactly(null, "End");
         assertThat(strategy.urls).endsWith(SITE + "/comics/fifth", IMAGES + "fifth/1.png", IMAGES + "fifth/2.png", IMAGES + "fifth/3.png");
         assertThat(strategy.movesTakenDates()).isTrue();
+        assertThat(strategy.publishesIrregularly()).isTrue();
     }
 
     @Test

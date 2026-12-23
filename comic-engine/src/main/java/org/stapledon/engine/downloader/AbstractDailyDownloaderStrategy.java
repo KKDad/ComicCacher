@@ -61,7 +61,10 @@ public abstract class AbstractDailyDownloaderStrategy extends AbstractComicDownl
         byte[] imageData = strip != null ? strip.imageData() : null;
         if (imageData == null || imageData.length == 0) {
             String errorMessage = String.format("Downloaded image data is empty for %s on %s", request.getComicName(), request.getDate());
-            log.warn(errorMessage);
+            if (strip != null) {
+                // Without a strip, fetchStrip has said why
+                log.warn(errorMessage);
+            }
             return ComicDownloadResult.failure(request, errorMessage, FailureKind.UNAVAILABLE);
         }
 
@@ -78,7 +81,7 @@ public abstract class AbstractDailyDownloaderStrategy extends AbstractComicDownl
 
     /**
      * Downloads the strip for the request's date from the source: its image, plus any transcript or alt text the page gives
-     * ({@link DownloadedStrip#imageOnly} when it gives none). Returns null when the source has no strip for the date.
+     * ({@link DownloadedStrip#imageOnly} when it gives none). Returns null when the source has no strip for the date, after logging it.
      *
      * @throws Exception If an error occurs during download
      */

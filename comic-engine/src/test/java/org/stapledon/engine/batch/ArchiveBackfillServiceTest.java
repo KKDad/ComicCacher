@@ -346,7 +346,7 @@ class ArchiveBackfillServiceTest {
         CacheProperties cache = CacheProperties.builder().location(tempDir.toString()).build();
         state = new BackfillStateService(cache, GsonUtils.createGson(), config, clock);
         StoredStripMemory storedStrips = new StoredStripMemory(storageFacade, config, clock);
-        MissingDates missingDates = new MissingDates(config, state, storedStrips, clock);
+        MissingDates missingDates = new MissingDates(config, state, downloaderFacade, storedStrips, clock);
         BackfillCandidates candidates = new BackfillCandidates(comicRecords, config, sources, state);
         ArchiveBackfillStrategy strategy = new ArchiveBackfillStrategy(state, dateIndex, downloaderFacade, missingDates,
                 new NumberedStrips(stripDownloads, stripNumbers), storedStrips);

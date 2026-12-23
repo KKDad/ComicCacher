@@ -64,6 +64,11 @@ abstract class SingleComicSource implements ComicSource {
             }
 
             @Override
+            public boolean isBuiltIn() {
+                return true;
+            }
+
+            @Override
             public List<SourceCatalogEntry> fetch() {
                 return List.of(comic);
             }

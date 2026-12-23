@@ -10,6 +10,7 @@ import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.mail.service.MailService;
+import org.stapledon.core.preference.service.PreferenceService;
 import org.stapledon.core.user.service.UserService;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
 import org.stapledon.infrastructure.security.TokenType;
@@ -29,6 +30,7 @@ public class JwtAuthService implements AuthService {
     private final UserService userService;
     private final JwtTokenUtil jwtTokenUtil;
     private final MailService mailService;
+    private final PreferenceService preferenceService;
     private final TokenVerifier tokenVerifier;
 
     @Override
@@ -36,6 +38,9 @@ public class JwtAuthService implements AuthService {
         log.info("Registering new user: {}", registrationDto.getUsername());
         if (userService.existsByUsername(registrationDto.getUsername())) {
             throw new AccountRuleException("That username is taken. Choose another.");
+        }
+        if (userService.isEmailTaken(registrationDto.getEmail(), registrationDto.getUsername())) {
+            throw new AccountRuleException("That email address already has an account. Sign in, or reset its password.");
         }
 
         Optional<User> userOpt = userService.registerUser(registrationDto);
@@ -45,6 +50,8 @@ public class JwtAuthService implements AuthService {
             return Optional.empty();
         }
 
+        // An account deleted before 2.7.4 left its favorites and reading positions behind
+        preferenceService.forgetUser(registrationDto.getUsername());
         return userOpt.map(this::issueTokens);
     }
 

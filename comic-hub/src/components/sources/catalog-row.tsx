@@ -141,7 +141,7 @@ export function CatalogRow({ item, numbered, canChange, busy, activeTag, onTagCl
         </div>
       </div>
 
-      <div className="flex items-center gap-4" title={disabledReason}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2" title={disabledReason}>
         <label className="flex items-center gap-2 text-sm">
           <Switch
             checked={!!comic?.active}
@@ -175,7 +175,7 @@ export function CatalogRow({ item, numbered, canChange, busy, activeTag, onTagCl
         {comic && canChange ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`More for ${item.name}`}>
+              <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label={`More for ${item.name}`}>
                 <MoreHorizontal aria-hidden />
               </Button>
             </DropdownMenuTrigger>

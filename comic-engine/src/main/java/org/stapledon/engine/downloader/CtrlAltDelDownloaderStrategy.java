@@ -75,12 +75,21 @@ public class CtrlAltDelDownloaderStrategy extends AbstractDailyDownloaderStrateg
 
     /**
      * {@inheritDoc}
+     * The archive says so for a whole month at once.
+     */
+    @Override
+    public boolean isHeldBack(LocalDate date) throws IOException {
+        return listing(date).filter(strip -> strip.pageUrl().isEmpty()).isPresent();
+    }
+
+    /**
+     * {@inheritDoc}
      * The site gives no alt text or transcript.
      */
     @Override
     protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
         LocalDate date = request.getDate();
-        Optional<Listing> listing = months.computeIfAbsent(YearMonth.from(date), this::monthArchive).find(date);
+        Optional<Listing> listing = listing(date);
         if (listing.isEmpty()) {
             log.warn("The Ctrl+Alt+Del archive has no strip for {}", date);
             return null;
@@ -122,6 +131,10 @@ public class CtrlAltDelDownloaderStrategy extends AbstractDailyDownloaderStrateg
                 .userAgent(userAgentService.getUserAgent(SOURCE_IDENTIFIER)).maxBodySize(0).timeout(DownloaderConstants.DEFAULT_TIMEOUT));
     }
 
+    private Optional<Listing> listing(LocalDate date) throws IOException {
+        return months.computeIfAbsent(YearMonth.from(date), this::monthArchive).find(date);
+    }
+
     private StripArchive<Listing> monthArchive(YearMonth month) {
         return new StripArchive<>("Ctrl+Alt+Del " + month, properties.rememberArchiveFor(SOURCE_IDENTIFIER), clock, () -> readMonth(month));
     }
@@ -130,6 +143,7 @@ public class CtrlAltDelDownloaderStrategy extends AbstractDailyDownloaderStrateg
      * The month's strips by date. A month with none is an empty list; a page without the list at all is an error.
      */
     private NavigableMap<LocalDate, Listing> readMonth(YearMonth month) throws IOException {
+        throttleService.await(SOURCE_IDENTIFIER);
         String url = BASE_URL + "/comic/?comic_month=" + month.format(MONTH_PARAMETER);
         Element results = fetchPage(url).getElementById("archive_results");
         if (results == null) {

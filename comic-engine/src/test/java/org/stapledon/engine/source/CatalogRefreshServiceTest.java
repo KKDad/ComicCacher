@@ -12,6 +12,7 @@ import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.source.CatalogRefreshService.RefreshResult;
 import org.stapledon.engine.source.CatalogRefreshService.RefreshStatus;
+import org.stapledon.engine.source.SourceCatalogService.CatalogRow;
 
 class CatalogRefreshServiceTest extends SourceServiceTestBase {
 
@@ -89,5 +90,18 @@ class CatalogRefreshServiceTest extends SourceServiceTestBase {
         // The source's own name is a placeholder
         assertThat(stored.get(2).getAuthor()).isEqualTo("Someone");
         assertThat(stored.get(3).getAuthor()).isEqualTo("Jane Artist");
+    }
+
+    @Test
+    void startupReadsOnlyBuiltInCatalogsThatWereNeverRead() {
+        listInCatalog("one", "One", null);
+        daily.builtInCatalog = true;
+
+        refreshes.readNewBuiltInCatalogs();
+        refreshes.readNewBuiltInCatalogs();
+
+        assertThat(daily.catalogFetches).isEqualTo(1);
+        assertThat(numbered.catalogFetches).isZero();
+        assertThat(catalog.catalog("daily")).extracting(CatalogRow::identifier).containsExactly("one");
     }
 }
