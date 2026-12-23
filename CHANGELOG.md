@@ -5,25 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-### Added
-- New source: **The Oatmeal**, with its whole archive of about 320 comics. The site gives no dates, so each comic is dated by when its images were last uploaded (#592)
-- Comics Hub: **About Comics Hub** in the account menu shows the version, build time and commit of both the UI and the API, with a button to copy them for a bug report
-- A strip can be several images, shown one under the other in every reader (#588)
-- The full archives of Freefall, Kevin and Kell, Penny Arcade, Questionable Content and xkcd are downloaded within a few days by a new hourly **Archive Backfill** job, and never looked at again. It used to take months (#589)
-- The Sources page has a **Full archive** switch for each comic whose site carries only that comic, shows how many strips are left, and can retry the strips it skipped (#590)
-- Prod copies the full archives dev has completed, instead of downloading them again (#591)
 
-### Changed
-- After GoComics refuses requests, the backfill leaves it alone for the rest of the day instead of trying again two hours later (#589)
-- Resetting the backfill's memory for one comic or source no longer resets it for all of them (#589)
-- "Keep me signed in" lasts 7 days without a visit, up from 24 hours (#585)
-
-### Fixed
-- A comic that is deleted also leaves everyone's favorites and reading positions, so the next comic added no longer takes its place there (#587)
-- Registering a username that's taken says so, instead of showing a general error (#585)
-- Running Comics Hub locally no longer creates `comic-hub/AGENTS.md`, which stopped a prod deploy (#584)
-
-## [2.7.4] - 2026-12-22
+## [2.7.4] - Unreleased
 ### Added
 - Six comic sources, all added from the Sources page:
   - Cyanide & Happiness (explosm.net), daily from 2005-01-26 (#565)
@@ -34,12 +17,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Schlock Mercenary (schlockmercenary.com), numbered strips 1-7348, one for each day of its run to 2020 (#570)
 - Retrieval Status lists **No new strips** at the top: comics with nothing new on disk, whatever the downloads reported. A dated comic is listed once a strip has been due for `comics.alerts.overdue-days` (3), a numbered one once its newest strip is `comics.alerts.numbered-overdue-days` (14) old. Nothing is sent anywhere. The `retrievalHealth` query has the same flag as `noNewStrips` (#577)
 - Comics Hub sends a Content-Security-Policy, so only its own scripts run. Every page is now rendered on request, including the sign-in pages (#576)
+- New source: **The Oatmeal**, with its whole archive of about 320 comics. The site gives no dates, so each comic is dated by when its images were last uploaded (#592)
+- Comics Hub: **About Comics Hub** in the account menu shows the version, build time and commit of both the UI and the API, with a button to copy them for a bug report (#581)
+- A strip can be several images, shown one under the other in every reader (#588)
+- The full archives of Freefall, Kevin and Kell, Penny Arcade, Questionable Content and xkcd are downloaded within a few days by a new hourly **Archive Backfill** job, and never looked at again. It used to take months (#589)
+- The Sources page has a **Full archive** switch for each comic whose site carries only that comic, shows how many strips are left, and can retry the strips it skipped (#590)
+- Prod copies the full archives dev has completed, instead of downloading them again (#591)
 
 ### Changed
 - The API applies the sign-up form's rules for usernames, passwords, email addresses and display names, so a direct call can no longer create or change an account that breaks them. Existing accounts sign in as before (#575)
 - GoComics is backfilled 14 days back, down from 730: that is all it serves without a subscription (#575)
 - Opening Retrieval Status no longer scrolls down to the selected row of the results grid (#577)
 - Internal: classes and methods are renamed to say what they are, mainly `ComicItem` to `Comic`, `downloadComic*` to `downloadStrip*` and Comics Hub's grid reader to the daily reader. No API, configuration or stored file changes (#573, #574)
+- Internal: users and preferences are one service class each, and each change to them is saved as one step (#586)
+- Documentation: a shorter README, with the detail moved to `docs/`, and Java standards shared between the modules (#582, #583). `TODO.md` lists the source ideas we ruled out (#563, #564)
+- Dependencies: `postcss-selector-parser` updated in Comics Hub (#580)
+- After GoComics refuses requests, the backfill leaves it alone for the rest of the day instead of trying again two hours later (#589)
+- Resetting the backfill's memory for one comic or source no longer resets it for all of them (#589)
+- "Keep me signed in" lasts 7 days without a visit, up from 24 hours (#585)
 
 ### Fixed
 - Renaming a comic no longer hides its strips: its folder moves with it, and saving its strips waits until the move is done. A comic with no source identifier keeps the one its old name gave. A comic renamed before this release has two folders, which need merging by hand before it can be renamed back (#578)
@@ -48,6 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A comic with no strips no longer fails a whole list that asks for first or last strips (#575)
 - Asking for a password reset without mail configured no longer logs an error, and a bad date or id in a request logs one line instead of a stack trace (#575)
 - Comics Hub: the Retrieval Status and header search boxes no longer lose letters while you type, and comic and library page titles end with "· Comics Hub" (#575)
+- A comic that is deleted also leaves everyone's favorites and reading positions, so the next comic added no longer takes its place there (#587)
+- Registering a username that's taken says so, instead of showing a general error (#585)
+- Running Comics Hub locally no longer creates `comic-hub/AGENTS.md`, which stopped a prod deploy (#584)
 
 ## [2.7.3] - 2026-12-22
 ### Added
