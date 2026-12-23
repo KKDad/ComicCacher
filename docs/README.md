@@ -48,3 +48,13 @@ File-based persistence layer on NFS.
 | [@~/docs/storage/configuration-files.md](storage/configuration-files.md) | comics.json, users.json, preferences.json |
 | [@~/docs/storage/operational-state.md](storage/operational-state.md) | Batch executions, retrieval status, scheduler and backfill state, source catalogs, metrics |
 | [@~/docs/storage/comic-data.md](storage/comic-data.md) | Strip images, date indexes, hash caches, metadata sidecars |
+
+## Development
+
+Conventions and tools for working on the code. [CLAUDE.md](../CLAUDE.md) has the short version of each.
+
+| Document | Description |
+|----------|-------------|
+| [@~/docs/development/time-handling.md](development/time-handling.md) | Zones, clocks, date types and wire formats |
+| [@~/docs/development/logging.md](development/logging.md) | Log levels, context, request timing, what never to log |
+| [@~/docs/development/scripts.md](development/scripts.md) | What each script in `utils/` does |
