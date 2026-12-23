@@ -10,6 +10,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Each stops `next dev` writing its own block of comic-hub/AGENTS.md: an untracked file stops a prod deploy.
+  // CLAUDE.md already has the first block. The second also turns off Next's security upgrade reminders
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // The default bottom-left badge covers the sidebar's Sign out button (dev only)
   devIndicators: { position: 'bottom-right' },
   images: {

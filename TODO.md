@@ -70,13 +70,6 @@
 - `DailyComicDownloaderStrategy` and `IndexedComicDownloaderStrategy` stay: they tell the two kinds of source apart
 - Priority: Low
 
-## Stop `next dev` writing `comic-hub/AGENTS.md`
-
-- Running `utils/dev-ui.sh` creates an untracked `comic-hub/AGENTS.md`, and `utils/deploy.sh prod` refuses to run with untracked files
-- `agentRules: false` in `next.config.ts` only drops the first note in the file; stopping it also needs `experimental.agentUpgrade: false`
-- Dig into both settings before changing them. The first note is already in `comic-hub/CLAUDE.md`
-- Priority: Low
-
 ## Find a new source for Committed and PCandPixel, or confirm they've ended
 
 - Both are GoComics comics, marked inactive on dev with no strips on disk

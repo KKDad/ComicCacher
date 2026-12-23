@@ -62,12 +62,6 @@ Before changing the page shell, full screen, theme, strip images and their prelo
 - Generated TypeScript lands in `src/generated/` — never edit by hand, never commit changes that bypass codegen. CI fails if `src/generated` differs from a fresh `npm run codegen`.
 - Only `typescript-operations` runs, not the `typescript` plugin, so there are no schema object types: derive them from operation results (see `src/types/batch-jobs.ts`). Enums are `const` objects with a matching union type, and the `Date` / `DateTime` scalars are `string`.
 
-<!-- BEGIN:nextjs-agent-rules -->
+## This is NOT the Next.js you know
 
-# This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
+This version has breaking changes: APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
