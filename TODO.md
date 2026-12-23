@@ -41,12 +41,6 @@
 - Remove the id from every user's preferences on delete, or never reuse an id
 - Priority: Medium
 
-## Sign-in follow-ups
-
-- "Keep me signed in" lasts 24 hours without a visit, not the 7 days of its cookie, because `jwt.refresh-expiration` is 24 hours. Decide which is right and set both to it
-- Registering a username that's taken shows a general error. Say that it's taken
-- Priority: Low
-
 ## Merge the pass-through user and preference classes
 
 - `JsonUserService` mostly passes calls on to `UserConfigWriter`, and preferences have the same layers. One class for each would do. Decide this along with their interfaces (see the next entry)

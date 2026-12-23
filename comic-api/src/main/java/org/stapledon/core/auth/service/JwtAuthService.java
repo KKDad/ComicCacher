@@ -6,6 +6,7 @@ import org.stapledon.api.dto.auth.AuthRequest;
 import org.stapledon.api.dto.auth.AuthResponse;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
+import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.mail.service.MailService;
@@ -34,7 +35,7 @@ public class JwtAuthService implements AuthService {
     public Optional<AuthResponse> register(UserRegistrationDto registrationDto) {
         log.info("Registering new user: {}", registrationDto.getUsername());
         if (userService.existsByUsername(registrationDto.getUsername())) {
-            throw new AuthenticationException("Username already exists");
+            throw new AccountRuleException("That username is taken. Choose another.");
         }
 
         Optional<User> userOpt = userService.registerUser(registrationDto);
