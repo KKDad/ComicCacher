@@ -6,6 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- New source: **The Oatmeal**, with its whole archive of about 320 comics. The site gives no dates, so each comic is dated by when its images were last uploaded (#592)
 - Comics Hub: **About Comics Hub** in the account menu shows the version, build time and commit of both the UI and the API, with a button to copy them for a bug report
 - A strip can be several images, shown one under the other in every reader (#588)
 - The full archives of Freefall, Kevin and Kell, Penny Arcade, Questionable Content and xkcd are downloaded within a few days by a new hourly **Archive Backfill** job, and never looked at again. It used to take months (#589)

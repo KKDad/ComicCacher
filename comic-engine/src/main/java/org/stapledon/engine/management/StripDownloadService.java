@@ -34,6 +34,7 @@ import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.engine.downloader.DownloaderConstants;
 import org.stapledon.engine.downloader.DownloaderFacade;
+import org.stapledon.engine.storage.StripNumberIndexService;
 
 /**
  * Downloads strips and saves them: the daily run over every comic, and single strips for the backfill and for retries. Every path ends in
@@ -49,6 +50,7 @@ public class StripDownloadService {
     private final ComicConfigurationService configFacade;
     private final DownloaderFacade downloaderFacade;
     private final RetrievalStatusService retrievalStatusService;
+    private final StripNumberIndexService stripNumbers;
     @Qualifier("sourceDownloadExecutor")
     private final Executor sourceDownloadExecutor;
     private final Clock clock;
@@ -154,18 +156,23 @@ public class StripDownloadService {
             return Optional.empty();
         }
 
+        if (downloaderFacade.latestStripNumber(comic.getSource()).filter(number -> isStored(comic, number)).isPresent()) {
+            log.debug("The latest strip of '{}' is already cached", comic.getName());
+            return Optional.empty();
+        }
+
         ComicDownloadResult result = downloaderFacade.downloadLatestStrip(comic);
 
         if (result.isSuccessful()) {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
 
-            // Check if this date already exists
-            if (storageFacade.stripExists(currentFolder(comic), saveDate)) {
+            Optional<LocalDate> freeDate = freeDate(comic, saveDate, result.getStripNumber());
+            if (freeDate.isEmpty()) {
                 log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
                 return Optional.empty();
             }
 
-            return saveDownloadedStrip(comic, saveDate, result).map(outcome -> result.toBuilder().saveOutcome(outcome).build());
+            return saveDownloadedStrip(comic, freeDate.get(), result).map(outcome -> result.toBuilder().saveOutcome(outcome).build());
         }
 
         return Optional.of(result);
@@ -187,15 +194,41 @@ public class StripDownloadService {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
 
             // Another strip already has this date, so this number can't be stored. Say so, or the backfill would ask for it forever
-            if (storageFacade.stripExists(currentFolder(comic), saveDate)) {
+            Optional<LocalDate> freeDate = freeDate(comic, saveDate, stripNumber);
+            if (freeDate.isEmpty()) {
                 log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
                 return Optional.of(result.toBuilder().saveOutcome(SaveResult.Outcome.DUPLICATE_SKIPPED).build());
             }
 
-            return saveDownloadedStrip(comic, saveDate, result).map(outcome -> result.toBuilder().saveOutcome(outcome).build());
+            return saveDownloadedStrip(comic, freeDate.get(), result).map(outcome -> result.toBuilder().saveOutcome(outcome).build());
         }
 
         return Optional.of(result);
+    }
+
+    /**
+     * The date to store a numbered strip under: its own, or when that is taken and the source allows it, the nearest earlier free day. Empty when the
+     * strip can't be stored or already is.
+     */
+    private Optional<LocalDate> freeDate(Comic comic, LocalDate date, Integer stripNumber) {
+        ComicIdentifier folder = currentFolder(comic);
+        if (!storageFacade.stripExists(folder, date)) {
+            return Optional.of(date);
+        }
+        if (!downloaderFacade.movesTakenDates(comic.getSource()) || isStored(comic, stripNumber)) {
+            return Optional.empty();
+        }
+        LocalDate free = date.minusDays(1);
+        while (storageFacade.stripExists(folder, free)) {
+            free = free.minusDays(1);
+        }
+        log.debug("Strip #{} of '{}' goes to {}: {} is taken", stripNumber, comic.getName(), free, date);
+        return Optional.of(free);
+    }
+
+    private boolean isStored(Comic comic, int stripNumber) {
+        ComicIdentifier folder = currentFolder(comic);
+        return stripNumbers.getDownloadedStripNumbers(folder.getId(), folder.getName()).contains(stripNumber);
     }
 
     // The one a long run holds may have been renamed since it started

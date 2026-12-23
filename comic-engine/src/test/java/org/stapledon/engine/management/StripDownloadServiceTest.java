@@ -33,6 +33,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
@@ -51,6 +52,7 @@ import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.engine.downloader.DownloaderFacade;
+import org.stapledon.engine.storage.StripNumberIndexService;
 
 @ExtendWith(MockitoExtension.class)
 class StripDownloadServiceTest {
@@ -66,6 +68,9 @@ class StripDownloadServiceTest {
 
     @Mock
     private RetrievalStatusService retrievalStatusService;
+
+    @Mock
+    private StripNumberIndexService stripNumbers;
 
     private ComicRecordService comics;
     private StripDownloadService service;
@@ -84,7 +89,7 @@ class StripDownloadServiceTest {
 
     /** Sources are downloaded inline, not in parallel. */
     private StripDownloadService service(Clock clock) {
-        return new StripDownloadService(comics, storageFacade, configFacade, downloaderFacade, retrievalStatusService, Runnable::run, clock);
+        return new StripDownloadService(comics, storageFacade, configFacade, downloaderFacade, retrievalStatusService, stripNumbers, Runnable::run, clock);
     }
 
     @Test
@@ -410,5 +415,42 @@ class StripDownloadServiceTest {
 
         assertThat(comics.getComic(1)).isEmpty();
         verify(storageFacade, never()).saveStrip(any(ComicIdentifier.class), any(), any(ComicSaveData.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "true,  false, 2022-02-11, SAVED",
+        "true,  true,  ,           DUPLICATE_SKIPPED",
+        "false, false, ,           DUPLICATE_SKIPPED"
+    })
+    void aTakenDateMovesToTheNearestEarlierFreeDayWhereTheSourceAllowsIt(boolean moves, boolean stored, LocalDate savedOn, SaveResult.Outcome outcome) {
+        LocalDate date = LocalDate.of(2022, 2, 13);
+        when(downloaderFacade.downloadStrip(testComic, 7)).thenReturn(numberedStrip(date, 7));
+        when(downloaderFacade.movesTakenDates(testComic.getSource())).thenReturn(moves);
+        if (moves) {
+            when(stripNumbers.getDownloadedStripNumbers(testComic.getId(), testComic.getName())).thenReturn(stored ? Set.of(7) : Set.of());
+        }
+        when(storageFacade.stripExists(any(), eq(date))).thenReturn(true);
+        if (savedOn != null) {
+            when(storageFacade.stripExists(any(), eq(date.minusDays(1)))).thenReturn(true);
+            when(storageFacade.stripExists(any(), eq(savedOn))).thenReturn(false);
+            when(storageFacade.saveStrip(any(), eq(savedOn), any())).thenReturn(SaveResult.saved());
+        }
+
+        assertThat(service.downloadStripByNumber(testComic, 7)).get().extracting(ComicDownloadResult::getSaveOutcome).isEqualTo(outcome);
+    }
+
+    @Test
+    void doesNotDownloadALatestStripKnownToBeStored() {
+        when(downloaderFacade.latestStripNumber(testComic.getSource())).thenReturn(Optional.of(7));
+        when(stripNumbers.getDownloadedStripNumbers(testComic.getId(), testComic.getName())).thenReturn(Set.of(6, 7));
+
+        assertThat(service.downloadLatestStrip(testComic)).isEmpty();
+        verify(downloaderFacade, never()).downloadLatestStrip(any());
+    }
+
+    private ComicDownloadResult numberedStrip(LocalDate date, int number) {
+        ComicDownloadRequest request = ComicDownloadRequest.builder().comicId(testComic.getId()).comicName(testComic.getName()).source(testComic.getSource()).date(date).build();
+        return ComicDownloadResult.successWithMetadata(request, testImageData, date, number, StripText.NONE);
     }
 }

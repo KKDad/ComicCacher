@@ -48,6 +48,16 @@ public interface DownloaderFacade {
     boolean hasRunEnded(String source);
 
     /**
+     * The source's {@link IndexedComicDownloaderStrategy#movesTakenDates()}; false for any other source.
+     */
+    boolean movesTakenDates(String source);
+
+    /**
+     * The source's {@link IndexedComicDownloaderStrategy#latestStripNumber()}; empty for any other source.
+     */
+    Optional<Integer> latestStripNumber(String source);
+
+    /**
      * Registers a new comic downloader strategy for a specific source.
      */
     void registerDownloaderStrategy(String source, ComicDownloaderStrategy strategy);
