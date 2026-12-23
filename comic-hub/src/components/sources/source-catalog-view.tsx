@@ -53,7 +53,9 @@ export function SourceCatalogView({ sourceId }: { sourceId: string }) {
         markBusy();
       }
     },
-    onBackfill: (comic: SourceComic) => actions.backfillComic(comic.id),
+    onBackfill: (comic: SourceComic) => actions.backfillComic(comic.id, comic.archive?.status === 'IN_PROGRESS'),
+    onFullArchiveChange: (comic: SourceComic, on: boolean) => actions.setFullArchive(comic.id, on),
+    onRetryGivenUp: (comic: SourceComic) => actions.retryGivenUp(comic.id),
     onFetchAvatar: (comic: SourceComic) => {
       actions.fetchAvatar(comic.id);
       markBusy();

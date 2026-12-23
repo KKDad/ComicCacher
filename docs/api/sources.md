@@ -22,6 +22,7 @@ query {
       edges { node { identifier name author description tags pageUrl thumbnailUrl thumbnailPending startDate startStripNumber removedAt comic { id active enabled } } }
     }
     orphans { id name sourceIdentifier }
+    fullArchives { id archive { status stripsLeft stripsGivenUp } }
   }
 }
 ```
@@ -36,6 +37,7 @@ query {
 | `tags` | `[String!]!` | Every tag (genre or category) in the catalog, by name |
 | `catalog` | `SourceCatalogConnection!` | Entries by name. `search` matches name, author, identifier or description. `filter`: `ALL`, `CONFIGURED`, `NOT_CONFIGURED`, `REMOVED`. `tag`: only entries with that tag. `first` max 500 |
 | `orphans` | `[Comic!]!` | Configured comics from the source that its catalog doesn't list |
+| `fullArchives` | `[Comic!]!` | Configured comics from the source whose [full archive](../design/batch-jobs.md#archivebackfilljob) is wanted |
 
 `SourceCatalogEntry.thumbnailUrl` is null until the thumbnail has been downloaded (by `SourceCatalogJob`, or `requestCatalogThumbnails`). `description` is null and `tags` empty until the source has been read for them (Comics Kingdom's come with its catalog; GoComics' are read by `SourceCatalogJob`). `comic` is the configured comic, or null.
 
@@ -45,6 +47,7 @@ The `Comic` type also has fields for the page:
 |-------|------|-------------|
 | `avatarPending` / `startPending` | `Boolean!` | An avatar download / start detection is queued or running |
 | `reportedStartDate` / `reportedStartStripNumber` | `Date` / `Int` | Where the source says the comic starts, which can differ from a value an admin set |
+| `archive` | `ComicArchive` | Where the comic's full archive stands; null when its source can't serve one. `status` is `OFF`, `IN_PROGRESS` or `COMPLETE` (since `completedAt`). `stripsLeft` counts what the index of stored strips lacks (null while the comic's first or newest strip isn't known), and `stripsGivenUp` what couldn't be fetched and isn't tried again. Worked out from local data, never from a request |
 
 ## GraphQL Mutations
 
@@ -54,9 +57,11 @@ The `Comic` type also has fields for the page:
 | `addComicFromCatalog(input: { source, identifier, active = true, enabled = true })` | ADMIN | Configures a catalog comic with defaults: its catalog name and author, `sourceIdentifier` = the identifier, the source's publication days (daily when it names none), and the catalog's start. Queues its avatar and, when no start is known, start detection. Errors use `VALIDATION_ERROR` (unknown entry, already configured, name taken) |
 | `fetchComicAvatar(id)` | ADMIN | Queues an avatar download. `QueueComicTaskPayload { queued, comic, errors }` |
 | `detectComicStart(id)` | ADMIN | Queues reading the comic's start from its source |
+| `setComicFullArchive(comicId, enabled)` | ADMIN | Switches fetching the comic's full archive on or off, whatever its source's setting. On, it starts at the next hourly `ArchiveBackfillJob`. Off, a run in progress stops asking at once, and stored strips are kept. `VALIDATION_ERROR` when the source can't serve one |
+| `retryGivenUpStrips(comicId)` | ADMIN | Has the next `ArchiveBackfillJob` ask again for the strips given up in the full archive. Returns `{ strips }`, how many |
 | `requestCatalogThumbnails(source, identifiers)` | OPERATOR | Queues thumbnail downloads, at most 100 per call. Returns `{ queued }`, the number newly queued |
 
-The Downloading and Visible switches use `updateComic(id, { active })` and `updateComic(id, { enabled })`. Per-comic and per-source backfill use `triggerJob("ComicBackfillJob", { comic: "<id>" })` and `triggerJob("ComicBackfillJob", { source: "<id>" })`.
+The Downloading and Visible switches use `updateComic(id, { active })` and `updateComic(id, { enabled })`. Per-comic and per-source backfill use `triggerJob("ComicBackfillJob", { comic: "<id>" })` and `triggerJob("ComicBackfillJob", { source: "<id>" })`, or `ArchiveBackfillJob` with the same parameters while a full archive is in progress.
 
 ## REST Endpoint
 

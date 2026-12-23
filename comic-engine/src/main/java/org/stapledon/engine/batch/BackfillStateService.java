@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.Comic;
@@ -101,8 +102,7 @@ public class BackfillStateService {
     public synchronized boolean isArchiveGivenUp(BackfillTask task) {
         return Optional.ofNullable(load().getComics().get(key(task.comic())))
                 .map(c -> failures(c, task).get(position(task)))
-                .filter(Failure::isArchive)
-                .filter(this::isFinal)
+                .filter(this::isGivenUpForGood)
                 .isPresent();
     }
 
@@ -113,6 +113,33 @@ public class BackfillStateService {
         return Optional.ofNullable(load().getComics().get(key(comic)))
                 .filter(c -> Objects.equals(comic.getSource(), c.getSource()))
                 .map(ComicState::getArchive);
+    }
+
+    /**
+     * How many strips were given up while this comic's full archive was fetched.
+     */
+    public synchronized int archiveGivenUpCount(Comic comic) {
+        return Optional.ofNullable(load().getComics().get(key(comic)))
+                .map(c -> Math.toIntExact(Stream.of(c.getFailures(), c.getStripFailures())
+                        .flatMap(failures -> failures.values().stream())
+                        .filter(this::isGivenUpForGood)
+                        .count()))
+                .orElse(0);
+    }
+
+    /**
+     * Forgets the strips given up while this comic's full archive was fetched, so they are asked for again. Returns how many there were.
+     */
+    public synchronized int retryArchiveGivenUp(Comic comic) {
+        int strips = archiveGivenUpCount(comic);
+        if (strips > 0) {
+            ComicState c = comicState(comic);
+            c.getFailures().values().removeIf(this::isGivenUpForGood);
+            c.getStripFailures().values().removeIf(this::isGivenUpForGood);
+            c.setArchive(null);
+            save();
+        }
+        return strips;
     }
 
     /**
@@ -426,6 +453,10 @@ public class BackfillStateService {
             case DateBackfillTask(var _, var date) -> date.toString();
             case StripBackfillTask(var _, var stripNumber) -> String.valueOf(stripNumber);
         };
+    }
+
+    private boolean isGivenUpForGood(Failure failure) {
+        return failure.isArchive() && isFinal(failure);
     }
 
     private boolean isFinal(Failure failure) {

@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.management.ComicRecordService;
@@ -48,9 +49,21 @@ public class BackfillCandidates {
      * How this comic is backfilled: its whole archive when that is wanted and its source can serve it, otherwise its source's usual way.
      */
     public BackfillMode modeOf(Comic comic) {
-        return sources.find(comic.getSource()).map(ComicSource::archiveAvailable).orElse(false) && config.isFullArchiveForSource(comic.getSource())
-                ? BackfillMode.ARCHIVE
-                : usualMode(comic.getSource());
+        return isArchiveAvailable(comic) && isArchiveWanted(comic) ? BackfillMode.ARCHIVE : usualMode(comic.getSource());
+    }
+
+    /**
+     * Whether this comic's source can serve its whole archive.
+     */
+    boolean isArchiveAvailable(Comic comic) {
+        return sources.find(comic.getSource()).map(ComicSource::archiveAvailable).orElse(false);
+    }
+
+    /**
+     * Whether a comic's archive should still be fetched, as it is configured now: a run lasts hours, and it may be switched off or deleted meanwhile.
+     */
+    boolean isArchiveStillWanted(int comicId) {
+        return comicRecords.getComic(comicId).filter(comic -> isEligible(comic) && modeOf(comic) == BackfillMode.ARCHIVE).isPresent();
     }
 
     /**
@@ -85,6 +98,13 @@ public class BackfillCandidates {
      */
     static boolean isEverySource(String sourceFilter) {
         return sourceFilter == null || sourceFilter.isBlank() || ALL_SOURCES.equalsIgnoreCase(sourceFilter);
+    }
+
+    /**
+     * What an admin chose for the comic, or else its source's setting.
+     */
+    private boolean isArchiveWanted(Comic comic) {
+        return Optional.ofNullable(comic.getFullArchive()).orElseGet(() -> config.isFullArchiveForSource(comic.getSource()));
     }
 
     private boolean isEligible(Comic comic) {

@@ -9,6 +9,8 @@ import {
   useDetectComicStartMutation,
   useFetchComicAvatarMutation,
   useRefreshSourceCatalogMutation,
+  useRetryGivenUpStripsMutation,
+  useSetComicFullArchiveMutation,
   useTriggerJobMutation,
   useUpdateSourceComicMutation,
 } from '@/generated/graphql';
@@ -21,6 +23,8 @@ vi.mock('@/generated/graphql', async (importOriginal) => ({
   useDetectComicStartMutation: vi.fn(),
   useFetchComicAvatarMutation: vi.fn(),
   useRefreshSourceCatalogMutation: vi.fn(),
+  useRetryGivenUpStripsMutation: vi.fn(),
+  useSetComicFullArchiveMutation: vi.fn(),
   useTriggerJobMutation: vi.fn(),
   useUpdateSourceComicMutation: vi.fn(),
 }));
@@ -34,12 +38,14 @@ function setup() {
   const backfill = captureMutation(useTriggerJobMutation, result);
   const avatar = captureMutation(useFetchComicAvatarMutation, result);
   const detect = captureMutation(useDetectComicStartMutation, result);
+  const archive = captureMutation(useSetComicFullArchiveMutation, result);
+  const retry = captureMutation(useRetryGivenUpStripsMutation, result);
   const queryClient = new QueryClient();
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   const { result: hook } = renderHook(() => useSourceActions(), {
     wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
   });
-  return { hook, mutate, invalidate, add, update, refresh, backfill, avatar, detect };
+  return { hook, mutate, invalidate, add, update, refresh, backfill, avatar, detect, archive, retry };
 }
 
 describe('useSourceActions', () => {
@@ -51,8 +57,12 @@ describe('useSourceActions', () => {
     hook.current.addComic('gocomics', 'peanuts', true, false);
     hook.current.updateComic(3, { active: false });
     hook.current.refreshCatalog('gocomics');
-    hook.current.backfillSource('gocomics');
-    hook.current.backfillComic(3);
+    hook.current.backfillSource('gocomics', false);
+    hook.current.backfillSource('xkcd', true);
+    hook.current.backfillComic(3, false);
+    hook.current.backfillComic(3, true);
+    hook.current.setFullArchive(3, false);
+    hook.current.retryGivenUp(3);
     hook.current.fetchAvatar(3);
     hook.current.detectStart(3);
 
@@ -61,7 +71,11 @@ describe('useSourceActions', () => {
       { id: 3, input: { active: false } },
       { source: 'gocomics' },
       { jobName: 'ComicBackfillJob', parameters: { source: 'gocomics' } },
+      { jobName: 'ArchiveBackfillJob', parameters: { source: 'xkcd' } },
       { jobName: 'ComicBackfillJob', parameters: { comic: '3' } },
+      { jobName: 'ArchiveBackfillJob', parameters: { comic: '3' } },
+      { comicId: 3, enabled: false },
+      { comicId: 3 },
       { id: 3 },
       { id: 3 },
     ]);
@@ -117,6 +131,28 @@ describe('useSourceActions', () => {
       'Avatar download queued',
       'Checking the source for the first strip',
     ]);
+  });
+
+  it('announces what happens to a full archive', () => {
+    const { archive, retry, invalidate } = setup();
+
+    archive.succeed({ setComicFullArchive: { comic: mockSourceComic(), errors: [] } }, { comicId: 1, enabled: true });
+    archive.succeed({ setComicFullArchive: { comic: mockSourceComic(), errors: [] } }, { comicId: 1, enabled: false });
+    retry.succeed({ retryGivenUpStrips: { strips: 1, errors: [] } }, { comicId: 1 });
+    retry.succeed({ retryGivenUpStrips: { strips: 1200, errors: [] } }, { comicId: 1 });
+
+    expect(vi.mocked(toast.success).mock.calls.map((call) => call[0])).toEqual([
+      'The full archive starts downloading within the hour',
+      'The full archive is off; downloaded strips are kept',
+      '1 skipped strip is tried again within the hour',
+      '1,200 skipped strips are tried again within the hour',
+    ]);
+    expect(invalidate).toHaveBeenCalledTimes(4);
+
+    archive.succeed({ setComicFullArchive: { comic: null, errors: [{ message: 'No archive' }] } }, { comicId: 1, enabled: true });
+    retry.succeed({ retryGivenUpStrips: { strips: 0, errors: [{ message: 'Comic 1 not found' }] } }, { comicId: 1 });
+    expect(vi.mocked(toast.error).mock.calls.map((call) => call[0])).toEqual(['No archive', 'Comic 1 not found']);
+    expect(invalidate).toHaveBeenCalledTimes(4);
   });
 
   it('reports request failures', () => {

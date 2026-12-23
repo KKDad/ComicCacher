@@ -11,7 +11,9 @@ import {
   useGetSourceCatalogQuery,
   useGetSourcesQuery,
   useRefreshSourceCatalogMutation,
+  useRetryGivenUpStripsMutation,
   useSearchComicsQuery,
+  useSetComicFullArchiveMutation,
   useTriggerJobMutation,
   useUpdateSourceComicMutation,
   type UpdateComicInput,
@@ -114,16 +116,47 @@ export function useSourceActions() {
     onError: fail('Could not detect the start'),
   });
 
+  const fullArchive = useSetComicFullArchiveMutation({
+    onSuccess: (data, { enabled }) => {
+      const { errors } = data.setComicFullArchive;
+      if (errors.length > 0) {
+        toast.error(errors[0].message);
+        return;
+      }
+      toast.success(enabled ? 'The full archive starts downloading within the hour' : 'The full archive is off; downloaded strips are kept');
+      refresh();
+    },
+    onError: fail('Could not switch the full archive'),
+  });
+
+  const retryGivenUp = useRetryGivenUpStripsMutation({
+    onSuccess: (data) => {
+      const { strips, errors } = data.retryGivenUpStrips;
+      if (errors.length > 0) {
+        toast.error(errors[0].message);
+        return;
+      }
+      toast.success(`${strips.toLocaleString('en')} skipped ${strips === 1 ? 'strip is' : 'strips are'} tried again within the hour`);
+      refresh();
+    },
+    onError: fail('Could not retry the skipped strips'),
+  });
+
   return {
     addComic: (source: string, identifier: string, active: boolean, enabled: boolean) =>
       addComic.mutate({ input: { source, identifier, active, enabled } }),
     updateComic: (id: number, input: UpdateComicInput) => updateComic.mutate({ id, input }),
     refreshCatalog: (source: string) => refreshCatalog.mutate({ source }),
-    backfillSource: (source: string) => backfill.mutate({ jobName: 'ComicBackfillJob', parameters: { source } }),
-    backfillComic: (comicId: number) => backfill.mutate({ jobName: 'ComicBackfillJob', parameters: { comic: String(comicId) } }),
+    /** A full archive that isn't complete has a job of its own. */
+    backfillSource: (source: string, archive: boolean) =>
+      backfill.mutate({ jobName: archive ? 'ArchiveBackfillJob' : 'ComicBackfillJob', parameters: { source } }),
+    backfillComic: (comicId: number, archive: boolean) =>
+      backfill.mutate({ jobName: archive ? 'ArchiveBackfillJob' : 'ComicBackfillJob', parameters: { comic: String(comicId) } }),
+    setFullArchive: (comicId: number, enabled: boolean) => fullArchive.mutate({ comicId, enabled }),
+    retryGivenUp: (comicId: number) => retryGivenUp.mutate({ comicId }),
     fetchAvatar: (id: number) => fetchAvatar.mutate({ id }),
     detectStart: (id: number) => detectStart.mutate({ id }),
-    isSaving: addComic.isPending || updateComic.isPending,
+    isSaving: addComic.isPending || updateComic.isPending || fullArchive.isPending,
     isRefreshing: refreshCatalog.isPending,
   };
 }

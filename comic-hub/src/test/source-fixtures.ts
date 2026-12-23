@@ -13,6 +13,7 @@ export function mockSource(overrides: Partial<SourceSummary> = {}): SourceSummar
     lastRefreshed: '2026-09-28T11:00:00Z',
     lastRefreshError: null,
     refreshing: false,
+    fullArchives: [],
     settings: {
       userAgent: 'Mozilla/5.0 Chrome/154',
       throttleMinDelayMs: 8000,
@@ -49,6 +50,7 @@ export function mockSourceComic(overrides: Partial<SourceComic> = {}): SourceCom
     startPending: false,
     reportedStartDate: '1985-11-18',
     reportedStartStripNumber: null,
+    archive: null,
     ...overrides,
   };
 }

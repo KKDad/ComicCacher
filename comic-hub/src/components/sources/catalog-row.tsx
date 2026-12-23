@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarClock, ExternalLink, History, ImageDown, Info, LibraryBig, MoreHorizontal } from 'lucide-react';
+import { CalendarClock, ExternalLink, History, ImageDown, Info, LibraryBig, MoreHorizontal, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ComicThumb } from './comic-thumb';
 import { describeStart } from './start-date-dialog';
+import { describeArchive } from '@/lib/archive-text';
 import { formatMediumDate } from '@/lib/date-utils';
 import type { SourceComic } from '@/types/sources';
 
@@ -39,6 +40,9 @@ export interface CatalogRowActions {
   /** Visible (enabled) switched; adds the comic first when it isn't configured. */
   onVisibleChange: (item: CatalogRowItem, on: boolean) => void;
   onBackfill: (comic: SourceComic) => void;
+  /** Full archive switched; only for a comic whose source can serve one. */
+  onFullArchiveChange: (comic: SourceComic, on: boolean) => void;
+  onRetryGivenUp: (comic: SourceComic) => void;
   onFetchAvatar: (comic: SourceComic) => void;
   onEditStart: (comic: SourceComic) => void;
 }
@@ -69,6 +73,8 @@ export function CatalogRow({ item, numbered, canChange, busy, activeTag, onTagCl
   const comic = item.comic ?? null;
   const picture = comic?.avatarAvailable ? comic.avatarUrl : item.thumbnailUrl;
   const start = startText(item, numbered);
+  const archive = comic?.archive;
+  const archiveText = archive && describeArchive(archive);
   const disabledReason = canChange ? undefined : 'Only admins can change comics';
 
   return (
@@ -114,6 +120,7 @@ export function CatalogRow({ item, numbered, canChange, busy, activeTag, onTagCl
               Starts {start}
             </span>
           )}
+          {archiveText && <span className="text-xs">{archiveText}</span>}
           {item.tags?.map((tag) =>
             onTagClick ? (
               <button
@@ -153,6 +160,17 @@ export function CatalogRow({ item, numbered, canChange, busy, activeTag, onTagCl
           />
           <span>Visible</span>
         </label>
+        {comic && archive && (
+          <label className="flex items-center gap-2 text-sm">
+            <Switch
+              checked={archive.status !== 'OFF'}
+              disabled={!canChange || busy || !comic.active}
+              onCheckedChange={(on) => actions.onFullArchiveChange(comic, on)}
+              aria-label={`Download the full archive of ${item.name}`}
+            />
+            <span>Full archive</span>
+          </label>
+        )}
 
         {comic && canChange ? (
           <DropdownMenu>
@@ -165,6 +183,11 @@ export function CatalogRow({ item, numbered, canChange, busy, activeTag, onTagCl
               <DropdownMenuItem onSelect={() => actions.onBackfill(comic)} disabled={!comic.active}>
                 <History aria-hidden /> Backfill this comic
               </DropdownMenuItem>
+              {!!archive?.stripsGivenUp && (
+                <DropdownMenuItem onSelect={() => actions.onRetryGivenUp(comic)}>
+                  <RotateCcw aria-hidden /> Retry {archive.stripsGivenUp.toLocaleString('en')} skipped
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => actions.onEditStart(comic)}>
                 <CalendarClock aria-hidden /> Start date…
               </DropdownMenuItem>

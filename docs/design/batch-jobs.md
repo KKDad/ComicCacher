@@ -112,7 +112,7 @@ Two jobs fetch missing strips: `ComicBackfillJob` fills recent days and older ga
 | `HISTORY` | `HistoryBackfillStrategy` | Every other source | Recent days, then older gaps a few at a time, learning how far back the source goes |
 | `ARCHIVE` | `ArchiveBackfillStrategy` | Comics whose full archive is wanted | Every strip back to the comic's first, then never again |
 
-`ComicSource.backfillMode()` gives a source's usual mode. A comic uses `ARCHIVE` instead when its source can serve a full archive (`ComicSource.archiveAvailable()`, true for sources that carry one comic) and has `batch.comic-backfill.sources.<id>.full-archive=true`: Freefall, Kevin and Kell, Penny Arcade, Questionable Content and xkcd.
+`ComicSource.backfillMode()` gives a source's usual mode. A comic uses `ARCHIVE` instead when its source can serve a full archive (`ComicSource.archiveAvailable()`, true for sources that carry one comic) and it is wanted: the comic's **Full archive** switch on the Sources page (`fullArchive` in `comics.json`), or until an admin has used that, `batch.comic-backfill.sources.<id>.full-archive`. It is on for Freefall, Kevin and Kell, Penny Arcade, Questionable Content and xkcd.
 
 ```mermaid
 flowchart LR
@@ -181,8 +181,8 @@ What both jobs share:
 - **What an archive covers:** from the comic's first strip (`firstStripNumber`, or `sourceStartDate`) to its newest number, or for a daily comic to the day before the `recent-days`. It waits until the first strip is known (see [start dates](source-catalog.md#start-dates)). `max-days-back` and horizons don't apply.
 - **Order:** newest first. Only days on the comic's schedule are asked for.
 - **Complete:** once every strip is stored or given up. The history up to there is never scanned again. Strips missed since then, for example because the server was off for two weeks, are still fetched.
-- **Given up for good:** a strip that fails `give-up-after` times is never asked for again, unless `resetState=true`. A strip that `ComicBackfillJob` gave up is still tried.
-- **Reopened** when the comic's start moves earlier, its source changes, or the job runs with `resetState=true`. A strip file deleted by hand isn't noticed; use `resetState=true` with the comic's id.
+- **Given up for good:** a strip that fails `give-up-after` times is never asked for again, unless an admin uses **Retry N skipped** on the Sources page or runs the job with `resetState=true`. A strip that `ComicBackfillJob` gave up is still tried.
+- **Reopened** when the comic's start moves earlier, its source changes, given-up strips are to be retried, or the job runs with `resetState=true`. A strip file deleted by hand isn't noticed; use `resetState=true` with the comic's id.
 - **A broken site:** the comic is left until the next run after `max-consecutive-failures` failed downloads in a row. For a numbered comic, strips that aren't there count too, so a redesigned site doesn't get the whole archive given up at once. A daily comic's archive has many days without a strip, so those don't count.
 - **Job parameters:** `source`, `comic`, `resetState`, as for `ComicBackfillJob`
 

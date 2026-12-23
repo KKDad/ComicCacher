@@ -10,6 +10,10 @@ import org.stapledon.AbstractHttpGraphQlIntegrationTest;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.service.ComicStorageFacade;
+import org.stapledon.engine.batch.BackfillOutcome;
+import org.stapledon.engine.batch.BackfillStateService;
+import org.stapledon.engine.batch.BackfillTask;
+import org.stapledon.engine.batch.BackfillTask.StripBackfillTask;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.CatalogDetails;
 import org.stapledon.engine.source.SourceCatalogEntry;
@@ -25,6 +29,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -67,6 +72,23 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
             }
             """;
 
+    private static final String QUERY_ARCHIVE = """
+            query Archive($id: Int!) {
+                comic(id: $id) { archive { status completedAt stripsLeft stripsGivenUp } }
+                source(id: "xkcd") { fullArchives { id } }
+            }
+            """;
+
+    private static final String MUTATION_FULL_ARCHIVE = """
+            mutation FullArchive($comicId: Int!, $enabled: Boolean!) {
+                setComicFullArchive(comicId: $comicId, enabled: $enabled) { comic { id archive { status } } errors { field message code } }
+            }
+            """;
+
+    private static final String MUTATION_RETRY = """
+            mutation Retry($comicId: Int!) { retryGivenUpStrips(comicId: $comicId) { strips comic { id } errors { field code } } }
+            """;
+
     private static final String QUERY_COMIC = """
             query Comic($id: Int!) { comic(id: $id) { id name enabled } }
             """;
@@ -77,6 +99,9 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
 
     @Autowired
     private SourceCatalogRepository catalogRepository;
+
+    @Autowired
+    private BackfillStateService backfillState;
 
     @Autowired
     private ComicRecordService comics;
@@ -116,6 +141,58 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .path("sources[*].id").entityList(String.class).get();
 
         assertThat(ids).contains("gocomics", "comicskingdom", "freefall", "stub");
+    }
+
+    @Test
+    void adminsSwitchAFullArchiveAndRetryItsGivenUpStrips() {
+        int id = createComic("Archived", "xkcd");
+        comics.updateComic(id, comic -> comic.toBuilder().firstStripNumber(1).lastStripNumber(10).build());
+        BackfillTask broken = new StripBackfillTask(comics.getComic(id).orElseThrow(), 4);
+        backfillState.recordArchiveFailure(broken, BackfillOutcome.UNAVAILABLE);
+        backfillState.recordArchiveFailure(broken, BackfillOutcome.UNAVAILABLE);
+        authenticateAsAdmin();
+
+        // On by default for xkcd
+        getGraphQlTester().document(QUERY_ARCHIVE).variable("id", id).execute().errors().verify()
+                .path("comic.archive.status").entity(String.class).isEqualTo("IN_PROGRESS")
+                .path("comic.archive.stripsLeft").entity(Integer.class).isEqualTo(9)
+                .path("comic.archive.stripsGivenUp").entity(Integer.class).isEqualTo(1)
+                .path("source.fullArchives[*].id").entityList(Integer.class).contains(id);
+
+        getGraphQlTester().document(MUTATION_RETRY).variable("comicId", id).execute().errors().verify()
+                .path("retryGivenUpStrips.strips").entity(Integer.class).isEqualTo(1);
+        assertThat(backfillState.isArchiveGivenUp(broken)).isFalse();
+
+        getGraphQlTester().document(MUTATION_FULL_ARCHIVE).variable("comicId", id).variable("enabled", false).execute().errors().verify()
+                .path("setComicFullArchive.comic.archive.status").entity(String.class).isEqualTo("OFF");
+        assertThat(comics.getComic(id).orElseThrow().getFullArchive()).isFalse();
+    }
+
+    @Test
+    void aSourceWithoutArchivesHasNothingToSwitch() {
+        int id = createComic("Windowed", "gocomics");
+        authenticateAsAdmin();
+
+        getGraphQlTester().document(MUTATION_FULL_ARCHIVE).variable("comicId", id).variable("enabled", true).execute().errors().verify()
+                .path("setComicFullArchive.errors[0].code").entity(String.class).isEqualTo("VALIDATION_ERROR");
+        getGraphQlTester().document(MUTATION_FULL_ARCHIVE).variable("comicId", 999_999).variable("enabled", true).execute().errors().verify()
+                .path("setComicFullArchive.errors[0].code").entity(String.class).isEqualTo("COMIC_NOT_FOUND");
+        getGraphQlTester().document(MUTATION_RETRY).variable("comicId", 999_999).execute().errors().verify()
+                .path("retryGivenUpStrips.errors[0].code").entity(String.class).isEqualTo("COMIC_NOT_FOUND");
+    }
+
+    @Test
+    void operatorsCannotSwitchAFullArchive() {
+        authenticateAsOperator();
+
+        getGraphQlTester().document(MUTATION_FULL_ARCHIVE).variable("comicId", 1).variable("enabled", true).execute()
+                .errors().satisfy(errors -> assertThat(errors).anyMatch(e -> e.getMessage().contains("permission")));
+    }
+
+    private int createComic(String name, String source) {
+        int id = comics.createComic(Comic.builder().name(name).source(source).sourceIdentifier(name.toLowerCase(Locale.ROOT)).build()).orElseThrow().getId();
+        created.add(id);
+        return id;
     }
 
     @Test

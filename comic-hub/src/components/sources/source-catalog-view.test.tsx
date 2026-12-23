@@ -19,6 +19,8 @@ const actions = {
   refreshCatalog: vi.fn(),
   backfillSource: vi.fn(),
   backfillComic: vi.fn(),
+  setFullArchive: vi.fn(),
+  retryGivenUp: vi.fn(),
   fetchAvatar: vi.fn(),
   detectStart: vi.fn(),
   isSaving: false,
@@ -172,11 +174,30 @@ describe('SourceCatalogView', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'More for Calvin and Hobbes' }));
     await userEvent.click(screen.getByRole('menuitem', { name: /Backfill this comic/ }));
-    expect(actions.backfillComic).toHaveBeenCalledWith(1);
+    expect(actions.backfillComic).toHaveBeenCalledWith(1, false);
 
     await userEvent.click(screen.getByRole('button', { name: 'More for Calvin and Hobbes' }));
     await userEvent.click(screen.getByRole('menuitem', { name: /Fetch avatar/ }));
     expect(actions.fetchAvatar).toHaveBeenCalledWith(1);
+  });
+
+  it('switches a full archive and retries what it skipped', async () => {
+    const archive = { status: 'IN_PROGRESS', completedAt: null, stripsLeft: 12, stripsGivenUp: 2 } as const;
+    loaded([mockEntry({ identifier: 'freefall', name: 'Freefall', comic: mockSourceComic({ name: 'Freefall', archive }) }), configured]);
+    renderView();
+
+    expect(within(row('Freefall')).getByText('Full archive: 12 strips left · 2 strips skipped')).toBeInTheDocument();
+    expect(within(row('Calvin and Hobbes')).queryByText('Full archive')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Download the full archive of Freefall' }));
+    expect(actions.setFullArchive).toHaveBeenCalledWith(1, false);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More for Freefall' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Retry 2 skipped' }));
+    expect(actions.retryGivenUp).toHaveBeenCalledWith(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'More for Freefall' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /Backfill this comic/ }));
+    expect(actions.backfillComic).toHaveBeenCalledWith(1, true);
   });
 
   it('edits the start date in a dialog', async () => {
