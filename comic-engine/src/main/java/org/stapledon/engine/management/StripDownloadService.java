@@ -292,6 +292,7 @@ public class StripDownloadService {
                 .imageData(result.getImageData())
                 .text(result.getText())
                 .stripNumber(result.getStripNumber())
+                .extraImages(result.getExtraImages())
                 .build();
 
         // Waits out a rename, and then saves under the new name

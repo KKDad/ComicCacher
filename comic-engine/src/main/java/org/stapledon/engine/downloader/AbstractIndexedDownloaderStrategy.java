@@ -5,12 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.ImageValidationResult;
+import org.stapledon.common.dto.StripImageData;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
@@ -43,16 +45,23 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
 
     /**
      * Data returned by concrete strategies after fetching an indexed strip: the image and text (as in {@link DownloadedStrip}), plus the date
-     * and strip number discovered from the page.
+     * and strip number discovered from the page. {@code extraImages} are the images of a strip that has more than one, after the first.
      */
     protected record IndexedStripData(byte[] imageData, LocalDate actualDate,
-            int stripNumber, StripText text) {
+            int stripNumber, StripText text, List<StripImageData> extraImages) {
 
         /**
          * A null {@code text} becomes {@link StripText#NONE}.
          */
         public IndexedStripData {
             text = StripText.orNone(text);
+        }
+
+        /**
+         * A strip of one image.
+         */
+        public IndexedStripData(byte[] imageData, LocalDate actualDate, int stripNumber, StripText text) {
+            this(imageData, actualDate, stripNumber, text, List.of());
         }
     }
 
@@ -109,7 +118,7 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
 
         ComicDownloadRequest request = buildRequest(comic, data.actualDate());
         return ComicDownloadResult.successWithMetadata(request, data.imageData(),
-                data.actualDate(), data.stripNumber(), data.text());
+                data.actualDate(), data.stripNumber(), data.text()).toBuilder().extraImages(data.extraImages()).build();
     }
 
     /**

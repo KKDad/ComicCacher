@@ -1,5 +1,7 @@
 package org.stapledon.common.dto;
 
+import java.util.List;
+
 import lombok.Builder;
 
 /**
@@ -11,13 +13,15 @@ import lombok.Builder;
 public record ComicSaveData(
         byte[] imageData,
         StripText text,
-        Integer stripNumber
+        Integer stripNumber,
+        List<StripImageData> extraImages
 ) {
 
     /**
-     * A null {@code text} becomes {@link StripText#NONE}.
+     * A null {@code text} becomes {@link StripText#NONE}, and null {@code extraImages}, the images after the first, an empty list.
      */
     public ComicSaveData {
         text = StripText.orNone(text);
+        extraImages = extraImages == null ? List.of() : List.copyOf(extraImages);
     }
 }

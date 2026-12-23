@@ -38,6 +38,7 @@ import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.dto.ImageValidationResult;
+import org.stapledon.common.dto.StripImage;
 import org.stapledon.common.service.AnalysisService;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ValidationService;
@@ -46,6 +47,7 @@ import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.StripTextMigrationService;
 import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
+import org.stapledon.engine.storage.ExtraStripImages;
 import org.stapledon.engine.storage.ImageMetadataRepository;
 
 /**
@@ -194,13 +196,15 @@ public class ImageMetadataBackfillJobConfig {
     }
 
     /**
-     * Writes the missing sidecars of one comic, until the run's limit is reached. The NAS keeps its own thumbnails in an {@code @eaDir} at every level.
+     * Writes the missing sidecars of one comic, until the run's limit is reached. The NAS keeps its own thumbnails in an {@code @eaDir} at every level,
+     * and a strip's images after its first are described in the first one's sidecar.
      */
     private void backfillComic(Path directory, Comic comic, Progress progress) throws IOException {
         Files.walkFileTree(directory, new SimpleFileVisitor<>() {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attributes) {
-                return CacheLayout.SYNOLOGY_INDEX_DIRECTORY.equals(dir.getFileName().toString()) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+                String name = dir.getFileName().toString();
+                return CacheLayout.SYNOLOGY_INDEX_DIRECTORY.equals(name) || CacheLayout.isExtraImagesDirectory(name) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
             }
 
             @Override
@@ -267,6 +271,10 @@ public class ImageMetadataBackfillJobConfig {
 
         String path = imageFile.toAbsolutePath().toString();
         ImageMetadata metadata = imageAnalysisService.analyzeImage(comic.getId(), comic.getName(), imageData, path, validation, null);
+        List<StripImage> extraImages = ExtraStripImages.measure(imageFile);
+        if (!extraImages.isEmpty()) {
+            metadata = metadata.toBuilder().extraImages(extraImages).build();
+        }
 
         // Returns false if the metadata is invalid (UNKNOWN format, 0 dimensions, etc.)
         if (!imageMetadataRepository.saveMetadata(metadata)) {

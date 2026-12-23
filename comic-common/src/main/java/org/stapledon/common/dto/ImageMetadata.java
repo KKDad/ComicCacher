@@ -1,6 +1,7 @@
 package org.stapledon.common.dto;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 import lombok.Builder;
 import lombok.Data;
@@ -54,6 +55,11 @@ public class ImageMetadata {
      * Alt (hover) text the source gave with the image (if available). Missing in sidecars written before it was captured.
      */
     private final String altText;
+
+    /**
+     * The strip's images after this one, in order. Null for a strip of one image, which is what a sidecar without the field describes.
+     */
+    private final List<StripImage> extraImages;
 
     /**
      * Enum representing the color mode of an image.

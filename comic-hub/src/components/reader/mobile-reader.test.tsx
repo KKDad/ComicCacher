@@ -76,9 +76,9 @@ vi.mock('@/generated/graphql', () => ({
 function createMockReader(overrides?: Partial<ReturnType<typeof useReader>>): ReturnType<typeof useReader> {
   return {
     strips: [
-      { date: '2026-03-14', available: true, imageUrl: 'https://example.com/14.png', width: 900, height: 300, transcript: null, altText: null },
-      { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: 900, height: 300, transcript: null, altText: null },
-      { date: '2026-03-16', available: true, imageUrl: 'https://example.com/16.png', width: 900, height: 300, transcript: null, altText: null },
+      { date: '2026-03-14', available: true, imageUrl: 'https://example.com/14.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
+      { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
+      { date: '2026-03-16', available: true, imageUrl: 'https://example.com/16.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
     ],
     currentIndex: 1,
     setCurrentIndex: vi.fn(),
@@ -109,6 +109,24 @@ describe('MobileReader', () => {
     vi.clearAllMocks();
   });
 
+  it('scrolls a strip of several images, and starts the next strip at its top', () => {
+    const reader = createMockReader();
+    const extraImages = [{ url: 'https://example.com/15.png/2', width: 900, height: 1200, altText: null }];
+    const strips = reader.strips.map((s, i) => (i === 1 ? { ...s, extraImages } : s));
+    const { rerender } = render(<MobileReader comicId={1} reader={{ ...reader, strips }} />);
+
+    const images = screen.getAllByRole('img');
+    expect(images.map(imageSrc)).toEqual(['https://example.com/15.png', 'https://example.com/15.png/2']);
+    expect(images[0].className).not.toContain('max-h');
+    const scroller = images[0].closest<HTMLElement>('.overflow-y-auto')!;
+    scroller.scrollTop = 500;
+
+    rerender(<MobileReader comicId={1} reader={{ ...reader, strips, currentIndex: 2 }} />);
+    expect(scroller.scrollTop).toBe(0);
+    expect(scroller.className).not.toContain('overflow-y-auto');
+    expect(screen.getByRole('img').className).toContain('max-h-[65dvh]');
+  });
+
   it('renders comic name', () => {
     render(<MobileReader comicId={1} reader={createMockReader()} />);
     expect(screen.getByText('Garfield')).toBeInTheDocument();
@@ -130,8 +148,8 @@ describe('MobileReader', () => {
 
   it('offers the alt text, and closes it again on the next strip', async () => {
     const strips = [
-      { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: 900, height: 300, transcript: null, altText: 'First punchline' },
-      { date: '2026-03-16', available: true, imageUrl: 'https://example.com/16.png', width: 900, height: 300, transcript: null, altText: 'Second punchline' },
+      { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: 900, height: 300, transcript: null, altText: 'First punchline', extraImages: [] },
+      { date: '2026-03-16', available: true, imageUrl: 'https://example.com/16.png', width: 900, height: 300, transcript: null, altText: 'Second punchline', extraImages: [] },
     ];
     const { rerender } = render(<MobileReader comicId={1} reader={createMockReader({ strips, currentIndex: 0 })} />);
 
@@ -153,7 +171,7 @@ describe('MobileReader', () => {
 
   it('shows unavailable message when strip has no image', () => {
     const reader = createMockReader({
-      strips: [{ date: '2026-03-15', available: false, imageUrl: null, width: null, height: null, transcript: null, altText: null }],
+      strips: [{ date: '2026-03-15', available: false, imageUrl: null, width: null, height: null, transcript: null, altText: null, extraImages: [] }],
       currentIndex: 0,
     });
     render(<MobileReader comicId={1} reader={reader} />);
@@ -581,9 +599,9 @@ describe('MobileReader', () => {
       currentIndex: 2,
       hasNewer: false,
       strips: [
-        { date: '2026-03-14', available: true, imageUrl: 'https://example.com/14.png', width: 900, height: 300, transcript: null, altText: null },
-        { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: 900, height: 300, transcript: null, altText: null },
-        { date: '2026-03-16', available: true, imageUrl: 'https://example.com/16.png', width: 900, height: 300, transcript: null, altText: null },
+        { date: '2026-03-14', available: true, imageUrl: 'https://example.com/14.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
+        { date: '2026-03-15', available: true, imageUrl: 'https://example.com/15.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
+        { date: '2026-03-16', available: true, imageUrl: 'https://example.com/16.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
       ],
     })} />);
 

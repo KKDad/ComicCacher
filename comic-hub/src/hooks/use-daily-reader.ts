@@ -13,6 +13,7 @@ import { usePreferencesStore } from '@/stores/preferences-store';
 import { shiftIsoDate, todayIsoDate } from '@/lib/date-utils';
 import { compareByName } from '@/lib/sort';
 import { useFetchAllPages } from './use-fetch-all-pages';
+import { toExtraImages, type ExtraImage } from '@/components/reader/extra-strip-images';
 import { useRandomStrip } from './use-random-strip';
 import type { LightboxItem } from '@/components/daily-reader/lightbox';
 
@@ -30,6 +31,8 @@ export interface DailyComic {
     height: number | null;
     transcript: string | null;
     altText: string | null;
+    /** The images of a strip that has more than one, after the first. */
+    extraImages: ExtraImage[];
   } | null;
 }
 
@@ -88,6 +91,7 @@ export function toLightboxItems(comics: DailyComic[]): LightboxItem[] {
     width: c.strip?.width ?? null,
     height: c.strip?.height ?? null,
     altText: c.strip?.altText ?? null,
+    extraImages: c.strip?.extraImages ?? [],
   }));
 }
 
@@ -135,6 +139,7 @@ export function useDailyReader({ initialDate }: UseDailyReaderOptions = {}): Use
                 height: node.strip.height ?? null,
                 transcript: node.strip.transcript ?? null,
                 altText: node.strip.altText ?? null,
+                extraImages: toExtraImages(node.strip.images),
               }
             : null,
         };

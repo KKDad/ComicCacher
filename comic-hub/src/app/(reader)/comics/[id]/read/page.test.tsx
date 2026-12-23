@@ -55,7 +55,7 @@ function mockApi({ lastRead, unavailable = false }: ApiOptions = {}) {
     const dates = [...(before ? earlier : []), center, ...DATES.filter((d) => d > center).slice(0, after)];
     const stripWindow = dates.map((date) => {
       const available = !unavailable && DATES.includes(date);
-      return { date, available, imageUrl: available ? `/api/v1/comics/42/strip/${date}` : null };
+      return { date, available, imageUrl: available ? `/api/v1/comics/42/strip/${date}` : null, images: [] };
     });
     return Response.json({ data: { comic: { name: 'Garfield', oldest: DATES[0], newest: NEWEST, stripWindow } } });
   });

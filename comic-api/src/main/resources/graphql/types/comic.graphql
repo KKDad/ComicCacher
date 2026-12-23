@@ -232,6 +232,11 @@ type ComicStrip {
     altText: String
 
     """
+    Every image of the strip, in reading order. Most strips have one: the image imageUrl, width, height and altText describe. Empty when not available.
+    """
+    images: [StripImage!]!
+
+    """
     The previous strip before this date (null if at beginning).
     """
     previous: ComicStrip
@@ -417,4 +422,29 @@ input UpdateComicInput {
     First strip date the source has, for daily comics. Backfill never scans before it.
     """
     sourceStartDate: Date
+}
+
+"""
+One image of a strip.
+"""
+type StripImage {
+    """
+    URL to the image.
+    """
+    url: String!
+
+    """
+    Image width in pixels.
+    """
+    width: Int
+
+    """
+    Image height in pixels.
+    """
+    height: Int
+
+    """
+    Alt (hover) text the source gave with this image (null if not available).
+    """
+    altText: String
 }

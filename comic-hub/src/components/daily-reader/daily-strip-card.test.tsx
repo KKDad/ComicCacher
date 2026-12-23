@@ -22,7 +22,7 @@ const mockComic: DailyComic = {
     width: 900,
     height: 300,
     transcript: 'I hate Mondays',
-    altText: null,
+    altText: null, extraImages: [],
   },
 };
 
@@ -35,7 +35,7 @@ const unavailableComic: DailyComic = {
     width: null,
     height: null,
     transcript: null,
-    altText: null,
+    altText: null, extraImages: [],
   },
 };
 
@@ -60,6 +60,13 @@ describe('DailyStripCard', () => {
     render(<DailyStripCard comic={mockComic} date="2026-03-29" onImageClick={vi.fn()} />);
     const imgs = screen.getAllByRole('img');
     expect(imgs.some((img) => imageSrc(img) === '/strip/1/2026-03-29')).toBe(true);
+  });
+
+  it('stacks the images of a strip that has several', () => {
+    const extraImages = [{ url: '/strip/1/2026-03-29/2', width: 900, height: 1200, altText: null }];
+    render(<DailyStripCard comic={{ ...mockComic, strip: { ...mockComic.strip!, extraImages } }} date="2026-03-29" onImageClick={vi.fn()} />);
+    const strip = screen.getByRole('button', { name: /view garfield fullscreen/i });
+    expect([...strip.querySelectorAll('img')].map(imageSrc)).toEqual(['/strip/1/2026-03-29', '/strip/1/2026-03-29/2']);
   });
 
   it('shows unavailable message when strip not available', () => {

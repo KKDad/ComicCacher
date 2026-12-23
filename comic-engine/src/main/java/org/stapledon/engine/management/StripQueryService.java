@@ -37,17 +37,16 @@ public class StripQueryService {
     private final ComicStorageFacade storageFacade;
 
     /**
-     * Gets a comic strip for the specified comic on the exact date requested.
+     * One image of a strip by its number, counted from 1.
      */
-    public Optional<ImageDto> getStripOnDate(int comicId, LocalDate date) {
-        return comics.getComic(comicId).flatMap(comic -> storageFacade.getStrip(ComicIdentifier.from(comic), date));
+    public Optional<ImageDto> getStripImage(int comicId, LocalDate date, int number) {
+        return comics.getComic(comicId).flatMap(comic -> storageFacade.getStripImage(ComicIdentifier.from(comic), date, number));
     }
 
     /**
      * Gets a comic strip for the specified comic on the exact date requested,
      * including navigation boundaries (previous/next dates).
-     * This differs from getStripOnDate which returns only the image data
-     * without navigation information.
+     * It has no image data: {@link #getStripImage} has that.
      */
     public ComicNavigationResult getStripWithNavigation(int comicId, LocalDate date) {
         return comics.getComic(comicId)

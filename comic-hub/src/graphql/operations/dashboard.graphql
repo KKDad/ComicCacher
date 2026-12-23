@@ -145,6 +145,12 @@ query GetStripWindow($comicId: Int!, $center: Date!, $before: Int!, $after: Int!
       height
       transcript
       altText
+      images {
+        url
+        width
+        height
+        altText
+      }
     }
   }
 }
@@ -193,6 +199,12 @@ query GetComicsForDate($first: Int, $after: String, $date: Date!) {
           height
           transcript
           altText
+          images {
+            url
+            width
+            height
+            altText
+          }
         }
       }
     }

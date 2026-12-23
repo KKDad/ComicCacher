@@ -11,7 +11,7 @@ describe('StripCard', () => {
     width: 900,
     height: 300,
     transcript: null,
-    altText: null,
+    altText: null, extraImages: [],
   };
 
   const unavailableStrip: Strip = {
@@ -21,7 +21,7 @@ describe('StripCard', () => {
     width: null,
     height: null,
     transcript: null,
-    altText: null,
+    altText: null, extraImages: [],
   };
 
   it('loads lazily by default and eagerly with high priority when it is the priority strip', () => {
@@ -39,6 +39,19 @@ describe('StripCard', () => {
     render(<StripCard strip={availableStrip} comicName="Garfield" onOpen={onOpen} />);
 
     fireEvent.click(screen.getByRole('button', { name: /view garfield, .* fullscreen/i }));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('stacks a strip of several images, with one button over them all', () => {
+    const onOpen = vi.fn();
+    const extraImages = [{ url: 'https://example.com/strip.png/2', width: 900, height: 1200, altText: null }];
+    render(<StripCard strip={{ ...availableStrip, extraImages }} comicName="Garfield" priority onOpen={onOpen} />);
+
+    const images = screen.getAllByRole('img');
+    expect(images.map(imageSrc)).toEqual(['https://example.com/strip.png', 'https://example.com/strip.png/2']);
+    expect(images[1]).toHaveAttribute('loading', 'lazy');
+    expect(images[1]).toHaveAttribute('alt', 'Garfield, Sun, March 15, 2026, image 2 of 2');
+    fireEvent.click(screen.getByRole('button', { name: /fullscreen/i }));
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
@@ -100,7 +113,7 @@ describe('StripCard', () => {
       width: null,
       height: null,
       transcript: null,
-      altText: null,
+      altText: null, extraImages: [],
     };
     const { container } = render(
       <StripCard strip={noDimStrip} comicName="Garfield" />,

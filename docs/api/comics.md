@@ -388,6 +388,12 @@ GET /api/v1/comics/42/strip/2026-03-19
 
 ---
 
+### GET /api/v1/comics/{id}/strip/{date}/{number}
+
+One image of a strip that has several, counted from 1. The same as the endpoint above in every other way; `404 Not Found` when the strip has no such image. `ComicStrip.images` lists the URLs.
+
+---
+
 ## Types
 
 ### Comic
@@ -428,6 +434,7 @@ GET /api/v1/comics/42/strip/2026-03-19
 | `height` | `Int` | Image height in pixels (null if not available) |
 | `transcript` | `String` | Transcript text from the comic page (null if not available) |
 | `altText` | `String` | Alt (hover) text the source gave with the strip (null if not available). For xkcd it's the caption |
+| `images` | `[StripImage!]!` | Every image of the strip in reading order: its `url`, `width`, `height` and `altText`. Most strips have one, which the fields above describe too. Empty when not available |
 | `previous` | `ComicStrip` | Previous strip (null if at beginning) |
 | `next` | `ComicStrip` | Next strip (null if at end) |
 

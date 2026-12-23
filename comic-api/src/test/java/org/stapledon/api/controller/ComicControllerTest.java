@@ -109,7 +109,7 @@ class ComicControllerTest {
 
         if (tc.stripExists) {
             var imageDto = ImageDto.builder().mimeType("image/jpeg").imageData(IMAGE_DATA).build();
-            when(stripQueries.getStripOnDate(COMIC_ID, date)).thenReturn(Optional.of(imageDto));
+            when(stripQueries.getStripImage(COMIC_ID, date, 1)).thenReturn(Optional.of(imageDto));
             when(comicRecords.getComic(COMIC_ID)).thenReturn(
                     Optional.of(Comic.builder().id(COMIC_ID).name(COMIC_NAME).build()));
 
@@ -118,7 +118,7 @@ class ComicControllerTest {
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             verify(accessMetricsCollector).trackAccess(eq(COMIC_NAME), eq(true), anyLong());
         } else {
-            when(stripQueries.getStripOnDate(COMIC_ID, date)).thenReturn(Optional.empty());
+            when(stripQueries.getStripImage(COMIC_ID, date, 1)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> controller.retrieveStrip(COMIC_ID, date))
                     .isInstanceOf(ComicImageNotFoundException.class);

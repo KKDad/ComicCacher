@@ -14,6 +14,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +29,8 @@ import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.dto.SaveResult;
+import org.stapledon.common.dto.StripImage;
+import org.stapledon.common.dto.StripImageData;
 import org.stapledon.common.service.AnalysisService;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.common.service.DuplicateValidationService;
@@ -93,23 +96,32 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
             return SaveResult.duplicateSkipped(duplicateCheck.getDuplicateDate());
         }
 
+        List<StripImage> extraImages = new ArrayList<>();
+        for (StripImageData extra : data.extraImages()) {
+            // Part of a strip, so it may be smaller than one
+            ImageValidationResult extraValidation = imageValidationService.validate(extra.imageData());
+            if (!extraValidation.isValid()) {
+                log.error("Refusing to save the strip for {} on {}: image {} of {} is invalid: {}", comic.getName(), date, extraImages.size() + 2,
+                        data.extraImages().size() + 1, extraValidation.getErrorMessage());
+                return SaveResult.validationFailed(extraValidation.getErrorMessage());
+            }
+            extraImages.add(new StripImage(extraValidation.getWidth(), extraValidation.getHeight(), extra.altText()));
+        }
+
         // Create directory structure if it doesn't exist
-        String yearPath = date.format(DateTimeFormatter.ofPattern("yyyy"));
-        File directory = new File(
-                String.format("%s/%s/%s", getCacheRoot().toAbsolutePath(), comic.getDirectoryName(),
-                        yearPath));
+        File file = stripFile(comic, date);
+        File directory = file.getParentFile();
         if (!directory.exists() && !directory.mkdirs()) {
             log.error("Failed to create directory: {}", directory.getAbsolutePath());
             return SaveResult.ioError("Failed to create directory: " + directory.getAbsolutePath());
         }
 
-        // Create the file
-        String filename = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        File file = new File(String.format("%s/%s.png", directory.getAbsolutePath(), filename));
-
         try {
+            // The first image goes last: once it exists, the strip is whole
+            ExtraStripImages.write(file.toPath(), data.extraImages());
             NfsFileOperations.atomicWrite(file.toPath(), imageData);
         } catch (IOException e) {
+            ExtraStripImages.delete(file.toPath());
             log.error("Failed to write comic strip file {} for {} on {}", file.getAbsolutePath(), comic.getName(), date, e);
             return SaveResult.ioError("File write failed: " + e.getMessage());
         }
@@ -135,6 +147,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
             if (!file.delete()) {
                 log.error("CRITICAL: Failed to delete orphan file: {}", file.getAbsolutePath());
             }
+            ExtraStripImages.delete(file.toPath());
             return SaveResult.ioError("Index update failed: " + e.getMessage());
         }
 
@@ -151,6 +164,9 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
         try {
             ImageMetadata metadata = imageAnalysisService.analyzeImage(comic.getId(), comic.getName(), imageData,
                     file.getAbsolutePath(), validation, null, data.text());
+            if (!extraImages.isEmpty()) {
+                metadata = metadata.toBuilder().extraImages(extraImages).build();
+            }
             boolean saved = imageMetadataRepository.saveMetadata(metadata);
             if (saved) {
                 log.debug("Saved metadata for comic strip: {}", file.getAbsolutePath());
@@ -205,15 +221,10 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     @Override
     public Optional<ImageDto> getStrip(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
 
-        // Check if the image exists in cache
-        if (!stripExists(comic, date)) {
+        File file = stripFile(comic, date);
+        if (!file.exists()) {
             return Optional.empty();
         }
-
-        String yearPath = date.format(DateTimeFormatter.ofPattern("yyyy"));
-        String filename = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        File file = new File(String.format("%s/%s/%s/%s.png", getCacheRoot().toAbsolutePath(),
-                comic.getDirectoryName(), yearPath, filename));
 
         long start = System.nanoTime();
         try {
@@ -232,6 +243,18 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Optional<ImageDto> getStripImage(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date, int number) {
+        File file = ExtraStripImages.file(stripFile(comic, date).toPath(), number).toFile();
+        if (!file.exists()) {
+            return Optional.empty();
+        }
+        return read(file, "image " + number + " of the strip for " + comic.getName() + " on " + date);
+    }
+
     @Override
     public Optional<ImageDto> getStripInfo(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
         File file = stripFile(comic, date);
@@ -247,10 +270,11 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
                         .imageDate(date)
                         .transcript(metadata.get().getTranscript())
                         .altText(metadata.get().getAltText())
+                        .extraImages(Optional.ofNullable(metadata.get().getExtraImages()).orElse(List.of()))
                         .build());
             }
 
-            // No usable sidecar: read the size from the image's header
+            // No usable sidecar: read the sizes from the images' headers
             if (!file.exists()) {
                 return Optional.empty();
             }
@@ -262,6 +286,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
                     .imageDate(date)
                     .transcript(metadata.map(ImageMetadata::getTranscript).orElse(null))
                     .altText(metadata.map(ImageMetadata::getAltText).orElse(null))
+                    .extraImages(ExtraStripImages.measure(file.toPath()))
                     .build());
         } catch (IOException e) {
             log.error("Failed to read comic strip {} for {} on {}", file.getAbsolutePath(), comic.getName(), date, e);
@@ -295,11 +320,15 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
             return Optional.empty();
         }
 
+        return read(file, "the avatar of " + comic.getName());
+    }
+
+    private static Optional<ImageDto> read(File file, String what) {
         long start = System.nanoTime();
         try {
             return Optional.of(ImageUtils.getImageDto(file));
         } catch (IOException e) {
-            log.error("Failed to read avatar {} for {}", file.getAbsolutePath(), comic.getName(), e);
+            log.error("Failed to read {} from {}", what, file.getAbsolutePath(), e);
             return Optional.empty();
         } finally {
             StorageTimings.record(file.getAbsolutePath(), start);
@@ -335,13 +364,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
 
     @Override
     public boolean stripExists(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
-
-        String yearPath = date.format(DateTimeFormatter.ofPattern("yyyy"));
-        String filename = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        File file = new File(String.format("%s/%s/%s/%s.png", getCacheRoot().toAbsolutePath(),
-                comic.getDirectoryName(), yearPath, filename));
-
-        return file.exists();
+        return stripFile(comic, date).exists();
     }
 
     /**

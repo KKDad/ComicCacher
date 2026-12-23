@@ -21,10 +21,12 @@ import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.tasklet.Tasklet;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 
+import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.ConcurrentHashMap;
+import javax.imageio.ImageIO;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.Comic;
@@ -32,6 +34,7 @@ import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.dto.ImageValidationResult;
+import org.stapledon.common.dto.StripImage;
 import org.stapledon.common.service.AnalysisService;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ValidationService;
@@ -164,6 +167,21 @@ class ImageMetadataBackfillJobConfigTest {
         assertThat(saved.getValue().getComicId()).isEqualTo(5);
         assertThat(saved.getValue().getComicName()).isEqualTo("Known Comic");
         assertThat(Path.of(saved.getValue().getFilePath())).isEqualTo(tempDir.toPath().toAbsolutePath().resolve("KnownComic/2024/2024-01-15.png"));
+    }
+
+    @Test
+    void aStripsImagesAfterItsFirstGoIntoItsSidecar() throws Exception {
+        givenImagesAreAnalysed();
+        when(comicConfigurationService.loadComicConfig()).thenReturn(configWith(Comic.builder().id(5).name("Oatmeal").build()));
+        image("Oatmeal/2024/2024-01-15.png");
+        Path extra = Files.createDirectories(tempDir.toPath().resolve("Oatmeal/2024/2024-01-15")).resolve("02.png");
+        ImageIO.write(new BufferedImage(70, 30, BufferedImage.TYPE_INT_RGB), "png", extra.toFile());
+
+        config.imageBackfillTasklet(null).execute(null, null);
+
+        ArgumentCaptor<ImageMetadata> saved = ArgumentCaptor.forClass(ImageMetadata.class);
+        verify(imageMetadataRepository).saveMetadata(saved.capture());
+        assertThat(saved.getValue().getExtraImages()).containsExactly(new StripImage(70, 30, null));
     }
 
     @Test

@@ -13,10 +13,11 @@ import { useReaderKeys } from '@/hooks/use-reader-keys';
 import { hasStripImage, toLightboxItems, type useDailyReader } from '@/hooks/use-daily-reader';
 import { useGoBack } from '@/lib/navigation-history';
 import { READER_BAR_CLEARANCE } from '@/components/reader/reader-bar';
+import { stackedHeight } from '@/lib/strip-size';
 
 const HEADER_HEIGHT = 56;
 const CARD_PADDING = 80; // avatar row + transcript toggle + card margins
-const FALLBACK_ASPECT = 3;
+const NO_STRIP = { width: null, height: null, extraImages: [] };
 const MAX_CONTENT_WIDTH = 768;
 
 interface DesktopDailyReaderProps {
@@ -40,11 +41,8 @@ export function DesktopDailyReader({ reader }: DesktopDailyReaderProps) {
     getScrollElement: () => scrollContainerRef.current,
     estimateSize: (index) => {
       const strip = comics[index]?.strip;
-      if (strip?.width && strip.height) {
-        const contentWidth = Math.min(MAX_CONTENT_WIDTH, window.innerWidth - 32);
-        return (contentWidth * strip.height) / strip.width + CARD_PADDING;
-      }
-      return MAX_CONTENT_WIDTH / FALLBACK_ASPECT + CARD_PADDING;
+      const contentWidth = Math.min(MAX_CONTENT_WIDTH, window.innerWidth - 32);
+      return stackedHeight(strip ?? NO_STRIP, contentWidth) + CARD_PADDING;
     },
     overscan: 3,
     paddingStart: HEADER_HEIGHT,

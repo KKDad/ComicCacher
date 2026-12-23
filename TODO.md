@@ -35,10 +35,8 @@
 - First step: try it on a sample of comics and check the per-strip cost and the transcript quality. Design the job only if both are good
 - Priority: High
 
-# Add support for multiple images in a single day
-- Design to be fleshed out when item picked up.
-- Needed to add supprot for comics like:
-  - **The Oatmeal** (https://theoatmeal.com): the site shows no publication dates, and one comic can be 47 images. 
+## Add The Oatmeal
+- https://theoatmeal.com. The site shows no publication dates, and one comic can be 47 images, which a strip can now have
 - Priority: High  
 
 ## Review the interfaces with one implementation

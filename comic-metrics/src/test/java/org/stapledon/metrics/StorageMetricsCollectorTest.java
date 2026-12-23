@@ -104,6 +104,20 @@ class StorageMetricsCollectorTest {
     }
 
     @Test
+    void updateStats_countsAStripsImagesAfterItsFirst() throws IOException {
+        File extras = new File(cacheRoot, "Garfield/2020/2020-12-31");
+        assertThat(extras.mkdir()).isTrue();
+        createDummyImage(extras, "02.png", 1024);
+
+        cacheStatsUpdater.updateStats();
+
+        ImageCacheStats stats = cacheStatsUpdater.cacheStats();
+        assertThat(stats.getTotalStorageBytes()).isEqualTo(83 * 1024);
+        assertThat(stats.getImageCountByYear()).containsEntry("2020", 3);
+        assertThat(stats.getNewestImage()).endsWith("2020-12-31.png");
+    }
+
+    @Test
     void updateStats_createsPerComicMetrics() {
         // Act
         boolean result = cacheStatsUpdater.updateStats();

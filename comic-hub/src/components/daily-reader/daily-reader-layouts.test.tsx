@@ -38,7 +38,7 @@ function comic(id: number, name: string, available = true): DailyComic {
       width: 900,
       height: 300,
       transcript: null,
-      altText: null,
+      altText: null, extraImages: [],
     },
   };
 }

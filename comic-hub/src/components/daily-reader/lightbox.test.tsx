@@ -19,15 +19,15 @@ const defaultZoomState: ReturnType<typeof usePinchZoom> = {
 const mockComics: DailyComic[] = [
   {
     id: 1, name: 'Garfield', avatarUrl: null, oldest: null, newest: null,
-    strip: { date: '2026-03-29', available: true, imageUrl: '/strip/1.png', width: 900, height: 300, transcript: null, altText: null },
+    strip: { date: '2026-03-29', available: true, imageUrl: '/strip/1.png', width: 900, height: 300, transcript: null, altText: null, extraImages: [] },
   },
   {
     id: 2, name: 'Dilbert', avatarUrl: null, oldest: null, newest: null,
-    strip: { date: '2026-03-29', available: true, imageUrl: '/strip/2.png', width: 800, height: 400, transcript: null, altText: null },
+    strip: { date: '2026-03-29', available: true, imageUrl: '/strip/2.png', width: 800, height: 400, transcript: null, altText: null, extraImages: [] },
   },
   {
     id: 3, name: 'Peanuts', avatarUrl: null, oldest: null, newest: null,
-    strip: { date: '2026-03-29', available: true, imageUrl: '/strip/3.png', width: 700, height: 350, transcript: null, altText: null },
+    strip: { date: '2026-03-29', available: true, imageUrl: '/strip/3.png', width: 700, height: 350, transcript: null, altText: null, extraImages: [] },
   },
 ];
 
@@ -37,6 +37,7 @@ const mockItems = mockComics.map((c) => ({
   imageUrl: c.strip!.imageUrl,
   width: c.strip!.width,
   height: c.strip!.height,
+  extraImages: c.strip!.extraImages,
 }));
 
 describe('Lightbox', () => {
@@ -96,9 +97,30 @@ describe('Lightbox', () => {
   });
 
   it('returns null when the item has no image', () => {
-    const noImage = [{ title: 'Empty', date: '2026-03-29', imageUrl: null, width: null, height: null }];
+    const noImage = [{ title: 'Empty', date: '2026-03-29', imageUrl: null, width: null, height: null, extraImages: [] }];
     const { container } = render(<Lightbox {...defaultProps} items={noImage} currentIndex={0} />);
     expect(container.innerHTML).toBe('');
+  });
+
+  it('stacks and scrolls a strip of several images, and closes on a click beside them', () => {
+    const stack = [{
+      ...mockItems[0],
+      extraImages: [
+        { url: '/strip/1.png/2', width: 900, height: 1200, altText: 'The end' },
+        { url: '/strip/1.png/3', width: null, height: null, altText: null },
+      ],
+    }];
+    render(<Lightbox {...defaultProps} items={stack} currentIndex={0} />);
+
+    const images = screen.getAllByRole('img');
+    expect(images.map(imageSrc)).toEqual(['/strip/1.png', '/strip/1.png/2', '/strip/1.png/3']);
+    expect(images[1]).toHaveAttribute('alt', expect.stringMatching(/^Garfield, .*, image 2 of 3: The end$/));
+    expect(images[2]).toHaveAttribute('alt', expect.stringMatching(/image 3 of 3$/));
+
+    const scroller = images[0].parentElement!.parentElement!;
+    expect(scroller).toHaveAttribute('tabindex', '0');
+    fireEvent.click(scroller);
+    expect(defaultProps.onClose).toHaveBeenCalledOnce();
   });
 
   it('has modal dialog role', () => {

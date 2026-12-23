@@ -3,12 +3,17 @@
 import { useEffect, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { READER_BAR_CLEARANCE } from '@/components/reader/reader-bar';
+import { stackedHeight } from '@/lib/strip-size';
 import type { Strip } from './use-reader';
 
 const HEADER_HEIGHT = 56; // h-14 = 3.5rem = 56px
 const STRIP_PADDING = 80; // date label, mat and vertical padding
-const FALLBACK_ASPECT = 3; // 3:1 width:height for strips without dimensions
 const MAX_CONTENT_WIDTH = 768; // max-w-3xl
+
+/** A strip's height in the list, from the size of its images. */
+function estimateHeight(strip: Strip): number {
+  return stackedHeight(strip, Math.min(MAX_CONTENT_WIDTH, window.innerWidth - 32)) + STRIP_PADDING;
+}
 
 /** Strips that load when the reader nears one end of the list. */
 interface ListEdge {
@@ -49,17 +54,11 @@ export function useStripScroller({ strips, currentIndex, onScrolledTo, above, be
     getItemKey: (index) => strips[index].date,
     // Keep the strip in view in place when strips are added above it
     anchorTo: 'end',
-    estimateSize: (index) => {
-      const strip = strips[index];
-      if (strip.width && strip.height) {
-        const contentWidth = Math.min(MAX_CONTENT_WIDTH, window.innerWidth - 32);
-        return (contentWidth * strip.height) / strip.width + STRIP_PADDING;
-      }
-      return MAX_CONTENT_WIDTH / FALLBACK_ASPECT + STRIP_PADDING;
-    },
+    estimateSize: (index) => estimateHeight(strips[index]),
     overscan: 3,
     paddingStart: HEADER_HEIGHT,
     paddingEnd: READER_BAR_CLEARANCE,
+    scrollPaddingStart: HEADER_HEIGHT,
   });
 
   // Scroll to the current strip on initial load and after a jump (first, latest, a date).
@@ -70,14 +69,15 @@ export function useStripScroller({ strips, currentIndex, onScrolledTo, above, be
     if (!currentDate || currentDate === scrolledToDate.current) return;
     const isInitial = scrolledToDate.current === null;
     virtualizer.scrollToIndex(currentIndex, {
-      align: 'center',
+      // Centred, a strip taller than the view would open in its middle
+      align: estimateHeight(strips[currentIndex]) > window.innerHeight ? 'start' : 'center',
       behavior: isInitial ? 'auto' : 'smooth',
     });
     // Focus the scroll area so PageDown, Space and the arrow keys scroll the strips
     if (isInitial) scrollContainerRef.current?.focus({ preventScroll: true });
     scrolledToDate.current = currentDate;
     userScrolled.current = false;
-  }, [currentDate, currentIndex, virtualizer]);
+  }, [currentDate, currentIndex, strips, virtualizer]);
 
   // Track current strip from scroll position
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -106,8 +106,8 @@ export function useStripScroller({ strips, currentIndex, onScrolledTo, above, be
         let closestIdx = items[0].index;
         let closestDist = Infinity;
         for (const item of items) {
-          const itemCenter = item.start + item.size / 2;
-          const dist = Math.abs(itemCenter - viewportCenter);
+          // To the strip's nearest edge, and 0 inside it: the middle of a tall strip can be further away than its neighbour's
+          const dist = Math.max(item.start - viewportCenter, viewportCenter - (item.start + item.size), 0);
           if (dist < closestDist) {
             closestDist = dist;
             closestIdx = item.index;

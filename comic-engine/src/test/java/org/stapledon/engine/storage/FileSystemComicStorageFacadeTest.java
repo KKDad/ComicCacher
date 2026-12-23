@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -27,7 +29,9 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
@@ -38,6 +42,8 @@ import org.stapledon.common.dto.FolderMoveResult;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.dto.ImageValidationResult;
+import org.stapledon.common.dto.StripImage;
+import org.stapledon.common.dto.StripImageData;
 import org.stapledon.common.service.DuplicateValidationService;
 import org.stapledon.common.service.ValidationService;
 import org.stapledon.engine.validation.DuplicateHashCacheService;
@@ -163,6 +169,74 @@ class FileSystemComicStorageFacadeTest {
         File expectedFile = new File(cacheRoot, COMIC_NAME_PARSED + "/2023/2023-02-01.png");
         assertThat(expectedFile).exists();
         assertThat(Files.readAllBytes(expectedFile.toPath())).isEqualTo(imageData);
+    }
+
+    private static ComicSaveData stripOf(int images) {
+        List<StripImageData> extras = IntStream.rangeClosed(2, images).mapToObj(n -> new StripImageData(new byte[] {(byte) n}, "Text " + n)).toList();
+        return ComicSaveData.builder().imageData(new byte[] {1}).extraImages(extras).build();
+    }
+
+    private Path year2023() {
+        return tempDir.resolve(COMIC_NAME_PARSED).resolve(YEAR_2023);
+    }
+
+    @Test
+    void saveStrip_keepsEveryImageAndReplacesOnesLeftBehind() throws IOException {
+        stripImageIsValid();
+        when(duplicateValidationService.validateNoDuplicate(anyInt(), anyString(), any(), any())).thenReturn(DuplicateValidationResult.unique("test-hash"));
+        when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 70, 30, 1));
+        when(imageAnalysisService.analyzeImage(anyInt(), anyString(), any(), anyString(), any(), any(), any())).thenReturn(createTestMetadata());
+        LocalDate date = LocalDate.of(2023, 2, 1);
+        Files.writeString(Files.createDirectories(year2023().resolve("2023-02-01")).resolve("09.png"), "left by a save that was cut off");
+
+        assertThat(storageFacade.saveStrip(COMIC_IDENTIFIER, date, stripOf(3)).wasSaved()).isTrue();
+
+        assertThat(year2023().resolve("2023-02-01.png")).hasBinaryContent(new byte[] {1});
+        assertThat(year2023().resolve("2023-02-01").toFile().list()).containsExactlyInAnyOrder("02.png", "03.png");
+        assertThat(year2023().resolve("2023-02-01/03.png")).hasBinaryContent(new byte[] {3});
+        ArgumentCaptor<ImageMetadata> metadata = ArgumentCaptor.forClass(ImageMetadata.class);
+        verify(imageMetadataRepository).saveMetadata(metadata.capture());
+        assertThat(metadata.getValue().getExtraImages()).containsExactly(new StripImage(70, 30, "Text 2"), new StripImage(70, 30, "Text 3"));
+    }
+
+    @Test
+    void saveStrip_withAnInvalidImageSavesNone() {
+        stripImageIsValid();
+        when(duplicateValidationService.validateNoDuplicate(anyInt(), anyString(), any(), any())).thenReturn(DuplicateValidationResult.unique("test-hash"));
+        when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.failure("not an image"));
+
+        assertThat(storageFacade.saveStrip(COMIC_IDENTIFIER, LocalDate.of(2023, 2, 1), stripOf(2)).isSuccess()).isFalse();
+
+        assertThat(year2023().resolve("2023-02-01.png")).doesNotExist();
+        assertThat(year2023().resolve("2023-02-01")).doesNotExist();
+    }
+
+    @Test
+    void saveStrip_thatCantBeIndexedLeavesNoImage() {
+        stripImageIsValid();
+        when(duplicateValidationService.validateNoDuplicate(anyInt(), anyString(), any(), any())).thenReturn(DuplicateValidationResult.unique("test-hash"));
+        when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 70, 30, 1));
+        LocalDate date = LocalDate.of(2023, 2, 1);
+        doThrow(new IllegalStateException("NFS is away")).when(comicIndexService).addDateToIndex(COMIC_ID, COMIC_NAME, date);
+
+        assertThat(storageFacade.saveStrip(COMIC_IDENTIFIER, date, stripOf(2)).isSuccess()).isFalse();
+
+        assertThat(year2023().resolve("2023-02-01.png")).doesNotExist();
+        assertThat(year2023().resolve("2023-02-01")).doesNotExist();
+    }
+
+    @Test
+    void aStripWithoutASidecarIsMeasuredFromItsImages() throws IOException {
+        LocalDate date = LocalDate.of(2023, 2, 1);
+        Path extras = Files.createDirectories(year2023().resolve("2023-02-01"));
+        ImageIO.write(new BufferedImage(700, 400, BufferedImage.TYPE_INT_RGB), "png", year2023().resolve("2023-02-01.png").toFile());
+        ImageIO.write(new BufferedImage(700, 900, BufferedImage.TYPE_INT_RGB), "png", extras.resolve("02.png").toFile());
+        when(imageMetadataRepository.loadMetadata(anyString())).thenReturn(Optional.empty());
+
+        assertThat(storageFacade.getStripInfo(COMIC_IDENTIFIER, date).orElseThrow().getExtraImages()).containsExactly(new StripImage(700, 900, null));
+        assertThat(storageFacade.getStripImage(COMIC_IDENTIFIER, date, 1).orElseThrow().getHeight()).isEqualTo(400);
+        assertThat(storageFacade.getStripImage(COMIC_IDENTIFIER, date, 2).orElseThrow().getHeight()).isEqualTo(900);
+        assertThat(storageFacade.getStripImage(COMIC_IDENTIFIER, date, 3)).isEmpty();
     }
 
     @Test

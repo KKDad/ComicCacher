@@ -11,7 +11,7 @@ import type { Strip } from './use-reader';
 export function useStripLightbox(strips: Strip[], comicName: string, setCurrentIndex: (index: number) => void) {
   const viewable = useMemo(() => strips.filter((s) => s.available && s.imageUrl), [strips]);
   const items = useMemo(
-    () => viewable.map((s) => ({ title: comicName, date: s.date, imageUrl: s.imageUrl, width: s.width, height: s.height, altText: s.altText })),
+    () => viewable.map((s) => ({ title: comicName, date: s.date, imageUrl: s.imageUrl, width: s.width, height: s.height, altText: s.altText, extraImages: s.extraImages })),
     [viewable, comicName],
   );
   const lightbox = useLightbox(viewable.length);
