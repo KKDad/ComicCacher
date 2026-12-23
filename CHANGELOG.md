@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Keep me signed in" lasts 7 days without a visit, up from 24 hours (#585)
 
 ### Fixed
+- A comic that is deleted also leaves everyone's favorites and reading positions, so the next comic added no longer takes its place there (#587)
 - Registering a username that's taken says so, instead of showing a general error (#585)
 - Running Comics Hub locally no longer creates `comic-hub/AGENTS.md`, which stopped a prod deploy (#584)
 

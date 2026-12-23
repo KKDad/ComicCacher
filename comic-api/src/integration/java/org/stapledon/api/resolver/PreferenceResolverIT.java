@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
+import org.stapledon.common.dto.Comic;
+import org.stapledon.core.preference.service.PreferenceService;
+import org.stapledon.engine.management.ComicRecordService;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -17,6 +20,12 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 class PreferenceResolverIT extends AbstractHttpGraphQlIntegrationTest {
+
+    @Autowired
+    private ComicRecordService comicRecords;
+
+    @Autowired
+    private PreferenceService preferences;
 
     @Autowired private Clock clock;
 
@@ -163,5 +172,20 @@ class PreferenceResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .path("updateLastRead.preference.lastReadDates")
                 .entityList(Object.class)
                 .hasSizeGreaterThan(0);
+    }
+
+    @Test
+    void aComicThatGetsADeletedComicsIdIsNobodysFavorite() {
+        Comic deleted = comicRecords.createComic(Comic.builder().name("Short Lived").build()).orElseThrow();
+        preferences.addFavorite("fan", deleted.getId());
+        comicRecords.deleteComic(deleted.getId());
+
+        Comic next = comicRecords.createComic(Comic.builder().name("Next One").build()).orElseThrow();
+        try {
+            assertThat(next.getId()).isEqualTo(deleted.getId());
+            assertThat(preferences.getPreference("fan").orElseThrow().getFavoriteComics()).doesNotContain(next.getId());
+        } finally {
+            comicRecords.deleteComic(next.getId());
+        }
     }
 }

@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -24,6 +25,7 @@ import org.stapledon.common.util.NfsFileOperations;
 import org.stapledon.engine.batch.BackfillState.ComicState;
 import org.stapledon.engine.batch.BackfillState.Failure;
 import org.stapledon.engine.batch.BackfillState.SourceState;
+import org.stapledon.engine.management.ComicIdFreedEvent;
 
 /**
  * Remembers what the comic backfill learned between runs, so it stops wasting requests:
@@ -210,6 +212,17 @@ public class BackfillStateService {
         }
         if (changed) {
             dirty = true;
+        }
+    }
+
+    /**
+     * Forgets what was learned about a comic that is gone.
+     */
+    @EventListener
+    public synchronized void forgetComic(ComicIdFreedEvent event) {
+        if (load().getComics().remove(String.valueOf(event.comicId())) != null) {
+            dirty = true;
+            flush();
         }
     }
 
