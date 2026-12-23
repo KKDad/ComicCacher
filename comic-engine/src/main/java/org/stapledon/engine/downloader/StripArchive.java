@@ -60,7 +60,7 @@ final class StripArchive<T> {
      */
     synchronized NavigableMap<LocalDate, T> entries(LocalDate date) throws IOException {
         if (isUsableFor(date)) {
-            log.info("Using the {} archive read {} minute(s) ago ({} dates) for {}", name, Duration.between(readAt, clock.instant()).toMinutes(), entries.size(),
+            log.debug("Using the {} archive read {} minute(s) ago ({} dates) for {}", name, Duration.between(readAt, clock.instant()).toMinutes(), entries.size(),
                     date);
         } else {
             entries = reader.read();

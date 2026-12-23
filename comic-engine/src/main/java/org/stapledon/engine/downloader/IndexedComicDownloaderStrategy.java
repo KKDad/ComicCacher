@@ -41,6 +41,13 @@ public interface IndexedComicDownloaderStrategy extends ComicDownloaderStrategy 
     }
 
     /**
+     * Whether new strips come months apart with no pattern, so the age of the newest one says nothing about whether something is wrong.
+     */
+    default boolean publishesIrregularly() {
+        return false;
+    }
+
+    /**
      * The newest strip's number, for a source that can tell it for much less than downloading the strip; empty when it can't.
      */
     default Optional<Integer> latestStripNumber() {

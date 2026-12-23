@@ -2,6 +2,7 @@ package org.stapledon.api.resolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -248,6 +249,18 @@ class BatchJobResolverTest {
             assertThat(result.errors()).hasSize(1);
             assertThat(result.errors().getFirst().message()).contains("not available");
             assertThat(result.batchJob()).isNull();
+        }
+
+        @Test
+        @DisplayName("should say that the job is already running")
+        void shouldSayThatTheJobIsRunning() {
+            when(comicDownloadScheduler.getJobName()).thenReturn("ComicDownloadJob");
+            when(comicDownloadScheduler.isRunning()).thenReturn(true);
+
+            TriggerBatchJobPayload result = createResolver(List.of(comicDownloadScheduler)).triggerJob("ComicDownloadJob", null);
+
+            assertThat(result.errors()).singleElement().satisfies(error -> assertThat(error.message()).contains("ComicDownloadJob is already running"));
+            verify(comicDownloadScheduler, never()).triggerManually(anyMap());
         }
 
         @Test

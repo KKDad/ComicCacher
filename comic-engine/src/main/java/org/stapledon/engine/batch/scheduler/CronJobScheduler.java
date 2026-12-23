@@ -176,6 +176,13 @@ public class CronJobScheduler {
     }
 
     /**
+     * True while a run of this job is in progress, however it was started.
+     */
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    /**
      * Checks if the job missed its scheduled execution time and runs if needed. Called by StartupJobRunner after ApplicationReadyEvent ensures all beans are ready.
      */
     public void runMissedExecutionIfNeeded() {

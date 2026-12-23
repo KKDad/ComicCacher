@@ -35,7 +35,7 @@ public class UserService {
     private UserConfig userConfig;
 
     /**
-     * Registers a new user. Empty when a detail is missing, the username is taken or the account can't be saved.
+     * Registers a new user. Empty when a detail is missing, the username or email address is taken or the account can't be saved.
      */
     public Optional<User> registerUser(UserRegistrationDto registrationDto) {
         if (registrationDto == null || isMissing(registrationDto.getUsername()) || isMissing(registrationDto.getPassword())) {
@@ -49,6 +49,10 @@ public class UserService {
             synchronized (this) {
                 if (existsByUsername(username)) {
                     log.warn("Username already exists: {}", username);
+                    return Optional.empty();
+                }
+                if (isEmailTaken(registrationDto.getEmail(), username)) {
+                    log.warn("Cannot register user {}: their email address belongs to another account", username);
                     return Optional.empty();
                 }
                 OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
@@ -109,7 +113,7 @@ public class UserService {
     }
 
     /**
-     * Changes a user's display name, email and roles, each only when {@code user} gives one.
+     * Changes a user's display name, email and roles, each only when {@code user} gives one. Empty when the new email address is another account's.
      */
     public synchronized Optional<User> updateUser(User user) {
         if (user == null) {
@@ -122,6 +126,10 @@ public class UserService {
         }
 
         User existing = stored.get();
+        if (user.getEmail() != null && !user.getEmail().equalsIgnoreCase(existing.getEmail()) && isEmailTaken(user.getEmail(), user.getUsername())) {
+            log.warn("Cannot update user {}: the new email address belongs to another account", user.getUsername());
+            return Optional.empty();
+        }
         Optional.ofNullable(user.getDisplayName()).ifPresent(existing::setDisplayName);
         Optional.ofNullable(user.getEmail()).ifPresent(existing::setEmail);
         if (user.getRoles() != null && !user.getRoles().isEmpty()) {
@@ -164,10 +172,18 @@ public class UserService {
     }
 
     /**
-     * Whether the username is taken. Unlike {@link #getUser}, throws when the accounts can't be read.
+     * Whether the username is taken, whatever its capitals. Unlike {@link #getUser}, throws when the accounts can't be read.
      */
     public synchronized boolean existsByUsername(String username) {
-        return users().getUsers().containsKey(username);
+        return users().getUsers().keySet().stream().anyMatch(username::equalsIgnoreCase);
+    }
+
+    /**
+     * Whether an account other than {@code username}'s has this email address, whatever its capitals. Throws when the accounts can't be read.
+     */
+    public synchronized boolean isEmailTaken(String email, String username) {
+        return email != null && users().getUsers().values().stream()
+                .anyMatch(user -> email.equalsIgnoreCase(user.getEmail()) && !user.getUsername().equals(username));
     }
 
     /**

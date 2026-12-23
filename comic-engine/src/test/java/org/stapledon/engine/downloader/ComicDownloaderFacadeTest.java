@@ -23,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -94,6 +95,16 @@ class ComicDownloaderFacadeTest {
         facade.registerDownloaderStrategy("running", running);
 
         assertThat(facade.hasRunEnded(source)).isEqualTo(ended);
+        assertThat(facade.publishesIrregularly(source)).isEqualTo(ended);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"early, true", "gocomics, false", "unknown, false"})
+    void onlyADailyStrategyHoldsStripsBack(String source, boolean heldBack) throws IOException {
+        DailyComicDownloaderStrategy early = Mockito.mock(DailyComicDownloaderStrategy.class, withSettings().defaultAnswer(_ -> true));
+        facade.registerDownloaderStrategy("early", early);
+
+        assertThat(facade.isHeldBack(source, testDate)).isEqualTo(heldBack);
     }
 
     @Test

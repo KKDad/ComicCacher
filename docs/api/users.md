@@ -138,7 +138,7 @@ mutation {
 
 ### deleteAccount
 
-Delete a user account. This action is irreversible.
+Delete a user account, with its favorites and reading positions. This action is irreversible.
 
 ```graphql
 mutation {

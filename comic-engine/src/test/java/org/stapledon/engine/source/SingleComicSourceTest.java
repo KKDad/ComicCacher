@@ -81,6 +81,7 @@ class SingleComicSourceTest {
         assertThat(source.imageHosts()).isEmpty();
         assertThat(source.publicationDays()).isEqualTo(publicationDays);
         assertThat(source.catalog().orElseThrow().catalogUrl()).isEqualTo(siteUrl);
+        assertThat(source.catalog().orElseThrow().isBuiltIn()).isTrue();
         assertThat(source.catalog().orElseThrow().fetch()).containsExactly(comic);
         assertThat(source.startDetector().orElseThrow().detect(configured)).contains(start);
         assertThat(source.detailsFetcher()).isEmpty();

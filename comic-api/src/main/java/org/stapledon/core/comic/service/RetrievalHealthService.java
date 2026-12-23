@@ -198,6 +198,9 @@ public class RetrievalHealthService {
         if (!comic.isActive() || (comic.getSource() != null && downloaderFacade.hasRunEnded(comic.getSource()))) {
             return false;
         }
+        if (newest != null && comic.getSource() != null && downloaderFacade.publishesIrregularly(comic.getSource())) {
+            return false;
+        }
         return newest == null || !newest.plusDays(numberedOverdueDays).isAfter(today);
     }
 

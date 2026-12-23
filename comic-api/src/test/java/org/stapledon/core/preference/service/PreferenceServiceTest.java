@@ -123,6 +123,25 @@ class PreferenceServiceTest {
     }
 
     @Test
+    void aForgottenUserStartsAgainEmpty() {
+        when(configurationFacade.loadPreferenceConfig()).thenReturn(stored);
+        when(configurationFacade.savePreferenceConfig(stored)).thenReturn(true);
+
+        service.forgetUser("reader");
+        service.forgetUser("nobody");
+
+        verify(configurationFacade).savePreferenceConfig(stored);
+        assertThat(service.getPreference("reader")).get().extracting(UserPreference::getFavoriteComics).isEqualTo(List.of());
+    }
+
+    @Test
+    void anUnreadableFileDoesntFailForgettingAUser() {
+        when(configurationFacade.loadPreferenceConfig()).thenThrow(new UncheckedIOException(new IOException("NFS is away")));
+
+        assertThatCode(() -> service.forgetUser("reader")).doesNotThrowAnyException();
+    }
+
+    @Test
     void aFavoriteIsAddedOnce() {
         when(configurationFacade.loadPreferenceConfig()).thenReturn(stored);
 

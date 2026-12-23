@@ -142,7 +142,8 @@ public class ComicDownloadJobConfig {
                     if (result.isSuccessful()) {
                         log.info("Successfully downloaded: {} for {}", result.getRequest().getComicName(), result.getRequest().getDate());
                     } else {
-                        log.warn("Failed to process: {} for {} - {}", result.getRequest().getComicName(), result.getRequest().getDate(), result.getErrorMessage());
+                        // Whatever failed has logged it at the right level
+                        log.debug("Failed to process: {} for {} - {}", result.getRequest().getComicName(), result.getRequest().getDate(), result.getErrorMessage());
                     }
                 }
             }

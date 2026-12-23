@@ -104,6 +104,19 @@ public class PreferenceService {
         }
     }
 
+    /**
+     * Drops everything kept for a username, so an account registered with it later starts empty. A failure is logged only.
+     */
+    public synchronized void forgetUser(String username) {
+        try {
+            if (preferences().getPreferences().remove(username) != null) {
+                save(username);
+            }
+        } catch (Exception e) {
+            log.error("Failed to remove the preferences of {}", username, e);
+        }
+    }
+
     private synchronized Optional<UserPreference> change(String username, Consumer<UserPreference> change) {
         Optional<UserPreference> preference = getPreference(username);
         preference.ifPresent(found -> {

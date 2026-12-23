@@ -246,6 +246,10 @@ public class BatchJobResolver {
             return new TriggerBatchJobPayload(null, List.of(new UserError("Job not available (disabled in configuration)", "jobName", null)));
         }
 
+        if (isRunning(jobName)) {
+            return new TriggerBatchJobPayload(null, List.of(new UserError(jobName + " is already running. Try again when it has finished.", "jobName", null)));
+        }
+
         try {
             Map<String, String> stringParams = new HashMap<>();
             if (parameters != null) {
@@ -267,6 +271,13 @@ public class BatchJobResolver {
             log.error("Error triggering {}: {}", jobName, e.getMessage(), e);
             return new TriggerBatchJobPayload(null, List.of(new UserError(e.getMessage(), "jobName", null)));
         }
+    }
+
+    /**
+     * True while a run of this job is in progress.
+     */
+    boolean isRunning(String jobName) {
+        return schedulers.stream().anyMatch(scheduler -> scheduler.getJobName().equals(jobName) && scheduler.isRunning());
     }
 
     /**

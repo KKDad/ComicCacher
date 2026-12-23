@@ -66,6 +66,15 @@ public class GirlsWithSlingshotsDownloaderStrategy extends AbstractIndexedDownlo
 
     /**
      * {@inheritDoc}
+     * Two strips were sometimes posted on one day.
+     */
+    @Override
+    public boolean movesTakenDates() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
      * The run has ended, so this is always its last strip.
      */
     @Override

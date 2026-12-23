@@ -82,6 +82,14 @@ public class TheOatmealDownloaderStrategy extends AbstractIndexedDownloaderStrat
 
     /**
      * {@inheritDoc}
+     */
+    @Override
+    public boolean publishesIrregularly() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
      * It costs one page, where downloading the newest comic again can cost fifty images.
      */
     @Override

@@ -29,6 +29,7 @@ class StubSource implements ComicSource {
     final Map<String, IOException> detailsFailures = new HashMap<>();
     final List<String> detailsRequests = new ArrayList<>();
     final List<DayOfWeek> publicationDays = new ArrayList<>();
+    boolean builtInCatalog;
     boolean fetchesDetails;
     IOException catalogFailure;
     int catalogFetches;
@@ -83,6 +84,11 @@ class StubSource implements ComicSource {
             @Override
             public String catalogUrl() {
                 return "https://" + id + ".example/catalog";
+            }
+
+            @Override
+            public boolean isBuiltIn() {
+                return builtInCatalog;
             }
 
             @Override

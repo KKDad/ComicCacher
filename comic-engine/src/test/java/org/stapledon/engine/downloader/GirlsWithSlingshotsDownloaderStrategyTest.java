@@ -84,6 +84,7 @@ class GirlsWithSlingshotsDownloaderStrategyTest {
     @Test
     void theRunHasEnded() {
         assertThat(strategy.runEnded()).isTrue();
+        assertThat(strategy.movesTakenDates()).isTrue();
     }
 
     @Test

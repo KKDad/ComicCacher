@@ -200,7 +200,8 @@ public class ComicBackfillJobConfig {
                     log.info("Successfully backfilled: {} for {}", result.getRequest().getComicName(), result.getRequest().getDate());
                 } else {
                     failureCount++;
-                    log.warn("Failed to backfill: {} for {} - {}", result.getRequest().getComicName(), result.getRequest().getDate(), result.getErrorMessage());
+                    // Whatever failed has logged it at the right level
+                    log.debug("Failed to backfill: {} for {} - {}", result.getRequest().getComicName(), result.getRequest().getDate(), result.getErrorMessage());
                 }
             }
 

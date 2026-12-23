@@ -26,6 +26,7 @@ import java.io.UncheckedIOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -97,14 +98,15 @@ class UserServiceTest {
         assertThat(created.getTokensInvalidatedBefore()).isEqualTo(created.getCreated());
     }
 
-    @Test
-    void aTakenUsernameKeepsItsAccount() {
+    @ParameterizedTest
+    @CsvSource({"reader, new@example.com", "Reader, new@example.com", "newcomer, reader@example.com"})
+    void aTakenUsernameOrEmailKeepsItsAccount(String username, String email) {
         when(configurationFacade.loadUserConfig()).thenReturn(stored);
         User before = stored.getUsers().get("reader");
 
-        assertThat(service.registerUser(registration("reader", "secret"))).isEmpty();
+        assertThat(service.registerUser(UserRegistrationDto.builder().username(username).password("secret").email(email).build())).isEmpty();
 
-        assertThat(stored.getUsers()).containsEntry("reader", before);
+        assertThat(stored.getUsers()).containsOnly(Map.entry("reader", before));
         verify(configurationFacade, never()).saveUserConfig(any());
     }
 
@@ -153,6 +155,19 @@ class UserServiceTest {
         assertThat(user.getEmail()).isEqualTo("changed@example.com");
         assertThat(user.getRoles()).containsExactly("USER", "ADMIN");
         assertThat(service.isPassword("reader", "old")).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"reader@example.com, false", "READER@example.com, false", "Other@example.com, true"})
+    void anUpdateCantTakeAnotherAccountsEmail(String email, boolean taken) {
+        stored.getUsers().put("other", User.builder().username("other").email("other@example.com").build());
+        when(configurationFacade.loadUserConfig()).thenReturn(stored);
+        if (!taken) {
+            when(configurationFacade.saveUserConfig(stored)).thenReturn(true);
+        }
+
+        assertThat(service.isEmailTaken(email, "reader")).isEqualTo(taken);
+        assertThat(service.updateUser(User.builder().username("reader").email(email).build()).isEmpty()).isEqualTo(taken);
     }
 
     @Test

@@ -2,6 +2,7 @@ package org.stapledon.engine.downloader;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.jsoup.Jsoup;
@@ -127,6 +128,15 @@ class CtrlAltDelDownloaderStrategyTest {
         ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 8, 17)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.ERROR);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-08-19, true", "2026-08-18, false", "2026-08-17, false", "2026-08-14, false"})
+    void tellsFromTheMonthsListWhichStripsAreHeldBack(LocalDate date, boolean heldBack) throws IOException {
+        assertThat(strategy.isHeldBack(date)).isEqualTo(heldBack);
+
+        assertThat(strategy.urls).containsExactly(MONTH_URL);
+        verify(throttleService).await("ctrlaltdel");
     }
 
     @Test

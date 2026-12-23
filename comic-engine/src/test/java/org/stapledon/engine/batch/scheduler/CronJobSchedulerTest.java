@@ -227,12 +227,14 @@ class CronJobSchedulerTest {
         verify(jobOperator, never()).start(any(Job.class), any(JobParameters.class));
 
         // Still running: neither another manual run nor a scheduled one starts
+        assertThat(scheduler.isRunning()).isTrue();
         assertThat(scheduler.triggerManually()).isNull();
         scheduler.setMultipleRunsPerDay(true);
         scheduler.executeScheduled();
         verify(jobOperator, never()).start(any(Job.class), any(JobParameters.class));
 
         onEnd.get().run();
+        assertThat(scheduler.isRunning()).isFalse();
         assertThat(scheduler.triggerManually()).isEqualTo(466L);
         verify(launcher, times(2)).start(eq(job), any(JobParameters.class), any(Runnable.class));
     }
