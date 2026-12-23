@@ -1,5 +1,5 @@
 import { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
-import { useMutation, useQuery, useInfiniteQuery, UseMutationOptions, UseQueryOptions, UseInfiniteQueryOptions, InfiniteData } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, UseQueryOptions, UseInfiniteQueryOptions, InfiniteData, UseMutationOptions } from '@tanstack/react-query';
 import { fetcher } from '../lib/graphql-client';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
@@ -180,6 +180,11 @@ export type UpdateComicInput = {
   /** First strip date the source has, for daily comics. Backfill never scans before it. */
   sourceStartDate?: string | null | undefined;
 };
+
+export type GetApiBuildInfoQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type GetApiBuildInfoQuery = { health: { buildInfo: { version: string | null, buildTime: string | null, gitCommit: string | null, gitBranch: string | null } | null } };
 
 export type LoginMutationVariables = Exact<{
   input: LoginInput;
@@ -492,6 +497,61 @@ export const SourceComicFieldsFragmentDoc = new TypedDocumentString(`
   reportedStartStripNumber
 }
     `, {"fragmentName":"SourceComicFields"});
+export const GetApiBuildInfoDocument = new TypedDocumentString(`
+    query GetApiBuildInfo {
+  health {
+    buildInfo {
+      version
+      buildTime
+      gitCommit
+      gitBranch
+    }
+  }
+}
+    `);
+
+export const useGetApiBuildInfoQuery = <
+      TData = GetApiBuildInfoQuery,
+      TError = unknown
+    >(
+      variables?: GetApiBuildInfoQueryVariables,
+      options?: Omit<UseQueryOptions<GetApiBuildInfoQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetApiBuildInfoQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useQuery<GetApiBuildInfoQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['GetApiBuildInfo'] : ['GetApiBuildInfo', variables],
+    queryFn: fetcher<GetApiBuildInfoQuery, GetApiBuildInfoQueryVariables>(GetApiBuildInfoDocument, variables),
+    ...options
+  }
+    )};
+
+useGetApiBuildInfoQuery.getKey = (variables?: GetApiBuildInfoQueryVariables) => variables === undefined ? ['GetApiBuildInfo'] : ['GetApiBuildInfo', variables];
+
+export const useInfiniteGetApiBuildInfoQuery = <
+      TData = InfiniteData<GetApiBuildInfoQuery>,
+      TError = unknown
+    >(
+      variables: GetApiBuildInfoQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<GetApiBuildInfoQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<GetApiBuildInfoQuery, TError, TData>['queryKey'] }
+    ) => {
+    
+    return useInfiniteQuery<GetApiBuildInfoQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? variables === undefined ? ['GetApiBuildInfo.infinite'] : ['GetApiBuildInfo.infinite', variables],
+      queryFn: (metaData) => fetcher<GetApiBuildInfoQuery, GetApiBuildInfoQueryVariables>(GetApiBuildInfoDocument, {...variables, ...(metaData.pageParam ?? {})})(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteGetApiBuildInfoQuery.getKey = (variables?: GetApiBuildInfoQueryVariables) => variables === undefined ? ['GetApiBuildInfo.infinite'] : ['GetApiBuildInfo.infinite', variables];
+
+
+useGetApiBuildInfoQuery.fetcher = (variables?: GetApiBuildInfoQueryVariables, options?: RequestInit['headers']) => fetcher<GetApiBuildInfoQuery, GetApiBuildInfoQueryVariables>(GetApiBuildInfoDocument, variables, options);
+
 export const LoginDocument = new TypedDocumentString(`
     mutation Login($input: LoginInput!) {
   login(input: $input) {

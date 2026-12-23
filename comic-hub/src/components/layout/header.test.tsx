@@ -124,6 +124,19 @@ describe('Header', () => {
     expect(gravatar.getGravatarUrl).not.toHaveBeenCalled();
   });
 
+  it('opens the About dialog from the account menu and returns focus to it', async () => {
+    const user = userEvent.setup();
+    renderHeader();
+    const account = screen.getByRole('button', { name: /Account menu/ });
+    await user.click(account);
+    await user.click(screen.getByRole('menuitem', { name: 'About Comics Hub' }));
+    expect(screen.getByRole('dialog', { name: 'About Comics Hub' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(account).toHaveFocus());
+  });
+
   it('calls logout when Sign out is clicked', async () => {
     renderHeader();
     // Open dropdown
