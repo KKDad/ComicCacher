@@ -40,6 +40,6 @@ public final class BatchJobBaseConfig {
      * Every batch job this version has, including those switched off in configuration, which have no beans to look up. Their history is kept
      * and listed, and the startup log names them. When adding a new batch job, add its name here.
      */
-    public static final Set<String> KNOWN_JOBS = Set.of("AvatarBackfillJob", "ComicBackfillJob", "ComicDownloadJob", "ImageMetadataBackfillJob", "MetricsArchiveJob",
-            "PromoteFromDevJob", "RetrievalRecordPurgeJob", "SourceCatalogJob");
+    public static final Set<String> KNOWN_JOBS = Set.of("ArchiveBackfillJob", "AvatarBackfillJob", "ComicBackfillJob", "ComicDownloadJob", "ImageMetadataBackfillJob",
+            "MetricsArchiveJob", "PromoteFromDevJob", "RetrievalRecordPurgeJob", "SourceCatalogJob");
 }

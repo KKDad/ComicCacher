@@ -74,4 +74,10 @@ abstract class SingleComicSource implements ComicSource {
     public Optional<StartDetector> startDetector() {
         return Optional.of(_ -> Optional.of(firstStrip));
     }
+
+    /** One comic's archive is small enough to fetch whole. */
+    @Override
+    public boolean archiveAvailable() {
+        return true;
+    }
 }

@@ -100,6 +100,12 @@ public class GoComicsSource implements ComicSource {
         return BASE_URL + path + "?_rsc=" + BrowserFetcher.nextJsCacheBuster(path);
     }
 
+    /** Without a subscription it serves only the last 14 days, and it blocks an IP that asks for too much. */
+    @Override
+    public BackfillMode backfillMode() {
+        return BackfillMode.WINDOW;
+    }
+
     @Override
     public Set<String> imageHosts() {
         return Set.of("gocomicscmsassets.gocomics.com", "featureassets.gocomics.com", "assets.amuniversal.com");

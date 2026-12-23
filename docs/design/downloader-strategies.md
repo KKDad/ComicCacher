@@ -271,11 +271,11 @@ A 429 that surfaces as a Jsoup `HttpStatusException` (sources that fetch pages w
 
 Only daily sources retry; indexed sources and avatar downloads fail on the first 429. Callers that pass `failFastOnRateLimit` (the backfill) get no retries either.
 
-**HTTP 403 handling:** a 403 is reported as `BLOCKED`, never retried, and doesn't back the source off. One 403 can be a single forbidden strip, but several in a row mean the source's firewall is refusing us, and every further request only deepens the block. So after `DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE` (3) blocked downloads in a row from one source, the daily download run (`StripDownloadService`) skips that source's remaining comics for the date, and the backfill and catalog start detection skip the rest until their next run. Each logs one WARN when it stops the source. In retrieval status a 403 stays `NETWORK_ERROR` with HTTP status 403.
+**HTTP 403 handling:** a 403 is reported as `BLOCKED`, never retried, and doesn't back the source off. One 403 can be a single forbidden strip, but several in a row mean the source's firewall is refusing us, and every further request only deepens the block. So after `DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE` (3) blocked downloads in a row from one source, the daily download run (`StripDownloadService`) skips that source's remaining comics for the date, and the backfill and catalog start detection skip the rest until their next run (for GoComics, the backfill waits until the next day). Each logs one WARN when it stops the source. In retrieval status a 403 stays `NETWORK_ERROR` with HTTP status 403.
 
 **Browser identity:** GoComics sits behind Cloudflare, so requests present as desktop Chrome. `downloader.user-agent.default-value` carries the Chrome UA, and `BrowserFetcher` (used by `GoComicsDownloaderStrategy` and the GoComics catalog) derives matching `Sec-Ch-Ua` client hints from the Chrome major version in that UA (omitted for non-Chrome UAs). Keep the Chrome major version current ([Chromium Dash](https://chromiumdash.appspot.com/releases)); a stale browser version is a bot signal. Bump `UserAgentService.FALLBACK_USER_AGENT` at the same time. `Accept-Encoding` omits `zstd`, since only gzip and Brotli are decoded.
 
-**GoComics archive depth:** without a subscription GoComics serves only the last 14 days (today and the 13 before), checked 2026-12-22. An older date page loads but holds no strip for that date, so `batch.comic-backfill.sources.gocomics.max-days-back` is 13.
+**GoComics archive depth:** without a subscription GoComics serves only the last 14 days (today and the 13 before), checked 2026-12-22. An older date page loads but holds no strip for that date, so `batch.comic-backfill.sources.gocomics.max-days-back` is 13 and its [backfill strategy](batch-jobs.md#backfill-strategies) looks no further. With a subscription, `GoComicsSource.archiveAvailable()` could return true and chosen comics get their full archive.
 
 **GoComics page data:** GoComics is a Next.js site. Since October 2026 its firewall (Bunny Shield) has answered full page loads of strip pages from our IP with 403, while still serving the React Server Components payload the site's router fetches when a reader clicks through to a date. `GoComicsDownloaderStrategy` therefore never loads the HTML page. `BrowserFetcher.fetchNextJsFlight()` requests `https://www.gocomics.com/<slug>/<yyyy>/<MM>/<dd>` with `RSC: 1`, `Next-Url: /<slug>` and the `_rsc` cache-busting parameter the router would send (SHA-256 of `0,0,0,<next-url>`, first 12 bytes, base64url; the server doesn't check it). The payload (`text/x-component`, about 350 KB) holds several `"comic":{...}` objects: the page's strip and related strips from other dates. The strategy takes the image `url` of the one whose `date` is the requested date; none means no strip that day (`UNAVAILABLE`). Start detection reads `firstDate` from the comic page's RSC payload the same way (see [Comic Sources and Their Catalogs](source-catalog.md)). Avatars and catalog details still come from the `/<slug>/about` HTML page, and the catalog from `/comics/a-to-z`, which the firewall allows. The firewall also lets a full page load through when the URL carries `_rsc`, so the Sources page links each GoComics comic to `/<slug>?_rsc=<value>` (`GoComicsSource.comicPageUrl`).
 
@@ -439,13 +439,13 @@ A source is a downloader strategy plus one `ComicSource` bean. `SourceRegistry` 
 4. Implement `downloadAvatarImage(int comicId, String comicName, String sourceIdentifier)` — fetch the avatar image.
 5. Annotate with `@Component` and inject dependencies.
 6. Add a `ComicSource` as for a daily source.
-7. Add `batch.comic-backfill.sources.<id>.*` settings if the defaults don't suit it. The first strip number comes from the comic's `firstStripNumber`.
+7. Add `batch.comic-backfill.sources.<id>.*` settings if the defaults don't suit it. `full-archive=true` fetches the whole archive of a source with one comic. The first strip number comes from the comic's `firstStripNumber`.
 
 ### Backfill Support
 
-The `ComicBackfillService` handles both comic models:
+`ComicBackfillJob` and `ArchiveBackfillJob` handle both comic models, by the comic's [backfill strategy](batch-jobs.md#backfill-strategies):
 
 - **Daily comics:** Iterates a date range, calls `downloadStrip()` for each date.
 - **Indexed comics:** Iterates a strip-number range, calls `downloadStrip()` for each number. The actual date is discovered per-strip and used when saving.
 
-Per-source limits (strips per run and per day, days back, colour preference) come from `batch.comic-backfill.sources.<id>.*`, bound to `BackfillSourceConfig`.
+Per-source limits (strips per run and per day, days back, full archive, colour preference) come from `batch.comic-backfill.sources.<id>.*`, bound to `BackfillSourceConfig`.

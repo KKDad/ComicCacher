@@ -13,8 +13,8 @@ import java.util.Map;
 /**
  * What the comic backfill has learned between runs, persisted to {@code backfill-state.json} in the cache root.
  * <ul>
- * <li>Per source: the learned history horizon (how many days back the source still serves strips) and today's attempt count.</li>
- * <li>Per comic: a learned horizon date, and dates that keep coming back unavailable.</li>
+ * <li>Per source: the learned history horizon (how many days back the source still serves strips), today's attempt count, and the day it was last stopped.</li>
+ * <li>Per comic: a learned horizon date, dates and strips that keep failing, and how much of its full archive is done.</li>
  * </ul>
  * Map keys are strings (source name, comic id, ISO date) so the file stays readable and Gson needs no key adapters.
  */
@@ -49,6 +49,9 @@ public class BackfillState {
 
         /** Backfill downloads attempted against this source on {@link #attemptDate}. */
         private int attemptsOnDate;
+
+        /** The day the source refused so much that it is asked for nothing more until the next; null when it hasn't. */
+        private LocalDate stoppedOn;
     }
 
     /**
@@ -82,6 +85,27 @@ public class BackfillState {
         /** Failures by strip number, for a numbered comic. */
         @Builder.Default
         private Map<String, Failure> stripFailures = new HashMap<>();
+
+        /** The part of the comic's full archive that is done; null until all of it is. */
+        private ArchiveState archive;
+    }
+
+    /**
+     * A full archive in which every strip is stored or given up. Positions are ISO dates, or strip numbers for a numbered comic.
+     */
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class ArchiveState {
+        /** When the archive was first complete. */
+        private OffsetDateTime completedAt;
+
+        /** The comic's first strip when the archive was completed. */
+        private String start;
+
+        /** The newest strip the archive is complete up to. */
+        private String through;
     }
 
     /**
@@ -94,9 +118,12 @@ public class BackfillState {
     public static class Failure {
         private int count;
 
-        /** UNAVAILABLE, DUPLICATE or (strip numbers only) ERROR. */
+        /** The {@link BackfillOutcome} it failed with. */
         private String lastOutcome;
 
         private OffsetDateTime lastAttempt;
+
+        /** Failed while the full archive was fetched, so it never expires. */
+        private boolean archive;
     }
 }

@@ -16,15 +16,20 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.util.JsonStateFile;
 import org.stapledon.common.util.NfsFileOperations;
+import org.stapledon.engine.batch.BackfillState.ArchiveState;
 import org.stapledon.engine.batch.BackfillState.ComicState;
 import org.stapledon.engine.batch.BackfillState.Failure;
 import org.stapledon.engine.batch.BackfillState.SourceState;
+import org.stapledon.engine.batch.BackfillTask.DateBackfillTask;
+import org.stapledon.engine.batch.BackfillTask.StripBackfillTask;
 import org.stapledon.engine.management.ComicIdFreedEvent;
 
 /**
@@ -38,7 +43,9 @@ import org.stapledon.engine.management.ComicIdFreedEvent;
  * <li><b>Source horizon:</b> when {@code horizon-min-comics} comics on one source reach a horizon at about the same age, that age becomes the source's horizon, so
  * every comic on the source stops there.</li>
  * </ul>
- * Given-up dates and strips, and horizons, expire after {@code retry-given-up-after-days}, so a site that relaxes its paywall is noticed. A successful download older than a
+ * What fails while a comic's full archive is fetched is given up for good, until {@link #reset} or a success. So is a complete archive remembered.
+ * <p>
+ * Other given-up dates and strips, and horizons, expire after {@code retry-given-up-after-days}, so a site that relaxes its paywall is noticed. A successful download older than a
  * horizon clears it.
  * <p>
  * State is kept in memory and written to {@code backfill-state.json} in the cache root by {@link #flush()} (the backfill job calls it after each chunk), atomically
@@ -50,9 +57,6 @@ import org.stapledon.engine.management.ComicIdFreedEvent;
 public class BackfillStateService {
 
     static final String STATE_FILENAME = "backfill-state.json";
-    public static final String OUTCOME_UNAVAILABLE = "UNAVAILABLE";
-    public static final String OUTCOME_DUPLICATE = "DUPLICATE";
-    public static final String OUTCOME_ERROR = "ERROR";
 
     private final Gson gson;
     private final BackfillConfigurationService config;
@@ -88,6 +92,43 @@ public class BackfillStateService {
                 .map(c -> c.getStripFailures().get(String.valueOf(stripNumber)))
                 .filter(this::isFinal)
                 .isPresent();
+    }
+
+    /**
+     * True when fetching this comic's full archive should pass over the strip: it has failed often enough while doing so. Failures from other backfills
+     * don't count, since those only skip a strip for a while.
+     */
+    public synchronized boolean isArchiveGivenUp(BackfillTask task) {
+        return Optional.ofNullable(load().getComics().get(key(task.comic())))
+                .map(c -> failures(c, task).get(position(task)))
+                .filter(Failure::isArchive)
+                .filter(this::isFinal)
+                .isPresent();
+    }
+
+    /**
+     * The part of this comic's full archive that is complete, if it has been completed at its current source.
+     */
+    public synchronized Optional<ArchiveState> completedArchive(Comic comic) {
+        return Optional.ofNullable(load().getComics().get(key(comic)))
+                .filter(c -> Objects.equals(comic.getSource(), c.getSource()))
+                .map(ComicState::getArchive);
+    }
+
+    /**
+     * True when the source refused so much today that it should be asked for nothing more.
+     */
+    public synchronized boolean isStoppedToday(String source) {
+        return Optional.ofNullable(load().getSources().get(source)).filter(src -> today().equals(src.getStoppedOn())).isPresent();
+    }
+
+    /**
+     * Asks a source for nothing more until tomorrow.
+     */
+    public synchronized void stopForToday(String source) {
+        load().getSources().computeIfAbsent(source, _ -> new SourceState()).setStoppedOn(today());
+        dirty = true;
+        log.warn("Backfill leaves source {} alone for the rest of today", source);
     }
 
     /**
@@ -132,19 +173,21 @@ public class BackfillStateService {
     }
 
     /**
-     * Records a strip the source didn't have ({@link #OUTCOME_UNAVAILABLE}) or served as another date's image ({@link #OUTCOME_DUPLICATE}), and learns a
-     * horizon when enough of them line up.
+     * Records a date the source didn't have, or served as another date's image.
      */
-    public synchronized void recordUnavailable(Comic comic, LocalDate date, String outcome) {
-        ComicState c = comicState(comic);
-        Failure failure = c.getFailures().computeIfAbsent(date.toString(), k -> new Failure());
-        count(failure, outcome);
-        if (failure.getCount() == config.getGiveUpAfter()) {
-            log.info("Backfill giving up on {} for {} after {} {} results", comic.getName(), date, failure.getCount(), outcome);
-        }
+    public synchronized void recordFailure(Comic comic, LocalDate date, BackfillOutcome outcome) {
+        countFailure(new DateBackfillTask(comic, date), outcome);
+    }
+
+    /**
+     * Records a failed date as {@link #recordFailure} does, and learns a horizon when enough of them line up.
+     */
+    public synchronized void recordUnavailable(Comic comic, LocalDate date, BackfillOutcome outcome) {
+        Failure failure = countFailure(new DateBackfillTask(comic, date), outcome);
 
         // Count each date once towards a horizon, so one date failing on several runs isn't mistaken for a wall
         if (failure.getCount() == 1 && isOlderThanRecentWindow(comic, date)) {
+            ComicState c = comicState(comic);
             if (c.getConsecutiveOldFailures() == 0 || c.getConsecutiveOldFailuresNewest() == null || date.isAfter(c.getConsecutiveOldFailuresNewest())) {
                 c.setConsecutiveOldFailuresNewest(date);
             }
@@ -153,22 +196,44 @@ public class BackfillStateService {
                 setComicHorizon(comic, c, c.getConsecutiveOldFailuresNewest());
             }
         }
+    }
+
+    /**
+     * Records a numbered strip that couldn't be saved. An error may pass, so only the first of a day counts.
+     */
+    public synchronized void recordStripFailure(Comic comic, int stripNumber, BackfillOutcome outcome) {
+        countFailure(new StripBackfillTask(comic, stripNumber), outcome);
+    }
+
+    /**
+     * Records a strip that couldn't be saved while its comic's full archive was fetched. It never expires. Failures from other backfills don't count
+     * towards giving it up.
+     */
+    public synchronized void recordArchiveFailure(BackfillTask task, BackfillOutcome outcome) {
+        Map<String, Failure> failures = failures(comicState(task.comic()), task);
+        if (!failures.computeIfAbsent(position(task), _ -> new Failure()).isArchive()) {
+            failures.put(position(task), Failure.builder().archive(true).build());
+        }
+        countFailure(task, outcome);
+    }
+
+    /**
+     * Records that every strip of a comic's full archive, from {@code start} to {@code through}, is stored or given up.
+     */
+    public synchronized void recordArchiveComplete(Comic comic, String start, String through) {
+        ComicState c = comicState(comic);
+        if (c.getArchive() == null) {
+            log.info("The archive of {} is complete, from {} to {}", comic.getName(), start, through);
+        }
+        c.setArchive(new ArchiveState(Optional.ofNullable(c.getArchive()).map(ArchiveState::getCompletedAt).orElseGet(this::now), start, through));
         dirty = true;
     }
 
     /**
-     * Records a numbered strip that couldn't be saved: {@link #OUTCOME_UNAVAILABLE}, {@link #OUTCOME_DUPLICATE} or {@link #OUTCOME_ERROR}. An error may
-     * pass, so only the first of a day counts.
+     * Forgets that a comic's full archive was complete, so all of it is looked at again.
      */
-    public synchronized void recordStripFailure(Comic comic, int stripNumber, String outcome) {
-        Failure failure = comicState(comic).getStripFailures().computeIfAbsent(String.valueOf(stripNumber), k -> new Failure());
-        if (OUTCOME_ERROR.equals(outcome) && isFromToday(failure.getLastAttempt())) {
-            return;
-        }
-        count(failure, outcome);
-        if (failure.getCount() == config.getGiveUpAfter()) {
-            log.info("Backfill giving up on {} strip #{} after {} failures, the last {}", comic.getName(), stripNumber, failure.getCount(), outcome);
-        }
+    public synchronized void reopenArchive(Comic comic) {
+        comicState(comic).setArchive(null);
         dirty = true;
     }
 
@@ -227,18 +292,26 @@ public class BackfillStateService {
     }
 
     /**
-     * Forgets everything learned (given-up dates, horizons and attempt counts). Does nothing while the state file can't be read: its content would
-     * come back.
+     * Forgets what was learned: given-up dates and strips, horizons, complete archives, attempt counts and stops for the day. With a comic id only that
+     * comic's, with a source only that source's and its comics', and otherwise everything. Does nothing while the state file can't be read: its content
+     * would come back.
      */
-    public synchronized void reset() {
-        load();
+    public synchronized void reset(String sourceFilter, Integer comicId) {
+        BackfillState s = load();
         if (stateFile.isUnreadable()) {
             log.warn("Backfill state not reset: its file can't be read");
             return;
         }
-        state = new BackfillState();
+        if (comicId != null) {
+            s.getComics().remove(String.valueOf(comicId));
+        } else if (BackfillCandidates.isEverySource(sourceFilter)) {
+            state = new BackfillState();
+        } else {
+            s.getSources().keySet().removeIf(sourceFilter::equalsIgnoreCase);
+            s.getComics().values().removeIf(c -> sourceFilter.equalsIgnoreCase(c.getSource()));
+        }
         save();
-        log.info("Backfill state reset");
+        log.info("Backfill state reset (source={}, comic={})", sourceFilter, comicId);
     }
 
     /**
@@ -255,8 +328,8 @@ public class BackfillStateService {
     private void pruneExpired() {
         BackfillState s = load();
         s.getComics().values().forEach(c -> {
-            c.getStripFailures().values().removeIf(f -> isExpired(f.getLastAttempt()));
-            c.getFailures().values().removeIf(f -> isExpired(f.getLastAttempt()));
+            c.getStripFailures().values().removeIf(this::isExpired);
+            c.getFailures().values().removeIf(this::isExpired);
             if (c.getFailures().isEmpty()) {
                 // The dates behind any run of old failures have expired too
                 c.setConsecutiveOldFailures(0);
@@ -268,7 +341,7 @@ public class BackfillStateService {
             }
         });
         s.getComics().values().removeIf(c -> c.getFailures().isEmpty() && c.getStripFailures().isEmpty() && c.getHorizonDate() == null
-                && c.getConsecutiveOldFailures() == 0);
+                && c.getConsecutiveOldFailures() == 0 && c.getArchive() == null);
         s.getSources().values().forEach(src -> {
             if (src.getHorizonDays() != null && isExpired(src.getHorizonDetectedAt())) {
                 src.setHorizonDays(null);
@@ -321,21 +394,50 @@ public class BackfillStateService {
         return date.isBefore(today().minusDays(config.getRecentDaysForSource(comic.getSource()) - 1L));
     }
 
-    private void count(Failure failure, String outcome) {
-        if (isExpired(failure.getLastAttempt())) {
-            failure.setCount(0);
+    /**
+     * Counts a failure of a strip, starting over when the last one has expired. An error, or a strip that wasn't stored, may pass, so only the first of a
+     * day counts.
+     */
+    private Failure countFailure(BackfillTask task, BackfillOutcome outcome) {
+        Failure failure = failures(comicState(task.comic()), task).computeIfAbsent(position(task), _ -> new Failure());
+        boolean mayPass = !outcome.isAnswer();
+        if (mayPass && isFromToday(failure.getLastAttempt())) {
+            return failure;
         }
-        failure.setCount(failure.getCount() + 1);
-        failure.setLastOutcome(outcome);
+        failure.setCount(isExpired(failure) ? 1 : failure.getCount() + 1);
+        failure.setLastOutcome(outcome.name());
         failure.setLastAttempt(now());
+        dirty = true;
+        if (failure.getCount() == config.getGiveUpAfter()) {
+            log.info("Backfill giving up on {} {} after {} failures, the last {}", task.comic().getName(), task.target(), failure.getCount(), outcome);
+        }
+        return failure;
+    }
+
+    private static Map<String, Failure> failures(ComicState comic, BackfillTask task) {
+        return switch (task) {
+            case DateBackfillTask _ -> comic.getFailures();
+            case StripBackfillTask _ -> comic.getStripFailures();
+        };
+    }
+
+    private static String position(BackfillTask task) {
+        return switch (task) {
+            case DateBackfillTask(var _, var date) -> date.toString();
+            case StripBackfillTask(var _, var stripNumber) -> String.valueOf(stripNumber);
+        };
     }
 
     private boolean isFinal(Failure failure) {
-        return failure.getCount() >= config.getGiveUpAfter() && !isExpired(failure.getLastAttempt());
+        return failure.getCount() >= config.getGiveUpAfter() && !isExpired(failure);
     }
 
     private boolean isFromToday(OffsetDateTime at) {
         return at != null && at.atZoneSameInstant(clock.getZone()).toLocalDate().equals(today());
+    }
+
+    private boolean isExpired(Failure failure) {
+        return !failure.isArchive() && isExpired(failure.getLastAttempt());
     }
 
     private boolean isExpired(OffsetDateTime at) {
@@ -343,7 +445,9 @@ public class BackfillStateService {
     }
 
     private ComicState comicState(Comic comic) {
-        ComicState c = load().getComics().computeIfAbsent(key(comic), k -> new ComicState());
+        // What was learned at a comic's old source says nothing about its new one
+        ComicState c = load().getComics().compute(key(comic),
+                (_, known) -> known == null || known.getSource() != null && !known.getSource().equals(comic.getSource()) ? new ComicState() : known);
         c.setName(comic.getName());
         c.setSource(comic.getSource());
         return c;

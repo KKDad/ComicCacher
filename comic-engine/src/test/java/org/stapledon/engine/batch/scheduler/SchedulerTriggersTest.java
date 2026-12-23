@@ -46,6 +46,7 @@ import org.stapledon.common.service.AnalysisService;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.common.service.ValidationService;
+import org.stapledon.engine.batch.ArchiveBackfillService;
 import org.stapledon.engine.batch.BackfillStateService;
 import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.BatchJobBaseConfig;
@@ -73,6 +74,7 @@ class SchedulerTriggersTest {
 
     /** The {@code batch.<key>} of each job, and the job it switches. */
     private static final Map<String, String> JOBS = Map.of(
+            "archive-backfill", "ArchiveBackfillJob",
             "avatar-backfill", "AvatarBackfillJob",
             "comic-backfill", "ComicBackfillJob",
             "comic-download", "ComicDownloadJob",
@@ -191,7 +193,7 @@ class SchedulerTriggersTest {
 
     private static ApplicationContextRunner jobContext() {
         List<String> keys = jobKeys().toList();
-        return withMocks(new ApplicationContextRunner(), AnalysisService.class, BackfillStateService.class, BatchExecutionHistory.class,
+        return withMocks(new ApplicationContextRunner(), AnalysisService.class, ArchiveBackfillService.class, BackfillStateService.class, BatchExecutionHistory.class,
                 BatchJobLogService.class, CacheProperties.class, CatalogDetailsService.class, CatalogRefreshService.class,
                 CatalogThumbnailService.class, ComicAvatarService.class, ComicBackfillService.class, ComicConfigurationService.class,
                 DevPromotionService.class, ImageMetadataRepository.class, JobOperator.class, JobRepository.class, JsonBatchExecutionTracker.class,

@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -16,6 +17,8 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -32,12 +35,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.service.ComicStorageFacade;
-import org.stapledon.engine.batch.ComicBackfillService.BackfillTask;
-import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
-import org.stapledon.engine.batch.ComicBackfillService.StripBackfillTask;
+import org.stapledon.engine.batch.BackfillTask.DateBackfillTask;
+import org.stapledon.engine.batch.BackfillTask.StripBackfillTask;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripDownloadService;
+import org.stapledon.engine.source.BackfillMode;
+import org.stapledon.engine.source.ComicSource;
+import org.stapledon.engine.source.SourceRegistry;
 import org.stapledon.engine.storage.StripNumberIndexService;
 
 @ExtendWith(MockitoExtension.class)
@@ -63,6 +68,9 @@ class ComicBackfillServiceTest {
     @Mock
     private BackfillStateService backfillState;
 
+    @Mock
+    private SourceRegistry sources;
+
     private ComicBackfillService service;
 
     private static final int MAX_CONSECUTIVE_FAILURES = 14;
@@ -72,7 +80,17 @@ class ComicBackfillServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ComicBackfillService(comicRecords, stripDownloads, storageFacade, configService, downloaderFacade, stripNumberIndexService, backfillState, Clock.systemDefaultZone());
+        service = service(Clock.systemDefaultZone());
+    }
+
+    private ComicBackfillService service(Clock clock) {
+        StoredStripMemory storedStrips = new StoredStripMemory(storageFacade, configService, clock);
+        MissingDates missingDates = new MissingDates(configService, backfillState, storedStrips, clock);
+        BackfillCandidates candidates = new BackfillCandidates(comicRecords, configService, sources, backfillState);
+        HistoryBackfillStrategy history = new HistoryBackfillStrategy(configService, backfillState, downloaderFacade, missingDates,
+                new NumberedStrips(stripDownloads, stripNumberIndexService), storedStrips);
+        WindowBackfillStrategy window = new WindowBackfillStrategy(candidates, configService, backfillState, missingDates);
+        return new ComicBackfillService(candidates, configService, backfillState, downloaderFacade, history, storedStrips, stripDownloads, window);
     }
 
     @Test
@@ -423,8 +441,7 @@ class ComicBackfillServiceTest {
         datesAreScanned();
         // 22:00 in Toronto on the 28th is already the 29th in UTC; the 29th's strip doesn't exist yet
         Clock clock = Clock.fixed(Instant.parse("2026-09-29T02:00:00Z"), ZoneId.of("America/Toronto"));
-        ComicBackfillService torontoService = new ComicBackfillService(comicRecords, stripDownloads, storageFacade, configService, downloaderFacade,
-                stripNumberIndexService, backfillState, clock);
+        ComicBackfillService torontoService = service(clock);
         Comic comic = createComic(1, "One", true);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         when(configService.getMaxPerRunForSource("test-source")).thenReturn(1);
@@ -604,18 +621,71 @@ class ComicBackfillServiceTest {
     void findMissingStrips_walksPastNumberedStripsItHasGivenUpOn() {
         sourceIsEnabled();
         when(configService.getMaxPerRunForSource("freefall")).thenReturn(DEFAULT_MAX_PER_RUN);
-        when(configService.getMaxConsecutiveFailures()).thenReturn(3);
         Comic comic = createComic(1, "Indexed", true);
         comic.setSource("freefall");
         comic.setLastStripNumber(10);
         when(comicRecords.getAllComics()).thenReturn(List.of(comic));
         when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
+        when(stripNumberIndexService.isReadable(1, "Indexed")).thenReturn(true);
         when(stripNumberIndexService.getDownloadedStripNumbers(1, "Indexed")).thenReturn(Set.of(10));
         when(backfillState.isStripGivenUp(eq(comic), anyInt())).thenAnswer(invocation -> invocation.<Integer>getArgument(1) >= 7);
 
         List<Integer> numbers = service.findMissingStrips(null, null).stream().map(task -> ((StripBackfillTask) task).stripNumber()).toList();
 
-        assertThat(numbers).containsExactly(6, 5, 4);
+        assertThat(numbers).containsExactly(6, 5, 4, 3, 2, 1);
+    }
+
+    @Test
+    void findMissingStrips_ofAWindowSourceStopAtItsWindow() {
+        sourceIsEnabled();
+        Comic comic = createComic(1, "Windowed", true);
+        comic.setSourceStartDate(LocalDate.of(1978, 6, 19));
+        sourceOf(BackfillMode.WINDOW, false);
+        when(comicRecords.getAllComics()).thenReturn(List.of(comic));
+        LocalDate today = LocalDate.now();
+        when(configService.getEarliestAllowedDate("test-source", today)).thenReturn(today.minusDays(13));
+
+        List<BackfillTask> tasks = service.findMissingStrips(null, null);
+
+        assertThat(tasks).hasSize(14).startsWith(new DateBackfillTask(comic, today)).endsWith(new DateBackfillTask(comic, today.minusDays(13)));
+        verify(backfillState, never()).horizonFloor(any());
+    }
+
+    @Test
+    void findMissingStrips_asksNothingOfASourceStoppedToday() {
+        when(configService.isSourceEnabled("test-source")).thenReturn(true);
+        when(comicRecords.getAllComics()).thenReturn(List.of(createComic(1, "Windowed", true)));
+        when(backfillState.isStoppedToday("test-source")).thenReturn(true);
+
+        assertThat(service.findMissingStrips(null, null)).isEmpty();
+        verifyNoInteractions(storageFacade);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false, 7", "true, 0"})
+    void findMissingStrips_leavesTheOlderStripsOfAFullArchiveOut(boolean indexed, int expected) {
+        sourceIsEnabled();
+        Comic comic = createComic(1, "Archived", true);
+        comic.setSourceStartDate(LocalDate.of(1995, 9, 3));
+        comic.setLastStripNumber(100);
+        sourceOf(BackfillMode.HISTORY, true);
+        when(configService.isFullArchiveForSource("test-source")).thenReturn(true);
+        when(comicRecords.getAllComics()).thenReturn(List.of(comic));
+        when(downloaderFacade.isIndexedSource("test-source")).thenReturn(indexed);
+        if (!indexed) {
+            when(configService.getRecentDaysForSource("test-source")).thenReturn(RECENT_DAYS);
+        }
+
+        assertThat(service.findMissingStrips(null, null)).hasSize(expected);
+    }
+
+    private void sourceOf(BackfillMode mode, boolean archiveAvailable) {
+        ComicSource source = mock(ComicSource.class);
+        when(source.archiveAvailable()).thenReturn(archiveAvailable);
+        if (!archiveAvailable) {
+            when(source.backfillMode()).thenReturn(mode);
+        }
+        when(sources.find("test-source")).thenReturn(Optional.of(source));
     }
 
     private void sourceIsEnabled() {

@@ -57,6 +57,7 @@ function ExecutionError({ description }: { description: string }) {
 }
 
 const JOB_LABELS: Record<string, string> = {
+  ArchiveBackfillJob: 'Archive Backfill',
   ComicDownloadJob: 'Comic Download',
   ComicBackfillJob: 'Comic Backfill',
   ImageMetadataBackfillJob: 'Image Metadata',

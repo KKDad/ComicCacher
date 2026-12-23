@@ -38,9 +38,8 @@ import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.SaveResult;
-import org.stapledon.engine.batch.ComicBackfillService.BackfillTask;
-import org.stapledon.engine.batch.ComicBackfillService.DateBackfillTask;
-import org.stapledon.engine.batch.ComicBackfillService.StripBackfillTask;
+import org.stapledon.engine.batch.BackfillTask.DateBackfillTask;
+import org.stapledon.engine.batch.BackfillTask.StripBackfillTask;
 import org.stapledon.engine.batch.config.ComicBackfillJobConfig;
 import org.stapledon.engine.management.StripDownloadService;
 
@@ -69,7 +68,7 @@ class ComicBackfillJobConfigTest {
 
     @BeforeEach
     void setUp() {
-        config = new ComicBackfillJobConfig(stripDownloads, backfillService, backfillState);
+        config = new ComicBackfillJobConfig(backfillService, backfillState);
         setField(config, "chunkSize", 10);
         setField(config, "delayBetweenComics", 0L); // No delay for tests
     }
@@ -136,7 +135,7 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(any(Comic.class), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(result));
 
-        ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
+        ItemProcessor<BackfillTask, ComicDownloadResult> processor = processor();
 
         ComicDownloadResult processedResult = processor.process(task);
 
@@ -155,7 +154,7 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(any(Comic.class), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.empty());
 
-        ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
+        ItemProcessor<BackfillTask, ComicDownloadResult> processor = processor();
 
         ComicDownloadResult result = processor.process(task);
 
@@ -170,7 +169,7 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(any(Comic.class), any(LocalDate.class), anyBoolean()))
                 .thenThrow(new RuntimeException("Test exception"));
 
-        ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
+        ItemProcessor<BackfillTask, ComicDownloadResult> processor = processor();
 
         ComicDownloadResult result = processor.process(task);
 
@@ -219,7 +218,7 @@ class ComicBackfillJobConfigTest {
         ComicDownloadResult rateLimited = ComicDownloadResult.failure(request(freefall, LocalDate.of(2025, 1, 1)), "429", FailureKind.RATE_LIMITED);
         when(stripDownloads.downloadStripByNumber(freefall, 100)).thenReturn(Optional.of(rateLimited));
 
-        ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
+        ItemProcessor<BackfillTask, ComicDownloadResult> processor = processor();
 
         assertThat(processor.process(new StripBackfillTask(freefall, 100)).isRateLimited()).isTrue();
         assertThat(processor.process(new StripBackfillTask(freefall, 99))).isNull();
@@ -228,12 +227,12 @@ class ComicBackfillJobConfigTest {
 
     @ParameterizedTest
     @CsvSource({"UNAVAILABLE, UNAVAILABLE", "ERROR, ERROR"})
-    void backfillTaskProcessor_recordsAFailedStrip(FailureKind kind, String outcome) throws Exception {
+    void backfillTaskProcessor_recordsAFailedStrip(FailureKind kind, BackfillOutcome outcome) throws Exception {
         Comic comic = createComic(1, "Freefall");
         when(stripDownloads.downloadStripByNumber(comic, 42))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, LocalDate.of(2025, 1, 1)), "failed", kind)));
 
-        config.backfillTaskProcessor().process(new StripBackfillTask(comic, 42));
+        processor().process(new StripBackfillTask(comic, 42));
 
         verify(backfillState).recordStripFailure(comic, 42, outcome);
     }
@@ -245,7 +244,7 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripByNumber(comic, 42))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, LocalDate.of(2025, 1, 1)), "refused", kind)));
 
-        config.backfillTaskProcessor().process(new StripBackfillTask(comic, 42));
+        processor().process(new StripBackfillTask(comic, 42));
 
         verify(backfillState, never()).recordStripFailure(any(), anyInt(), any());
     }
@@ -258,10 +257,10 @@ class ComicBackfillJobConfigTest {
                 .saveOutcome(saveOutcome).build();
         when(stripDownloads.downloadStripByNumber(comic, 42)).thenReturn(Optional.of(result));
 
-        config.backfillTaskProcessor().process(new StripBackfillTask(comic, 42));
+        processor().process(new StripBackfillTask(comic, 42));
 
         boolean duplicate = saveOutcome == SaveResult.Outcome.DUPLICATE_SKIPPED;
-        verify(backfillState, times(duplicate ? 1 : 0)).recordStripFailure(comic, 42, BackfillStateService.OUTCOME_DUPLICATE);
+        verify(backfillState, times(duplicate ? 1 : 0)).recordStripFailure(comic, 42, BackfillOutcome.DUPLICATE);
         verify(backfillState, times(duplicate ? 0 : 1)).recordStripSuccess(comic, 42);
     }
 
@@ -270,7 +269,7 @@ class ComicBackfillJobConfigTest {
         Comic comic = createComic(1, "Freefall");
         when(stripDownloads.downloadStripByNumber(comic, 42)).thenThrow(new IllegalStateException("boom"));
 
-        ComicDownloadResult result = config.backfillTaskProcessor().process(new StripBackfillTask(comic, 42));
+        ComicDownloadResult result = processor().process(new StripBackfillTask(comic, 42));
 
         assertThat(result).isNotNull();
         assertThat(result.isSuccessful()).isFalse();
@@ -288,20 +287,12 @@ class ComicBackfillJobConfigTest {
     }
 
     @Test
-    void parseComicId_ignoresBlankAndNonNumbers() {
-        assertThat(ComicBackfillJobConfig.parseComicId(null)).isNull();
-        assertThat(ComicBackfillJobConfig.parseComicId(" ")).isNull();
-        assertThat(ComicBackfillJobConfig.parseComicId("seven")).isNull();
-        assertThat(ComicBackfillJobConfig.parseComicId("12")).isEqualTo(12);
-    }
-
-    @Test
     void backfillTaskReader_resetStateClearsLearnedState() throws Exception {
-        when(backfillService.findMissingStrips(null, null)).thenReturn(List.of());
+        when(backfillService.findMissingStrips("gocomics", 7)).thenReturn(List.of());
 
-        config.backfillTaskReader(null, null, "true");
+        config.backfillTaskReader("gocomics", "7", "true");
 
-        verify(backfillState).reset();
+        verify(backfillState).reset("gocomics", 7);
     }
 
     @Test
@@ -317,7 +308,7 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(eq(other), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.success(request(other, date), new byte[0])));
 
-        ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
+        ItemProcessor<BackfillTask, ComicDownloadResult> processor = processor();
 
         assertThat(processor.process(new DateBackfillTask(first, date)).isRateLimited()).isTrue();
         assertThat(processor.process(new DateBackfillTask(second, date))).isNull();
@@ -341,7 +332,7 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(eq(other), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.success(request(other, date), new byte[0])));
 
-        ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
+        ItemProcessor<BackfillTask, ComicDownloadResult> processor = processor();
 
         for (Comic comic : blocked) {
             assertThat(processor.process(new DateBackfillTask(comic, date)).isBlocked()).isTrue();
@@ -363,7 +354,7 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(eq(fine), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.success(request(fine, date), new byte[0])));
 
-        ItemProcessor<BackfillTask, ComicDownloadResult> processor = config.backfillTaskProcessor();
+        ItemProcessor<BackfillTask, ComicDownloadResult> processor = processor();
         processor.process(new DateBackfillTask(blocked, date));
         processor.process(new DateBackfillTask(blocked, date.plusDays(1)));
         processor.process(new DateBackfillTask(fine, date));
@@ -380,8 +371,8 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(eq(comic), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, date), "429", FailureKind.RATE_LIMITED)));
 
-        config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
-        config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
+        processor().process(new DateBackfillTask(comic, date));
+        processor().process(new DateBackfillTask(comic, date));
 
         verify(stripDownloads, times(2)).downloadStripForDate(eq(comic), any(LocalDate.class), anyBoolean());
     }
@@ -393,9 +384,9 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(any(Comic.class), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, date), "empty", FailureKind.UNAVAILABLE)));
 
-        config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
+        processor().process(new DateBackfillTask(comic, date));
 
-        verify(backfillState).recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+        verify(backfillState).recordUnavailable(comic, date, BackfillOutcome.UNAVAILABLE);
         verify(backfillState).recordAttempt("test-source");
     }
 
@@ -407,9 +398,9 @@ class ComicBackfillJobConfigTest {
                 .saveOutcome(SaveResult.Outcome.DUPLICATE_SKIPPED).build();
         when(stripDownloads.downloadStripForDate(any(Comic.class), any(LocalDate.class), anyBoolean())).thenReturn(Optional.of(duplicate));
 
-        config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
+        processor().process(new DateBackfillTask(comic, date));
 
-        verify(backfillState).recordUnavailable(comic, date, BackfillStateService.OUTCOME_DUPLICATE);
+        verify(backfillState).recordUnavailable(comic, date, BackfillOutcome.DUPLICATE);
         verify(backfillState, never()).recordSuccess(any(), any());
     }
 
@@ -420,10 +411,19 @@ class ComicBackfillJobConfigTest {
         when(stripDownloads.downloadStripForDate(any(Comic.class), any(LocalDate.class), anyBoolean()))
                 .thenReturn(Optional.of(ComicDownloadResult.failure(request(comic, date), "timeout", FailureKind.ERROR)));
 
-        config.backfillTaskProcessor().process(new DateBackfillTask(comic, date));
+        processor().process(new DateBackfillTask(comic, date));
 
         verify(backfillState, never()).recordUnavailable(any(), any(), any());
         verify(backfillState, never()).recordSuccess(any(), any());
+    }
+
+    /**
+     * The processor of a new run, with the strategy most comics use.
+     */
+    private ItemProcessor<BackfillTask, ComicDownloadResult> processor() {
+        when(backfillService.newRun()).thenReturn(new BackfillRun(stripDownloads, backfillState, 3));
+        when(backfillService.strategyFor(any())).thenReturn(new HistoryBackfillStrategy(null, backfillState, null, null, null, null));
+        return config.backfillTaskProcessor();
     }
 
     private static ComicDownloadRequest request(Comic comic, LocalDate date) {

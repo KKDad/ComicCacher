@@ -66,6 +66,11 @@ public class BackfillSourceConfig {
     private Boolean preferColor = true;
 
     /**
+     * Whether the source's comics get every strip back to their first, when the source can serve them. Off when unset.
+     */
+    private Boolean fullArchive;
+
+    /**
      * Checks if this source is enabled for backfill.
      */
     public boolean isEnabled() {
@@ -77,5 +82,12 @@ public class BackfillSourceConfig {
      */
     public boolean isPreferColor() {
         return preferColor == null || preferColor;
+    }
+
+    /**
+     * Checks if this source's comics get their full archive.
+     */
+    public boolean isFullArchive() {
+        return Boolean.TRUE.equals(fullArchive);
     }
 }

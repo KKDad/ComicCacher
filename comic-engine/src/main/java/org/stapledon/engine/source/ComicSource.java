@@ -81,6 +81,16 @@ public interface ComicSource {
         return Optional.empty();
     }
 
+    /** How this source's comics are backfilled, unless their full archive is wanted. */
+    default BackfillMode backfillMode() {
+        return BackfillMode.HISTORY;
+    }
+
+    /** True when this source can serve a comic's strips all the way back to its first, at a pace that finishes. */
+    default boolean archiveAvailable() {
+        return false;
+    }
+
     /** True when {@code identifier} is a well-formed source identifier. */
     static boolean isValidIdentifier(String identifier) {
         return identifier != null && IDENTIFIER_PATTERN.matcher(identifier).matches();
