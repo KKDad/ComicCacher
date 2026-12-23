@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
@@ -60,7 +60,7 @@ public class FreefallDownloaderStrategy extends AbstractIndexedDownloaderStrateg
      * {@inheritDoc}
      */
     @Override
-    protected IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception {
+    protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
         String url = BASE_URL + "/default.htm";
         log.info("Fetching latest Freefall strip from {}", url);
 
@@ -74,7 +74,7 @@ public class FreefallDownloaderStrategy extends AbstractIndexedDownloaderStrateg
      * {@inheritDoc}
      */
     @Override
-    protected IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception {
+    protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
         boolean preferColor = backfillConfig.getPreferColorForSource(SOURCE_IDENTIFIER);
 
         String primaryUrl;

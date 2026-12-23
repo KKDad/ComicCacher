@@ -8,7 +8,7 @@ import { StripCard } from './strip-card';
 import { StripSkeleton } from './strip-skeleton';
 import { ReaderBar } from './reader-bar';
 import { FavoriteButton } from './favorite-button';
-import { Lightbox } from '@/components/grid-reader/lightbox';
+import { Lightbox } from '@/components/daily-reader/lightbox';
 import { useStripLightbox } from '@/hooks/use-strip-lightbox';
 import { useStripScroller } from '@/hooks/use-strip-scroller';
 import { useGoBack } from '@/lib/navigation-history';

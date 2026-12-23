@@ -8,8 +8,10 @@ import org.springframework.stereotype.Component;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -20,6 +22,7 @@ import org.stapledon.common.config.CacheLayout;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicSaveData;
+import org.stapledon.common.dto.FolderMoveResult;
 import org.stapledon.common.dto.DuplicateValidationResult;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.ImageMetadata;
@@ -60,7 +63,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     private final StripNumberIndexService stripNumberIndexService;
 
     @Override
-    public SaveResult saveComicStripWithResult(@lombok.NonNull ComicIdentifier comic,
+    public SaveResult saveStrip(@lombok.NonNull ComicIdentifier comic,
                                                @lombok.NonNull LocalDate date,
                                                @lombok.NonNull ComicSaveData data) {
 
@@ -200,10 +203,10 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     }
 
     @Override
-    public Optional<ImageDto> getComicStrip(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
+    public Optional<ImageDto> getStrip(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
 
         // Check if the image exists in cache
-        if (!comicStripExists(comic, date)) {
+        if (!stripExists(comic, date)) {
             return Optional.empty();
         }
 
@@ -230,7 +233,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     }
 
     @Override
-    public Optional<ImageDto> getComicStripInfo(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
+    public Optional<ImageDto> getStripInfo(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
         File file = stripFile(comic, date);
 
         long start = System.nanoTime();
@@ -304,24 +307,24 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     }
 
     @Override
-    public Optional<LocalDate> getNextDateWithComic(@lombok.NonNull ComicIdentifier comic,
+    public Optional<LocalDate> getNextStripDate(@lombok.NonNull ComicIdentifier comic,
                                                      @lombok.NonNull LocalDate fromDate) {
         return comicIndexService.getNextDate(comic.getId(), comic.getName(), fromDate);
     }
 
     @Override
-    public Optional<LocalDate> getPreviousDateWithComic(@lombok.NonNull ComicIdentifier comic,
+    public Optional<LocalDate> getPreviousStripDate(@lombok.NonNull ComicIdentifier comic,
                                                          @lombok.NonNull LocalDate fromDate) {
         return comicIndexService.getPreviousDate(comic.getId(), comic.getName(), fromDate);
     }
 
     @Override
-    public Optional<LocalDate> getNewestDateWithComic(@lombok.NonNull ComicIdentifier comic) {
+    public Optional<LocalDate> getNewestStripDate(@lombok.NonNull ComicIdentifier comic) {
         return comicIndexService.getNewestDate(comic.getId(), comic.getName());
     }
 
     @Override
-    public Optional<LocalDate> getOldestDateWithComic(@lombok.NonNull ComicIdentifier comic) {
+    public Optional<LocalDate> getOldestStripDate(@lombok.NonNull ComicIdentifier comic) {
         return comicIndexService.getOldestDate(comic.getId(), comic.getName());
     }
 
@@ -331,7 +334,7 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
     }
 
     @Override
-    public boolean comicStripExists(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
+    public boolean stripExists(@lombok.NonNull ComicIdentifier comic, @lombok.NonNull LocalDate date) {
 
         String yearPath = date.format(DateTimeFormatter.ofPattern("yyyy"));
         String filename = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
@@ -368,6 +371,37 @@ public class FileSystemComicStorageFacade implements ComicStorageFacade {
         stripNumberIndexService.invalidateCache(comic.getId());
         duplicateHashCacheService.invalidateCache(comic.getId());
         return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public FolderMoveResult moveComicFolder(@lombok.NonNull ComicIdentifier from, @lombok.NonNull ComicIdentifier to) {
+        Path source = getCacheRoot().resolve(from.getDirectoryName());
+        Path target = getCacheRoot().resolve(to.getDirectoryName());
+        FolderMoveResult result = FolderMoveResult.NO_FOLDER;
+        try {
+            // Not Files.isDirectory: a folder that can't be looked at must not pass for a missing one
+            if (Files.readAttributes(source, BasicFileAttributes.class).isDirectory()) {
+                // The same file when only the capitals differ on a file system that ignores them
+                if (Files.exists(target) && !Files.isSameFile(source, target)) {
+                    return FolderMoveResult.TARGET_TAKEN;
+                }
+                Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
+                log.info("Moved the folder of renamed comic {} from {} to {}", to.getName(), source, target);
+                result = FolderMoveResult.MOVED;
+            }
+        } catch (NoSuchFileException _) {
+            log.debug("No folder {} to move for {}", source, to.getName());
+        } catch (IOException e) {
+            log.error("Failed to move the folder of {} from {} to {}", from.getName(), source, target, e);
+            return FolderMoveResult.FAILED;
+        }
+        comicIndexService.invalidateCache(from.getId());
+        stripNumberIndexService.invalidateCache(from.getId());
+        duplicateHashCacheService.invalidateCache(from.getId());
+        return result;
     }
 
     private boolean deleteDirectory(File directory) {

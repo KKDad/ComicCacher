@@ -16,8 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ComicStorageFacade;
@@ -37,7 +37,7 @@ class ComicAvatarServiceTest {
 
     private ComicRecordService comics;
     private ComicAvatarService service;
-    private ComicItem testComic;
+    private Comic testComic;
 
     @BeforeEach
     void setUp() {
@@ -66,7 +66,7 @@ class ComicAvatarServiceTest {
 
     @Test
     void fetchAvatarSavesItAndMarksItAvailable() {
-        ComicItem noAvatar = testComic.toBuilder().avatarAvailable(false).build();
+        Comic noAvatar = testComic.toBuilder().avatarAvailable(false).build();
         comics.updateComic(1, _ -> noAvatar);
         byte[] avatar = {1, 2, 3};
         when(downloaderFacade.downloadAvatar(1, "Test Comic", "gocomics", "testcomic")).thenReturn(Optional.of(avatar));
@@ -93,7 +93,7 @@ class ComicAvatarServiceTest {
 
         assertThat(service.fetchAvatar(1)).isFalse();
 
-        ComicItem saved = comics.getComic(1).orElseThrow();
+        Comic saved = comics.getComic(1).orElseThrow();
         assertThat(saved.isAvatarAvailable()).isFalse();
         assertThat(saved.getAuthor()).isEqualTo("Edited");
     }

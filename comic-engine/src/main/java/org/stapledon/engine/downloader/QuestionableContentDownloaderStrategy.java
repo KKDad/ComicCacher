@@ -15,7 +15,7 @@ import java.time.ZoneId;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
@@ -53,7 +53,7 @@ public class QuestionableContentDownloaderStrategy extends AbstractIndexedDownlo
      * {@inheritDoc}
      */
     @Override
-    protected IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception {
+    protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
         return fetchStripFromPage(BASE_URL + "/");
     }
 
@@ -61,7 +61,7 @@ public class QuestionableContentDownloaderStrategy extends AbstractIndexedDownlo
      * {@inheritDoc}
      */
     @Override
-    protected IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception {
+    protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
         return fetchStripFromPage(BASE_URL + "/view.php?comic=" + stripNumber);
     }
 

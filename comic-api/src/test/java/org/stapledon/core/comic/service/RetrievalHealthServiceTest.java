@@ -13,8 +13,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.FirstFailure;
@@ -62,7 +62,7 @@ class RetrievalHealthServiceTest {
     @Mock
     private StripRetryService stripRetryService;
 
-    private final List<ComicItem> comics = new ArrayList<>();
+    private final List<Comic> comics = new ArrayList<>();
     private final List<ComicRetrievalRecord> records = new ArrayList<>();
     private final Map<Integer, List<LocalDate>> dates = new HashMap<>();
     private BatchExecutionSummary lastRun;
@@ -72,7 +72,7 @@ class RetrievalHealthServiceTest {
     @BeforeEach
     void setUp() {
         service = new RetrievalHealthService(comicRecords, storageFacade, retrievalStatusService, monitoringService,
-                downloaderFacade, stripRetryService, CLOCK, 30);
+                downloaderFacade, stripRetryService, CLOCK, 30, 3, 14);
         lastRun = run(TODAY, true);
         when(comicRecords.getAllComics()).thenAnswer(i -> comics);
         when(retrievalStatusService.getRetrievalRecords(any(), any(), any(), any(), anyInt())).thenAnswer(i -> records);
@@ -144,6 +144,53 @@ class RetrievalHealthServiceTest {
         assertThat(health.stale()).isFalse();
     }
 
+    @ParameterizedTest
+    @CsvSource(textBlock = """
+            # newest strip's age in days, publication day, reported
+            0, , false
+            3, , false
+            4, , true
+            # Weekly on Mondays, today a Thursday: the newest is Monday the 28th, so Monday the 5th has been due 3 days
+            10, MONDAY, true
+            3, MONDAY, false
+            """)
+    void datedComicIsReportedOnceAStripHasBeenDueLongEnough(int age, DayOfWeek day, boolean reported) {
+        comic(1, "Dated", "gocomics", day != null ? List.of(day) : null);
+        dates.put(1, List.of(TODAY.minusDays(age)));
+
+        assertThat(only(service.getHealth(7, 20)).noNewStrips()).isEqualTo(reported);
+    }
+
+    @Test
+    void datedComicWithNoStripAtAllIsReported() {
+        comic(1, "New", "gocomics", null);
+
+        assertThat(only(service.getHealth(7, 20)).noNewStrips()).isTrue();
+    }
+
+    @Test
+    void heldBackStripsAreNotDueYet() {
+        when(downloaderFacade.releaseDelayDays("ctrlaltdel")).thenReturn(30);
+        comic(1, "Early access", "ctrlaltdel", null);
+        dates.put(1, List.of(TODAY.minusDays(32)));
+
+        ComicRetrievalHealth health = only(service.getHealth(7, 20));
+
+        assertThat(health.stale()).isTrue();
+        assertThat(health.noNewStrips()).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"13, false, false", "14, false, true", "4000, true, false"})
+    void numberedComicIsReportedByTheAgeOfItsNewestStrip(int age, boolean ended, boolean reported) {
+        when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
+        when(downloaderFacade.hasRunEnded("freefall")).thenReturn(ended);
+        comic(1, "Numbered", "freefall", null);
+        dates.put(1, List.of(TODAY.minusDays(age)));
+
+        assertThat(only(service.getHealth(7, 20)).noNewStrips()).isEqualTo(reported);
+    }
+
     @Test
     void successRecordWithNothingOnDiskIsMissing() {
         comic(1, "Daily", "gocomics", null);
@@ -208,6 +255,7 @@ class RetrievalHealthServiceTest {
         assertThat(health.days()).extracting(RetrievalDay::outcome).containsOnly(DayOutcome.OFF_DAY);
         assertThat(health.expectedLatest()).isNull();
         assertThat(health.stale()).isFalse();
+        assertThat(health.noNewStrips()).isFalse();
     }
 
     @Test
@@ -340,8 +388,8 @@ class RetrievalHealthServiceTest {
         assertThat(health.days()).filteredOn(RetrievalDay::retryPending).extracting(RetrievalDay::date).containsExactly(TODAY.minusDays(2));
     }
 
-    private ComicItem comic(int id, String name, String source, List<DayOfWeek> publicationDays) {
-        ComicItem comic = ComicItem.builder().id(id).name(name).source(source).publicationDays(publicationDays).build();
+    private Comic comic(int id, String name, String source, List<DayOfWeek> publicationDays) {
+        Comic comic = Comic.builder().id(id).name(name).source(source).publicationDays(publicationDays).build();
         comics.add(comic);
         return comic;
     }

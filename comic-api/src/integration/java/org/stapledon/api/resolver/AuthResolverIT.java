@@ -58,7 +58,7 @@ class AuthResolverIT extends AbstractHttpGraphQlIntegrationTest {
             }
             """;
 
-    private static final String TEST_PASSWORD = "password123";
+    private static final String TEST_PASSWORD = "Password123";
 
     @Test
     void validateToken_withoutAuthentication_returnsFalse() {
@@ -69,6 +69,20 @@ class AuthResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .path("validateToken")
                 .entity(Boolean.class)
                 .isEqualTo(false);
+    }
+
+    @Test
+    void register_withAWeakPassword_saysWhatIsWrong() {
+        String username = generateUsername("weak");
+        var input = new AuthResolver.RegisterInput(username, "password", username + "@test.com", "Test User");
+
+        getGraphQlTester()
+                .document(MUTATION_REGISTER)
+                .variable("input", input)
+                .execute()
+                .errors()
+                .satisfy(errors -> assertThat(errors).first()
+                        .satisfies(error -> assertThat(error.getMessage()).startsWith("Password must be")));
     }
 
     @Test
@@ -188,7 +202,7 @@ class AuthResolverIT extends AbstractHttpGraphQlIntegrationTest {
     }
 
     private GraphQlTester.Request<?> resetPassword(String token) {
-        return getGraphQlTester().document(MUTATION_RESET_PASSWORD).variable("token", token).variable("newPassword", "another_password");
+        return getGraphQlTester().document(MUTATION_RESET_PASSWORD).variable("token", token).variable("newPassword", "Another_password1");
     }
 
     private HttpGraphQlTester as(String token) {

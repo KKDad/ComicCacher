@@ -64,7 +64,7 @@ class PennyArcadeDownloaderStrategyTest {
         strategy.html = ogImage(STRIP_IMAGE);
         when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.JPEG, 1050, 438, IMAGE.length));
 
-        ComicDownloadResult result = strategy.downloadComic(request(date));
+        ComicDownloadResult result = strategy.downloadStrip(request(date));
 
         assertThat(result.isSuccessful()).isTrue();
         assertThat(result.getImageData()).isEqualTo(IMAGE);
@@ -79,7 +79,7 @@ class PennyArcadeDownloaderStrategyTest {
     void reportsAPageWithoutAStripImageAsUnavailable(String html) {
         strategy.html = html;
 
-        ComicDownloadResult result = strategy.downloadComic(request(DATE));
+        ComicDownloadResult result = strategy.downloadStrip(request(DATE));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(strategy.urls).containsExactly("https://www.penny-arcade.com/comic/2026/12/21");
@@ -90,7 +90,7 @@ class PennyArcadeDownloaderStrategyTest {
         strategy.html = ogImage(STRIP_IMAGE);
         strategy.location = "https://www.penny-arcade.com/comic/2026/12/18/latest";
 
-        ComicDownloadResult result = strategy.downloadComic(request(DATE));
+        ComicDownloadResult result = strategy.downloadStrip(request(DATE));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(strategy.urls).containsExactly("https://www.penny-arcade.com/comic/2026/12/21");
@@ -100,7 +100,7 @@ class PennyArcadeDownloaderStrategyTest {
     void reportsADateWithNoStripAsUnavailable() {
         strategy.missing = true;
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 12, 22)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 12, 22)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(result.getHttpStatus()).isEqualTo(404);

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Lightbox } from './lightbox';
-import type { GridComic } from '@/hooks/use-grid-reader';
+import type { DailyComic } from '@/hooks/use-daily-reader';
 import { usePinchZoom } from '@/hooks/use-pinch-zoom';
 import { imageSrc } from '@/test/test-utils';
 
@@ -16,7 +16,7 @@ const defaultZoomState: ReturnType<typeof usePinchZoom> = {
   resetZoom: mockResetZoom,
 };
 
-const mockComics: GridComic[] = [
+const mockComics: DailyComic[] = [
   {
     id: 1, name: 'Garfield', avatarUrl: null, oldest: null, newest: null,
     strip: { date: '2026-03-29', available: true, imageUrl: '/strip/1.png', width: 900, height: 300, transcript: null, altText: null },

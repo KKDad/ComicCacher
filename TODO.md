@@ -35,34 +35,6 @@
 - First step: try it on a sample of comics and check the per-strip cost and the transcript quality. Design the job only if both are good
 - Priority: High
 
-## Add a Content-Security-Policy
-
-- `next.config.ts` sends no `Content-Security-Policy`. Add one following Next's Content Security Policy guide. The inline theme script needs a nonce (set in the existing `proxy.ts`, whose matcher already covers every page) or a hash
-- Priority: Low
-
-## Download Failure Notifications
-
-- Alert when a comic hasn't had a new strip on disk for N days
-- Base it on the files, not the retrieval status: the Mother Goose & Grimm bug went unnoticed for eight months because the status said `SUCCESS`
-- Could be webhook, email, or in-app notification
-- Priority: Low
-
-## Rename `GetMe` and review class and function names
-
-- `GetMe` (`comic-hub/src/graphql/operations/auth.graphql`) is a bad name: it doesn't say what it returns. Rename it to say so, e.g. `GetCurrentUser`, then run codegen. Its only caller is `getSession()` in `comic-hub/src/lib/auth/session.ts`
-- Decide whether the API's `me` query it calls should be renamed too. That changes the schema, so the API and UI have to deploy in a compatible order
-- Then review the other class and function names in every module, backend and frontend. Look for names that are vague, misleading, or inconsistent with their siblings
-- List the proposed renames and agree on them first, then make them in small PRs, one module at a time
-- Renames must not change persisted JSON field names, Spring Batch job names or config property keys without a migration
-- Priority: Low
-
-## Renaming a comic hides its strips
-
-- A comic's folder is named after it, so a renamed comic looks in a new, empty folder. Its strips stay in the old one, and renaming it back brings them back
-- Either move the folder as part of the rename, with downloads of that comic held off while it moves, or store the folder name on the comic so a rename never affects it. The second needs no move, but existing comics need the field filled in
-- Until then, don't rename a comic that has strips
-- Priority: Medium
-
 ## Remove a deleted comic from everyone's favorites and reading positions
 
 - Deleting a comic leaves its id in `preferences.json`. A new comic gets the highest id plus one, so after the newest comic is deleted, the next one added takes its id and its place in people's favorites
@@ -74,30 +46,6 @@
 - "Keep me signed in" lasts 24 hours without a visit, not the 7 days of its cookie, because `jwt.refresh-expiration` is 24 hours. Decide which is right and set both to it
 - Registering a username that's taken shows a general error. Say that it's taken
 - Priority: Low
-
-## Bugs found testing 2.7.3 on dev
-
-All of these were in 2.7.2 too.
-
-- **The API doesn't check a new account's details.** Only the sign-up form has rules for the username, password and email, so a direct `register` call can skip them. Check them in the API as well, and see whether `updateProfile`, `updatePassword` and `resetPassword` need the same
-  - Priority: Medium
-- **Favorites and reading positions accept a comic that doesn't exist.** `addFavorite` and `updateLastRead` save any id (`PreferenceConfigWriter`). Return `COMIC_NOT_FOUND` instead, also for a hidden comic the user can't see. Related to "Remove a deleted comic from everyone's favorites and reading positions"
-  - Priority: Medium
-- **A comic with no strips adds errors to every comic list.** `firstStrip` and `lastStrip` return a strip without a date, which the schema doesn't allow, so GraphQL reports an error for each one. The list still loads. Return null for both when there is no strip (`ComicResolver.toComicStrip`). On dev it's Bloom County Continues
-  - Priority: Low
-- **A password reset logs an error when mail isn't set up.** `spring.mail.host` is present but empty, so Spring still creates a mail sender. `GmailMailService` then tries to send and logs an ERROR with a stack trace, instead of its "Mail not configured" warning
-  - Priority: Low
-- **A bad date or id in an image address logs a stack trace.** It's expected bad input, so it should be one WARN line. `GlobalExceptionHandler.handleTypeMismatchException` passes the exception to the logger
-  - Priority: Low
-- **The comic page's browser title lacks "· Comics Hub".** The `Library` title in `comics/layout.tsx` stops the site's title template from reaching the pages below it. An unknown comic's page is also titled "Library"
-  - Priority: Low
-- **The Retrieval Status search can lose letters.** The box shows the search text from the page address, which updates a moment after each key. Letters arriving with no gap were lost ("zits" became "s"), but typing at 60 ms a key or slower was fine. Keep the text in the component and copy it to the address
-  - Priority: Low
-
-**To check, may not be a bug**
-
-- **GoComics may only offer about the last month of strips.** On dev, all five strips aged 32 days or more were unavailable, while strips up to 12 days old downloaded. Backfill looks 730 days back (`batch.comic-backfill.sources.gocomics.max-days-back`), so it may spend its runs on strips it can't get. Find the real limit, then lower the setting if it holds
-  - Priority: Low
 
 ## Merge the pass-through user and preference classes
 

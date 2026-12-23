@@ -9,7 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.stapledon.api.dto.metrics.ComicAccessMetricView;
 import org.stapledon.api.dto.metrics.ComicStorageMetricView;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.metrics.dto.CombinedMetricsData;
 import org.stapledon.metrics.dto.CombinedMetricsData.ComicCombinedMetrics;
@@ -31,8 +31,8 @@ class CombinedMetricsTypeResolverTest {
     void setUp() {
         ComicRecordService comicRecords = mock(ComicRecordService.class);
         when(comicRecords.getAllComics()).thenReturn(List.of(
-                ComicItem.builder().id(7).name("Mother Goose & Grimm").source("gocomics").build(),
-                ComicItem.builder().id(9).name("Garfield").source("comicskingdom").build()));
+                Comic.builder().id(7).name("Mother Goose & Grimm").source("gocomics").build(),
+                Comic.builder().id(9).name("Garfield").source("comicskingdom").build()));
         resolver = new CombinedMetricsTypeResolver(comicRecords);
 
         Map<String, ComicCombinedMetrics> perComic = new LinkedHashMap<>();

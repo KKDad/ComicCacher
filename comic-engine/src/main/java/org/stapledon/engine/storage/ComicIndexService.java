@@ -53,11 +53,15 @@ public class ComicIndexService {
     private final CacheProperties cacheProperties;
     private final Clock clock;
 
+    // Keyed by folder as well as id: whatever still asks under a renamed comic's old name then can't leave an empty index for the new one
+    private record IndexKey(int comicId, String directory) {
+    }
+
     // In-memory cache of the indexes to avoid repeated disk reads.
-    private final Map<Integer, ComicDateIndex> indexCache = new ConcurrentHashMap<>();
+    private final Map<IndexKey, ComicDateIndex> indexCache = new ConcurrentHashMap<>();
 
     /** Marker for comics that have been verified as legitimately empty. */
-    private final Set<Integer> verifiedEmptyComics = ConcurrentHashMap.newKeySet();
+    private final Set<IndexKey> verifiedEmptyComics = ConcurrentHashMap.newKeySet();
 
     /** Comics whose images couldn't be scanned, so a long outage logs one error for each. */
     private final Set<Integer> failedScans = ConcurrentHashMap.newKeySet();
@@ -73,6 +77,10 @@ public class ComicIndexService {
      */
     private String sanitizeComicName(String comicName, int comicId) {
         return new ComicIdentifier(comicId, comicName).getDirectoryName();
+    }
+
+    private IndexKey keyOf(int comicId, String comicName) {
+        return new IndexKey(comicId, sanitizeComicName(comicName, comicId));
     }
 
     /**
@@ -173,10 +181,10 @@ public class ComicIndexService {
                 }
 
                 // Only once it is saved: when this fails, the caller deletes the image
-                indexCache.put(comicId, updated);
+                indexCache.put(keyOf(comicId, comicName), updated);
 
                 // Clear verified empty marker since we now have data
-                verifiedEmptyComics.remove(comicId);
+                verifiedEmptyComics.remove(keyOf(comicId, comicName));
 
                 log.debug("Added date {} to index for comic {}", date, comicName);
             } else {
@@ -200,8 +208,8 @@ public class ComicIndexService {
         ReadWriteLock lock = getLock(comicId);
         lock.writeLock().lock();
         try {
-            indexCache.remove(comicId);
-            verifiedEmptyComics.remove(comicId);
+            indexCache.keySet().removeIf(key -> key.comicId() == comicId);
+            verifiedEmptyComics.removeIf(key -> key.comicId() == comicId);
             log.debug("Invalidated cache for comic {}", comicId);
         } finally {
             lock.writeLock().unlock();
@@ -274,11 +282,12 @@ public class ComicIndexService {
 
     private ComicDateIndex getOrLoadIndex(int comicId, String comicName) {
         ReadWriteLock lock = getLock(comicId);
+        IndexKey key = keyOf(comicId, comicName);
 
         // First try with read lock (fast path for already-cached case)
         lock.readLock().lock();
         try {
-            ComicDateIndex cached = indexCache.get(comicId);
+            ComicDateIndex cached = indexCache.get(key);
             if (cached != null) {
                 return cached;
             }
@@ -290,7 +299,7 @@ public class ComicIndexService {
         lock.writeLock().lock();
         try {
             // Double-check after acquiring write lock (another thread may have loaded it)
-            ComicDateIndex cached = indexCache.get(comicId);
+            ComicDateIndex cached = indexCache.get(key);
             if (cached != null) {
                 return cached;
             }
@@ -300,7 +309,7 @@ public class ComicIndexService {
             // If empty, try to rebuild from filesystem
             if (index.getAvailableDates().isEmpty()) {
                 // Check if this comic was already verified as empty
-                if (!verifiedEmptyComics.contains(comicId)) {
+                if (!verifiedEmptyComics.contains(key)) {
                     try {
                         index = rebuildIndexInternal(comicId, comicName);
                     } catch (IOException _) {
@@ -310,7 +319,7 @@ public class ComicIndexService {
 
                     // If still empty after rebuild, mark as verified empty
                     if (index.getAvailableDates().isEmpty()) {
-                        verifiedEmptyComics.add(comicId);
+                        verifiedEmptyComics.add(key);
                         log.debug("Comic {} verified as empty, will not attempt rebuild again", comicName);
                     } else {
                         try {
@@ -323,7 +332,7 @@ public class ComicIndexService {
             }
 
             // Update cache and return
-            indexCache.put(comicId, index);
+            indexCache.put(key, index);
             return index;
         } finally {
             lock.writeLock().unlock();
@@ -334,7 +343,8 @@ public class ComicIndexService {
      * Unsafe version for use within write lock (avoids double-locking).
      */
     private ComicDateIndex getOrLoadIndexUnsafe(int comicId, String comicName) {
-        ComicDateIndex cached = indexCache.get(comicId);
+        IndexKey key = keyOf(comicId, comicName);
+        ComicDateIndex cached = indexCache.get(key);
         if (cached != null) {
             return cached;
         }
@@ -352,7 +362,7 @@ public class ComicIndexService {
                 throw new UncheckedIOException("Can't rebuild the date index for " + comicName, e);
             }
         }
-        indexCache.put(comicId, index);
+        indexCache.put(key, index);
         return index;
     }
 

@@ -22,7 +22,7 @@ import lombok.experimental.FieldDefaults;
 @NoArgsConstructor
 @ToString(onlyExplicitlyIncluded = true)
 @FieldDefaults(level = AccessLevel.PRIVATE)
-public class ComicItem implements Comparable<ComicItem> {
+public class Comic implements Comparable<Comic> {
     @ToString.Include
     int id;
 
@@ -62,9 +62,9 @@ public class ComicItem implements Comparable<ComicItem> {
         if (o == null || getClass() != o.getClass()) {
             return false;
         }
-        var comicItem = (ComicItem) o;
-        return getId() == comicItem.getId()
-                && getName().equals(comicItem.getName());
+        var comic = (Comic) o;
+        return getId() == comic.getId()
+                && getName().equals(comic.getName());
     }
 
     @Override
@@ -73,8 +73,8 @@ public class ComicItem implements Comparable<ComicItem> {
     }
 
     @Override
-    public int compareTo(ComicItem other) {
-        return Comparator.comparing(ComicItem::getName,
+    public int compareTo(Comic other) {
+        return Comparator.comparing(Comic::getName,
                                    Comparator.nullsFirst(String::compareTo))
                         .compare(this, other);
     }

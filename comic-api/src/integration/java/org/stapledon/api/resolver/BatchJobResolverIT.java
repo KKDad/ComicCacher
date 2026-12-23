@@ -10,7 +10,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -98,19 +98,19 @@ class BatchJobResolverIT extends AbstractHttpGraphQlIntegrationTest {
             """;
 
     @Autowired
-    private List<DailyJobScheduler> schedulers;
+    private List<CronJobScheduler> schedulers;
 
     @TestConfiguration
     static class LocalConfig {
         @Bean
         @Primary
-        public List<DailyJobScheduler> schedulers() {
-            var comicDownloadJob = Mockito.mock(DailyJobScheduler.class);
+        public List<CronJobScheduler> schedulers() {
+            var comicDownloadJob = Mockito.mock(CronJobScheduler.class);
             when(comicDownloadJob.getJobName()).thenReturn("ComicDownloadJob");
             when(comicDownloadJob.getCronExpression()).thenReturn("0 0 6 * * ?");
             when(comicDownloadJob.getTimezone()).thenReturn("America/Toronto");
 
-            var comicBackfillJob = Mockito.mock(DailyJobScheduler.class);
+            var comicBackfillJob = Mockito.mock(CronJobScheduler.class);
             when(comicBackfillJob.getJobName()).thenReturn("ComicBackfillJob");
             when(comicBackfillJob.getCronExpression()).thenReturn("0 0 7 * * ?");
             when(comicBackfillJob.getTimezone()).thenReturn("America/Toronto");

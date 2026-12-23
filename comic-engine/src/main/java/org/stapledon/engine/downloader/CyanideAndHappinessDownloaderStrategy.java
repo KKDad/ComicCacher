@@ -65,7 +65,7 @@ public class CyanideAndHappinessDownloaderStrategy extends AbstractDailyDownload
      * The site gives no alt text or transcript.
      */
     @Override
-    protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+    protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
         Optional<String> imageUrl = archive.find(request.getDate());
         if (imageUrl.isEmpty()) {
             log.warn("The Cyanide & Happiness archive has no strip for {}", request.getDate());

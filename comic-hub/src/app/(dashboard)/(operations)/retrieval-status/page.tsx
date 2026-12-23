@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useGetRetrievalHealthQuery } from '@/generated/graphql';
 import { LastRunBanner } from '@/components/retrieval-status/last-run-banner';
+import { NoNewStrips } from '@/components/retrieval-status/no-new-strips';
 import { SourceHealth } from '@/components/retrieval-status/source-health';
 import { TodaysErrors } from '@/components/retrieval-status/todays-errors';
 import { ResultsGrid } from '@/components/retrieval-status/results-grid';
@@ -14,6 +15,7 @@ import { ResultsLegend } from '@/components/retrieval-status/results-legend';
 import { ComicRetrievalDrawer } from '@/components/retrieval-status/comic-retrieval-drawer';
 import { ComicRetrievalPanel } from '@/components/retrieval-status/comic-retrieval-panel';
 import { useResponsiveNav } from '@/hooks/use-responsive-nav';
+import { useUrlText } from '@/hooks/use-url-text';
 import { RetrievalFilters, type Filters } from '@/components/retrieval-status/retrieval-filters';
 import { compareNames } from '@/lib/sort';
 import { MAX_WINDOW, WINDOWS, bySeverity, isRunInProgress, needsAttention, type ComicHealth, type RetrievalHealth } from '@/components/retrieval-status/health';
@@ -60,7 +62,10 @@ function RetrievalStatus() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const filters = readFilters(new URLSearchParams(searchParams.toString()));
+  const urlFilters = readFilters(new URLSearchParams(searchParams.toString()));
+  // The search box keeps its own text, as the address lags behind typing
+  const { text: query, setText: setQuery, markWritten } = useUrlText(urlFilters.query);
+  const filters = { ...urlFilters, query };
   // Comic ids can be negative: older comics took theirs from the name's hash
   const comicParam = searchParams.get('comic');
   const selectedId = comicParam != null && /^-?\d+$/.test(comicParam) ? Number(comicParam) : null;
@@ -84,9 +89,14 @@ function RetrievalStatus() {
       .toSorted(filters.attentionOnly ? bySeverity : byActiveThenName);
   }, [health, filters.query, filters.attentionOnly, filters.source]);
 
-  const select = (comicId: number | null, next: Filters = filters) =>
+  const select = (comicId: number | null, next: Filters = filters) => {
+    markWritten(next.query);
     router.replace(`${pathname}${writeFilters(next, comicId)}`, { scroll: false });
-  const setFilters = (next: Filters) => select(selectedId, next);
+  };
+  const setFilters = (next: Filters) => {
+    setQuery(next.query);
+    select(selectedId, next);
+  };
   const selected: ComicHealth | null = shown.find((c) => c.comicId === selectedId) ?? null;
   // The panel follows the filters and is never empty: without a listed selection it shows the worst listed comic needing
   // attention, or the first one listed
@@ -136,6 +146,7 @@ function RetrievalStatus() {
     <div className="space-y-6" data-layout="wide">
       <h1 className="text-3xl font-bold text-ink">Retrieval Status</h1>
 
+      <NoNewStrips comics={health.comics} />
       <LastRunBanner targetDate={health.targetDate} lastRun={health.lastRun} comics={health.comics} />
       <SourceHealth sources={health.sources} />
       <TodaysErrors errors={health.todaysErrors} />
@@ -153,6 +164,7 @@ function RetrievalStatus() {
             <ResultsGrid
               comics={shown}
               selectedId={current?.comicId ?? null}
+              revealSelected={selected != null}
               dates={dates}
               onSelect={(comic) => select(comic.comicId)}
               onStep={step}

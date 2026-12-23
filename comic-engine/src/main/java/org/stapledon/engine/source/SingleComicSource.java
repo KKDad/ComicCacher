@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.downloader.ComicDownloaderStrategy;
 
 /**
@@ -41,7 +41,7 @@ abstract class SingleComicSource implements ComicSource {
     }
 
     @Override
-    public String identifierFor(ComicItem configured) {
+    public String identifierFor(Comic configured) {
         return comic.identifier();
     }
 

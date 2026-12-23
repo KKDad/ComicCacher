@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { notFound } from 'next/navigation';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentUser } from '@/lib/auth/session';
 import { createMockUser } from '@/test/test-utils';
 import SourcesLayout, { metadata } from './layout';
 
 vi.mock('@/lib/auth/session', () => ({
-  getSession: vi.fn(),
+  getCurrentUser: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -24,7 +24,7 @@ describe('SourcesLayout', () => {
   });
 
   it.each([['OPERATOR'], ['ADMIN']])('renders the page for %s', async (role) => {
-    vi.mocked(getSession).mockResolvedValue(createMockUser({ roles: [role] }));
+    vi.mocked(getCurrentUser).mockResolvedValue(createMockUser({ roles: [role] }));
 
     render(await SourcesLayout({ children: <p>catalog</p> }));
 
@@ -33,14 +33,14 @@ describe('SourcesLayout', () => {
   });
 
   it('is a 404 for readers', async () => {
-    vi.mocked(getSession).mockResolvedValue(createMockUser({ roles: ['USER'] }));
+    vi.mocked(getCurrentUser).mockResolvedValue(createMockUser({ roles: ['USER'] }));
 
     await expect(SourcesLayout({ children: <p>catalog</p> })).rejects.toThrow('NEXT_NOT_FOUND');
     expect(notFound).toHaveBeenCalled();
   });
 
   it('is a 404 without a session', async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
 
     await expect(SourcesLayout({ children: <p>catalog</p> })).rejects.toThrow('NEXT_NOT_FOUND');
   });

@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
+import { NONCE_HEADER } from "@/lib/csp";
 import { Figtree, Bricolage_Grotesque, DynaPuff } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/lib/providers";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme";
+import { TITLE_TEMPLATE } from "@/lib/site-title";
 import { InlineScript } from "@/components/theme/inline-script";
 
 // Body text: rounder than a neutral grotesque, so it sits well beside DynaPuff
@@ -31,7 +34,7 @@ const dynaPuff = DynaPuff({
 // JetBrains Mono loads only on the batch-jobs pages that use it (see its layout).
 
 export const metadata: Metadata = {
-  title: { template: "%s · Comics Hub", default: "Comics Hub" },
+  title: { template: TITLE_TEMPLATE, default: "Comics Hub" },
   description: "Your personal comic strip collection",
   // A private collection: keep it out of search results. No robots.txt, since a crawler it blocks never sees this
   robots: { index: false, follow: false },
@@ -51,16 +54,19 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Reading it also renders every page on request, which a per-request nonce needs
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
+
   return (
     // suppressHydrationWarning: the inline script sets the theme class on <html> before React hydrates
     <html lang="en" suppressHydrationWarning>
       <head>
-        <InlineScript html={THEME_BOOTSTRAP_SCRIPT} />
+        <InlineScript html={THEME_BOOTSTRAP_SCRIPT} nonce={nonce} />
       </head>
       <body
         className={`${figtree.variable} ${bricolage.variable} ${dynaPuff.variable} antialiased`}

@@ -18,11 +18,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.ComicSaveData;
@@ -57,7 +57,7 @@ public class StripDownloadService {
      * Updates comics by downloading strips for the specified date, filtered by source.
      * When sourceFilter is null or "ALL", downloads from all sources.
      */
-    public List<ComicDownloadResult> updateComicsForDate(LocalDate date, String sourceFilter) {
+    public List<ComicDownloadResult> downloadStripsForDate(LocalDate date, String sourceFilter) {
         boolean hasSourceFilter = sourceFilter != null && !"ALL".equalsIgnoreCase(sourceFilter);
 
         try {
@@ -81,8 +81,8 @@ public class StripDownloadService {
             DayOfWeek dayOfWeek = date.getDayOfWeek();
 
             // Apply all eligibility filters and group remaining comics by source. LinkedHashMap to keep grouping deterministic for tests.
-            Map<String, List<ComicItem>> bySource = new LinkedHashMap<>();
-            for (ComicItem comic : config.getComics()) {
+            Map<String, List<Comic>> bySource = new LinkedHashMap<>();
+            for (Comic comic : config.getComics()) {
                 if (!isEligibleForDownload(comic, date, dayOfWeek, sourceFilter, hasSourceFilter)) {
                     continue;
                 }
@@ -116,7 +116,7 @@ public class StripDownloadService {
      * duplicate of another date. With {@code failFastOnRateLimit}, an HTTP 429 fails at once (the source still backs off) instead of being retried. Returns
      * empty if the strip was already cached, the comic has no source, or the save failed.
      */
-    public Optional<ComicDownloadResult> downloadComicForDate(ComicItem comic, LocalDate date, boolean failFastOnRateLimit) {
+    public Optional<ComicDownloadResult> downloadStripForDate(Comic comic, LocalDate date, boolean failFastOnRateLimit) {
         // Validate comic has a source
         if (comic.getSource() == null || comic.getSource().isEmpty()) {
             log.warn("Cannot download comic '{}' - has null or empty source", comic.getName());
@@ -124,7 +124,7 @@ public class StripDownloadService {
         }
 
         // Check if comic already exists on disk
-        if (storageFacade.comicStripExists(ComicIdentifier.from(comic), date)) {
+        if (storageFacade.stripExists(currentFolder(comic), date)) {
             log.debug("Comic '{}' for {} already cached", comic.getName(), date);
             return Optional.empty();
         }
@@ -134,7 +134,7 @@ public class StripDownloadService {
                 .source(comic.getSource())
                 .sourceIdentifier(comic.getSourceIdentifier()).date(date).failFastOnRateLimit(failFastOnRateLimit).build();
 
-        ComicDownloadResult result = downloaderFacade.downloadComic(request);
+        ComicDownloadResult result = downloaderFacade.downloadStrip(request);
 
         if (result.isSuccessful()) {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : date;
@@ -148,7 +148,7 @@ public class StripDownloadService {
      * Downloads and saves the latest strip for an indexed comic.
      * This is used by the daily download job for indexed comics. Returns empty if that date is already stored or the save failed.
      */
-    public Optional<ComicDownloadResult> downloadLatestIndexedComic(ComicItem comic) {
+    public Optional<ComicDownloadResult> downloadLatestStrip(Comic comic) {
         if (comic.getSource() == null || comic.getSource().isEmpty()) {
             log.warn("Cannot download comic '{}' - has null or empty source", comic.getName());
             return Optional.empty();
@@ -160,7 +160,7 @@ public class StripDownloadService {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
 
             // Check if this date already exists
-            if (storageFacade.comicStripExists(ComicIdentifier.from(comic), saveDate)) {
+            if (storageFacade.stripExists(currentFolder(comic), saveDate)) {
                 log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
                 return Optional.empty();
             }
@@ -175,7 +175,7 @@ public class StripDownloadService {
      * Downloads and saves a specific strip by number for an indexed comic.
      * This is used by the backfill job for indexed comics.
      */
-    public Optional<ComicDownloadResult> downloadComicByStripNumber(ComicItem comic, int stripNumber) {
+    public Optional<ComicDownloadResult> downloadStripByNumber(Comic comic, int stripNumber) {
         if (comic.getSource() == null || comic.getSource().isEmpty()) {
             log.warn("Cannot download comic '{}' - has null or empty source", comic.getName());
             return Optional.empty();
@@ -187,7 +187,7 @@ public class StripDownloadService {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
 
             // Another strip already has this date, so this number can't be stored. Say so, or the backfill would ask for it forever
-            if (storageFacade.comicStripExists(ComicIdentifier.from(comic), saveDate)) {
+            if (storageFacade.stripExists(currentFolder(comic), saveDate)) {
                 log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
                 return Optional.of(result.toBuilder().saveOutcome(SaveResult.Outcome.DUPLICATE_SKIPPED).build());
             }
@@ -198,7 +198,12 @@ public class StripDownloadService {
         return Optional.of(result);
     }
 
-    private boolean isEligibleForDownload(ComicItem comic, LocalDate date, DayOfWeek dayOfWeek, String sourceFilter, boolean hasSourceFilter) {
+    // The one a long run holds may have been renamed since it started
+    private ComicIdentifier currentFolder(Comic comic) {
+        return ComicIdentifier.from(comics.getComic(comic.getId()).orElse(comic));
+    }
+
+    private boolean isEligibleForDownload(Comic comic, LocalDate date, DayOfWeek dayOfWeek, String sourceFilter, boolean hasSourceFilter) {
         if (comic.getSource() == null || comic.getSource().isEmpty()) {
             log.warn("Skipping comic '{}' - has null or empty source", comic.getName());
             return false;
@@ -221,14 +226,14 @@ public class StripDownloadService {
                     comic.getName(), date, releaseDelay);
             return false;
         }
-        if (storageFacade.comicStripExists(ComicIdentifier.from(comic), date)) {
+        if (storageFacade.stripExists(ComicIdentifier.from(comic), date)) {
             log.info("Skipping comic '{}' for {} - already cached", comic.getName(), date);
             return false;
         }
         return true;
     }
 
-    private List<ComicDownloadResult> downloadAllForSource(String source, List<ComicItem> sourceComics, LocalDate date) {
+    private List<ComicDownloadResult> downloadAllForSource(String source, List<Comic> sourceComics, LocalDate date) {
         List<ComicDownloadResult> sourceResults = new ArrayList<>(sourceComics.size());
         log.info("Source thread starting: {} ({} comics for {})", source, sourceComics.size(), date);
         long start = System.currentTimeMillis();
@@ -236,7 +241,7 @@ public class StripDownloadService {
         int skipped = 0;
         try {
             boolean indexed = downloaderFacade.isIndexedSource(source);
-            for (ComicItem comic : sourceComics) {
+            for (Comic comic : sourceComics) {
                 if (blockedInARow >= DownloaderConstants.BLOCKED_IN_A_ROW_TO_STOP_SOURCE) {
                     if (skipped++ == 0) {
                         log.warn("Source {} refused {} downloads in a row (HTTP 403); skipping its remaining comics for {}", source, blockedInARow, date);
@@ -246,7 +251,7 @@ public class StripDownloadService {
                 try (var _ = MDC.putCloseable(LogContext.COMIC, comic.getName());
                         var _ = MDC.putCloseable(LogContext.DATE, date.toString())) {
                     if (indexed) {
-                        Optional<ComicDownloadResult> indexedResult = downloadLatestIndexedComic(comic);
+                        Optional<ComicDownloadResult> indexedResult = downloadLatestStrip(comic);
                         indexedResult.ifPresent(sourceResults::add);
                         blockedInARow = indexedResult.filter(ComicDownloadResult::isBlocked).isPresent() ? blockedInARow + 1 : 0;
                         continue;
@@ -256,7 +261,7 @@ public class StripDownloadService {
                             .comicName(comic.getName()).source(comic.getSource())
                             .sourceIdentifier(comic.getSourceIdentifier()).date(date).build();
 
-                    ComicDownloadResult result = downloaderFacade.downloadComic(request);
+                    ComicDownloadResult result = downloaderFacade.downloadStrip(request);
                     sourceResults.add(result);
                     blockedInARow = result.isBlocked() ? blockedInARow + 1 : 0;
 
@@ -282,20 +287,21 @@ public class StripDownloadService {
      * empty when nothing could be saved. The downloader has already recorded the retrieval as SUCCESS, so a failed save replaces that record with
      * STORAGE_ERROR.
      */
-    private Optional<SaveResult.Outcome> saveDownloadedStrip(ComicItem comic, LocalDate date, ComicDownloadResult result) {
-        Optional<ComicItem> current = comics.getComic(comic.getId());
-        if (current.isEmpty()) {
-            // Saving would bring back the directory of a deleted comic, and fill the caches of an id that may be used again
-            log.info("Comic '{}' was deleted while its strip for {} downloaded; not saving it", comic.getName(), date);
-            return Optional.empty();
-        }
+    private Optional<SaveResult.Outcome> saveDownloadedStrip(Comic comic, LocalDate date, ComicDownloadResult result) {
         ComicSaveData saveData = ComicSaveData.builder()
                 .imageData(result.getImageData())
                 .text(result.getText())
                 .stripNumber(result.getStripNumber())
                 .build();
 
-        SaveResult saveResult = storageFacade.saveComicStripWithResult(ComicIdentifier.from(current.get()), date, saveData);
+        // Waits out a rename, and then saves under the new name
+        Optional<SaveResult> written = comics.writeToFolder(comic.getId(), current -> storageFacade.saveStrip(ComicIdentifier.from(current), date, saveData));
+        if (written.isEmpty()) {
+            // Saving would bring back the directory of a deleted comic, and fill the caches of an id that may be used again
+            log.info("Comic '{}' was deleted while its strip for {} downloaded; not saving it", comic.getName(), date);
+            return Optional.empty();
+        }
+        SaveResult saveResult = written.get();
         if (saveResult.wasSaved()) {
             recordSavedStrip(comic.getId(), date, result.getStripNumber());
         }
@@ -316,7 +322,7 @@ public class StripDownloadService {
      */
     private void recordSavedStrip(int comicId, LocalDate date, Integer stripNumber) {
         comics.updateComic(comicId, current -> {
-            ComicItem updated = correctFirstStripNumber(current, stripNumber);
+            Comic updated = correctFirstStripNumber(current, stripNumber);
             if (updated.getOldest() == null || date.isBefore(updated.getOldest())) {
                 updated = updated.toBuilder().oldest(date).build();
             }
@@ -333,7 +339,7 @@ public class StripDownloadService {
     /**
      * Lowers {@code firstStripNumber} when a strip with a lower number has been stored, which proves the recorded first strip wrong.
      */
-    private static ComicItem correctFirstStripNumber(ComicItem comic, Integer storedStripNumber) {
+    private static Comic correctFirstStripNumber(Comic comic, Integer storedStripNumber) {
         Integer first = comic.getFirstStripNumber();
         if (storedStripNumber == null || first == null || storedStripNumber >= first) {
             return comic;

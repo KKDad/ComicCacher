@@ -16,7 +16,7 @@ import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
@@ -51,7 +51,7 @@ public class XkcdDownloaderStrategy extends AbstractIndexedDownloaderStrategy {
      * {@inheritDoc}
      */
     @Override
-    protected IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception {
+    protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
         return fetchStripFromJson(BASE_URL + "/info.0.json");
     }
 
@@ -60,7 +60,7 @@ public class XkcdDownloaderStrategy extends AbstractIndexedDownloaderStrategy {
      * Strip 404 doesn't exist (the API answers HTTP 404, so it is reported as unavailable).
      */
     @Override
-    protected IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception {
+    protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
         return fetchStripFromJson(BASE_URL + "/" + stripNumber + "/info.0.json");
     }
 

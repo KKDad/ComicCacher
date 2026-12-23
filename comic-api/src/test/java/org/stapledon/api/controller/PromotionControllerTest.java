@@ -36,7 +36,7 @@ class PromotionControllerTest {
     @Test
     void manifest_isWrittenWithGson() {
         PromotionManifest manifest = new PromotionManifest(DAY, DAY,
-                List.of(new PromotionManifest.Comic("gocomics", "garfield", "Garfield", List.of(DAY))));
+                List.of(new PromotionManifest.ComicManifest("gocomics", "garfield", "Garfield", List.of(DAY))));
         when(sourceService.manifest(DAY, DAY, null, null)).thenReturn(manifest);
 
         ResponseEntity<String> response = controller.manifest(DAY, DAY, null, null);

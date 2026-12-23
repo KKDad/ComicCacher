@@ -27,8 +27,8 @@ import java.nio.file.Path;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.stapledon.common.config.CacheProperties;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.dto.ImageValidationResult;
@@ -119,10 +119,10 @@ class ImageMetadataBackfillJobConfigTest {
         assertThat(status).isEqualTo(RepeatStatus.FINISHED);
     }
 
-    private static ComicConfig configWith(ComicItem... comics) {
+    private static ComicConfig configWith(Comic... comics) {
         ComicConfig config = new ComicConfig();
         config.setItems(new ConcurrentHashMap<>());
-        for (ComicItem comic : comics) {
+        for (Comic comic : comics) {
             config.getItems().put(comic.getId(), comic);
         }
         return config;
@@ -145,7 +145,7 @@ class ImageMetadataBackfillJobConfigTest {
     @Test
     void onlyStripsOfConfiguredComicsGetASidecar() throws Exception {
         givenImagesAreAnalysed();
-        when(comicConfigurationService.loadComicConfig()).thenReturn(configWith(ComicItem.builder().id(5).name("Known Comic").build()));
+        when(comicConfigurationService.loadComicConfig()).thenReturn(configWith(Comic.builder().id(5).name("Known Comic").build()));
         image("KnownComic/2024/2024-01-15.png");
         image("KnownComic/avatar.png");
         image("KnownComic/@eaDir/2024/thumb.png");
@@ -169,10 +169,10 @@ class ImageMetadataBackfillJobConfigTest {
     @Test
     void aComicAddedAfterTheFirstRunGetsItsOwnId() throws Exception {
         givenImagesAreAnalysed();
-        ComicItem first = ComicItem.builder().id(1).name("First").build();
+        Comic first = Comic.builder().id(1).name("First").build();
         when(comicConfigurationService.loadComicConfig())
                 .thenReturn(configWith(first))
-                .thenReturn(configWith(first, ComicItem.builder().id(2).name("Second").build()));
+                .thenReturn(configWith(first, Comic.builder().id(2).name("Second").build()));
         image("First/2024/2024-01-15.png");
         config.imageBackfillTasklet(null).execute(null, null);
         image("Second/2024/2024-01-16.png");
@@ -188,7 +188,7 @@ class ImageMetadataBackfillJobConfigTest {
     @Test
     void aRunStopsAtItsLimit() throws Exception {
         givenImagesAreAnalysed();
-        when(comicConfigurationService.loadComicConfig()).thenReturn(configWith(ComicItem.builder().id(1).name("First").build(), ComicItem.builder().id(2).name("Second").build()));
+        when(comicConfigurationService.loadComicConfig()).thenReturn(configWith(Comic.builder().id(1).name("First").build(), Comic.builder().id(2).name("Second").build()));
         for (int i = 0; i < 60; i++) {
             image("First/2024/" + i + ".png");
             image("Second/2024/" + i + ".png");

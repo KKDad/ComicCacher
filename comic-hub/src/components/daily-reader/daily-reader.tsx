@@ -1,20 +1,20 @@
 'use client';
 
 import { useResponsiveNav } from '@/hooks/use-responsive-nav';
-import { useGridReader } from '@/hooks/use-grid-reader';
-import { DesktopGridReader } from './desktop-grid-reader';
-import { MobileGridReader } from './mobile-grid-reader';
+import { useDailyReader } from '@/hooks/use-daily-reader';
+import { DesktopDailyReader } from './desktop-daily-reader';
+import { MobileDailyReader } from './mobile-daily-reader';
 import { StripSkeleton } from '@/components/reader/strip-skeleton';
 
-interface GridReaderProps {
+interface DailyReaderProps {
   initialDate?: string;
 }
 
-export function GridReader({ initialDate }: GridReaderProps) {
+export function DailyReader({ initialDate }: DailyReaderProps) {
   const { layout } = useResponsiveNav();
   const isMobile = layout === 'mobile';
 
-  const reader = useGridReader({ initialDate });
+  const reader = useDailyReader({ initialDate });
 
   // Until the browser reports its width, show a skeleton rather than guess a layout
   if (layout === null) {
@@ -27,8 +27,8 @@ export function GridReader({ initialDate }: GridReaderProps) {
   }
 
   if (isMobile) {
-    return <MobileGridReader reader={reader} />;
+    return <MobileDailyReader reader={reader} />;
   }
 
-  return <DesktopGridReader reader={reader} />;
+  return <DesktopDailyReader reader={reader} />;
 }

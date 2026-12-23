@@ -81,7 +81,7 @@ class CyanideAndHappinessDownloaderStrategyTest {
         strategy.html = page(ARCHIVE);
         when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 900, 600, IMAGE.length));
 
-        ComicDownloadResult result = strategy.downloadComic(request(date));
+        ComicDownloadResult result = strategy.downloadStrip(request(date));
 
         assertThat(result.isSuccessful()).isTrue();
         assertThat(strategy.urls).containsExactly("https://explosm.net/comics", imageUrl);
@@ -92,8 +92,8 @@ class CyanideAndHappinessDownloaderStrategyTest {
         strategy.html = page(ARCHIVE);
         when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 900, 600, IMAGE.length));
 
-        strategy.downloadComic(request(LocalDate.of(2026, 12, 20)));
-        strategy.downloadComic(request(LocalDate.of(2005, 1, 27)));
+        strategy.downloadStrip(request(LocalDate.of(2026, 12, 20)));
+        strategy.downloadStrip(request(LocalDate.of(2005, 1, 27)));
 
         assertThat(strategy.urls.stream().filter("https://explosm.net/comics"::equals)).hasSize(1);
     }
@@ -102,7 +102,7 @@ class CyanideAndHappinessDownloaderStrategyTest {
     void reportsADateWithNoStripAsUnavailable() {
         strategy.html = page(ARCHIVE);
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 12, 19)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 12, 19)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(strategy.urls).containsExactly("https://explosm.net/comics");
@@ -113,8 +113,8 @@ class CyanideAndHappinessDownloaderStrategyTest {
         strategy.html = page(ARCHIVE);
         strategy.imageMissing = true;
 
-        ComicDownloadResult first = strategy.downloadComic(request(LocalDate.of(2026, 12, 20)));
-        strategy.downloadComic(request(LocalDate.of(2026, 12, 20)));
+        ComicDownloadResult first = strategy.downloadStrip(request(LocalDate.of(2026, 12, 20)));
+        strategy.downloadStrip(request(LocalDate.of(2026, 12, 20)));
 
         assertThat(first.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(strategy.urls.stream().filter("https://explosm.net/comics"::equals)).hasSize(2);
@@ -129,7 +129,7 @@ class CyanideAndHappinessDownloaderStrategyTest {
     void reportsAPageWithoutTheArchiveAsAnError(String html) {
         strategy.html = html;
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 12, 20)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 12, 20)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.ERROR);
     }

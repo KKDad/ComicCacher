@@ -53,6 +53,22 @@ describe('proxy', () => {
     expect(forwardedHeader(response, 'x-request-id')).toMatch(/^[0-9a-f]{8}$/);
   });
 
+  it('sends the page a policy with the nonce it forwards to the render', async () => {
+    const response = await proxy(createRequest());
+
+    const nonce = forwardedHeader(response, 'x-nonce');
+    const policy = response.headers.get('content-security-policy');
+    expect(policy).toContain(`'nonce-${nonce}'`);
+    expect(forwardedHeader(response, 'content-security-policy')).toBe(policy);
+  });
+
+  it('keeps the policy when it replaces the tokens', async () => {
+    refreshSucceeds();
+    const response = await proxy(createRequest({ 'comic-hub-jwt': expiredJwt, 'comic-hub-refresh': 'old-refresh' }));
+
+    expect(response.headers.get('content-security-policy')).toContain("script-src 'self' 'nonce-");
+  });
+
   it('leaves the RSC request marker out of the forwarded path', async () => {
     const response = await proxy(createRequest({}, 'http://localhost/comics?q=dog&_rsc=abc123'));
     expect(forwardedHeader(response, 'x-pathname')).toBe('/comics?q=dog');
@@ -111,7 +127,7 @@ describe('proxy', () => {
     for (const name of ['comic-hub-jwt', 'comic-hub-refresh', 'comic-hub-remember']) {
       expect(response.cookies.get(name)?.value).toBe('');
     }
-    // The render sees the request's own cookies, so getSession() rejects them and the layout redirects
+    // The render sees the request's own cookies, so getCurrentUser() rejects them and the layout redirects
     expect(forwardedHeader(response, 'cookie')).toBe(cookieHeader(cookies));
   });
 

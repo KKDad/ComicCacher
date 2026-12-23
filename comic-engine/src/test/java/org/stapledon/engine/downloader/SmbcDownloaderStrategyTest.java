@@ -80,7 +80,7 @@ class SmbcDownloaderStrategyTest {
         strategy.html = stripPage(posted);
         when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.WEBP, 684, 1600, IMAGE.length));
 
-        ComicDownloadResult result = strategy.downloadComic(request(date));
+        ComicDownloadResult result = strategy.downloadStrip(request(date));
 
         assertThat(result.isSuccessful()).isTrue();
         assertThat(result.getText().altText()).isEqualTo("Hover text");
@@ -89,7 +89,7 @@ class SmbcDownloaderStrategyTest {
 
     @Test
     void reportsADateWithNoStripAsUnavailable() {
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 12, 20)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 12, 20)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(strategy.urls).containsExactly("https://www.smbc-comics.com/comic/archive");
@@ -99,8 +99,8 @@ class SmbcDownloaderStrategyTest {
     void doesNotStoreAPageDatedAnotherDayAndReadsTheArchiveAgain() {
         strategy.html = stripPage("December 18, 2026");
 
-        ComicDownloadResult first = strategy.downloadComic(request(LocalDate.of(2026, 12, 21)));
-        strategy.downloadComic(request(LocalDate.of(2026, 12, 21)));
+        ComicDownloadResult first = strategy.downloadStrip(request(LocalDate.of(2026, 12, 21)));
+        strategy.downloadStrip(request(LocalDate.of(2026, 12, 21)));
 
         assertThat(first.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(strategy.urls.stream().filter("https://www.smbc-comics.com/comic/archive"::equals)).hasSize(2);
@@ -114,7 +114,7 @@ class SmbcDownloaderStrategyTest {
     void reportsAPageMissingTheImageOrItsDateAsAnError(String html) {
         strategy.html = html;
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 12, 21)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 12, 21)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.ERROR);
     }
@@ -123,7 +123,7 @@ class SmbcDownloaderStrategyTest {
     void reportsAListedPageThatIsGoneAsUnavailable() {
         strategy.pageStatus = 404;
 
-        ComicDownloadResult result = strategy.downloadComic(request(LocalDate.of(2026, 12, 21)));
+        ComicDownloadResult result = strategy.downloadStrip(request(LocalDate.of(2026, 12, 21)));
 
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
         assertThat(result.getHttpStatus()).isEqualTo(404);

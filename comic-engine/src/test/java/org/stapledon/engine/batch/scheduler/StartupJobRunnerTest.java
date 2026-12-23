@@ -40,10 +40,10 @@ class StartupJobRunnerTest {
     private static final Executor INLINE = Runnable::run;
 
     @Mock
-    private DailyJobScheduler scheduler1;
+    private CronJobScheduler scheduler1;
 
     @Mock
-    private DailyJobScheduler scheduler2;
+    private CronJobScheduler scheduler2;
 
     @Mock
     private ApplicationReadyEvent event;
@@ -53,7 +53,7 @@ class StartupJobRunnerTest {
     @Test
     @DisplayName("should call runMissedExecutionIfNeeded on all schedulers")
     void shouldCallRunMissedExecutionOnAllSchedulers() {
-        Map<String, DailyJobScheduler> schedulers = new HashMap<>();
+        Map<String, CronJobScheduler> schedulers = new HashMap<>();
         schedulers.put("testJob1Scheduler", scheduler1);
         schedulers.put("testJob2Scheduler", scheduler2);
 
@@ -75,7 +75,7 @@ class StartupJobRunnerTest {
             return null;
         }).when(scheduler1).runMissedExecutionIfNeeded();
 
-        Map<String, DailyJobScheduler> schedulers = new LinkedHashMap<>();
+        Map<String, CronJobScheduler> schedulers = new LinkedHashMap<>();
         schedulers.put("testJob1Scheduler", scheduler1);
         schedulers.put("testJob2Scheduler", scheduler2);
 
@@ -98,10 +98,10 @@ class StartupJobRunnerTest {
     @Test
     @DisplayName("should run the makeup checks lightest weight first, keeping registration order for equal weights")
     void shouldRunLightestWeightFirst() {
-        DailyJobScheduler light = mock(DailyJobScheduler.class);
-        DailyJobScheduler heavy = mock(DailyJobScheduler.class);
+        CronJobScheduler light = mock(CronJobScheduler.class);
+        CronJobScheduler heavy = mock(CronJobScheduler.class);
 
-        Map<String, DailyJobScheduler> schedulers = new LinkedHashMap<>();
+        Map<String, CronJobScheduler> schedulers = new LinkedHashMap<>();
         schedulers.put("heavyScheduler", heavy);
         schedulers.put("testJob1Scheduler", scheduler1);
         schedulers.put("testJob2Scheduler", scheduler2);
@@ -137,13 +137,13 @@ class StartupJobRunnerTest {
 
         @Bean
         @CatchUpWeight(-10)
-        DailyJobScheduler weightedScheduler() {
-            return mock(DailyJobScheduler.class);
+        CronJobScheduler weightedScheduler() {
+            return mock(CronJobScheduler.class);
         }
 
         @Bean
-        DailyJobScheduler plainScheduler() {
-            return mock(DailyJobScheduler.class);
+        CronJobScheduler plainScheduler() {
+            return mock(CronJobScheduler.class);
         }
     }
 
@@ -168,7 +168,7 @@ class StartupJobRunnerTest {
     @Test
     @DisplayName("should continue processing other schedulers when one throws exception")
     void shouldContinueProcessingWhenOneSchedulerThrows() {
-        Map<String, DailyJobScheduler> schedulers = new HashMap<>();
+        Map<String, CronJobScheduler> schedulers = new HashMap<>();
         schedulers.put("testJob1Scheduler", scheduler1);
         schedulers.put("testJob2Scheduler", scheduler2);
 
@@ -185,7 +185,7 @@ class StartupJobRunnerTest {
     @Test
     @DisplayName("should not call any methods when no schedulers present")
     void shouldNotCallMethodsWhenNoSchedulersPresent() {
-        DailyJobScheduler unusedScheduler = mock(DailyJobScheduler.class);
+        CronJobScheduler unusedScheduler = mock(CronJobScheduler.class);
 
         startupJobRunner = new StartupJobRunner(Collections.emptyMap(), INLINE);
         startupJobRunner.onApplicationReady(event);

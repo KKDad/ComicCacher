@@ -148,7 +148,7 @@ class ComicsKingdomDownloaderStrategyTest {
             }
         };
 
-        recording.downloadComic(ComicDownloadRequest.builder().comicId(1).comicName("Daddy Daze").source("comicskingdom").sourceIdentifier(sourceIdentifier)
+        recording.downloadStrip(ComicDownloadRequest.builder().comicId(1).comicName("Daddy Daze").source("comicskingdom").sourceIdentifier(sourceIdentifier)
                 .date(LocalDate.of(2024, 1, 15)).build());
 
         assertThat(requested).containsExactly(expectedUrl);

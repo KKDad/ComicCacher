@@ -75,7 +75,7 @@ class AbstractComicDownloaderStrategyTest {
         when(imageValidationService.validate(validImageData)).thenReturn(validationResult);
 
         // Act
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         // Assert
         assertThat(result).isNotNull();
@@ -102,7 +102,7 @@ class AbstractComicDownloaderStrategyTest {
         strategy.setMockText(new StripText("Jon: Hi", "The hover caption"));
         when(imageValidationService.validate(validImageData)).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 800, 600, validImageData.length));
 
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         assertThat(result.isSuccessful()).isTrue();
         assertThat(result.getText()).isEqualTo(new StripText("Jon: Hi", "The hover caption"));
@@ -120,7 +120,7 @@ class AbstractComicDownloaderStrategyTest {
         strategy.setMockImageData(validImageData);
         when(imageValidationService.validate(validImageData)).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 800, 600, validImageData.length));
 
-        assertThat(strategy.downloadComic(request).getText()).isEqualTo(StripText.NONE);
+        assertThat(strategy.downloadStrip(request).getText()).isEqualTo(StripText.NONE);
     }
 
     @Test
@@ -137,7 +137,7 @@ class AbstractComicDownloaderStrategyTest {
         strategy.setMockImageData(null);
 
         // Act
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         // Assert
         assertThat(result).isNotNull();
@@ -162,7 +162,7 @@ class AbstractComicDownloaderStrategyTest {
         strategy.setMockImageData(emptyImageData);
 
         // Act
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         // Assert
         assertThat(result).isNotNull();
@@ -191,7 +191,7 @@ class AbstractComicDownloaderStrategyTest {
         when(imageValidationService.validate(validImageData)).thenReturn(validationResult);
 
         // Act
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         // Assert
         assertThat(result).isNotNull();
@@ -214,7 +214,7 @@ class AbstractComicDownloaderStrategyTest {
         strategy.setThrowException(true);
 
         // Act
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         // Assert
         assertThat(result).isNotNull();
@@ -326,7 +326,7 @@ class AbstractComicDownloaderStrategyTest {
         when(throttleService.backOff(eq("test-source"), anyInt(), any())).thenReturn(Duration.ofSeconds(7));
         when(imageValidationService.validate(validImageData)).thenReturn(validationResult);
 
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         assertThat(result.isSuccessful()).isTrue();
         assertThat(strategy.getDownloadCalls()).isEqualTo(3);
@@ -343,7 +343,7 @@ class AbstractComicDownloaderStrategyTest {
         when(throttleService.maxAttempts("test-source")).thenReturn(2);
         when(throttleService.backOff(eq("test-source"), anyInt(), any())).thenReturn(Duration.ofSeconds(7));
 
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         assertThat(result.isSuccessful()).isFalse();
         assertThat(result.getErrorMessage()).contains("Rate limited (HTTP 429)", "after 2 attempt(s)");
@@ -358,7 +358,7 @@ class AbstractComicDownloaderStrategyTest {
         strategy.setRateLimitsRemaining(1);
         when(throttleService.maxAttempts("test-source")).thenReturn(1);
 
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         assertThat(result.isSuccessful()).isFalse();
         assertThat(result.getErrorMessage()).contains("Rate limited (HTTP 429)");
@@ -374,7 +374,7 @@ class AbstractComicDownloaderStrategyTest {
         when(throttleService.maxAttempts("test-source")).thenReturn(4);
         when(throttleService.backOff(eq("test-source"), anyInt(), any())).thenReturn(Duration.ofSeconds(7));
 
-        ComicDownloadResult result = strategy.downloadComic(request);
+        ComicDownloadResult result = strategy.downloadStrip(request);
 
         assertThat(result.isSuccessful()).isFalse();
         assertThat(result.isRateLimited()).isTrue();
@@ -387,7 +387,7 @@ class AbstractComicDownloaderStrategyTest {
     void shouldClassifyEmptyImageAsUnavailable() {
         strategy.setMockImageData(new byte[0]);
 
-        ComicDownloadResult result = strategy.downloadComic(testRequest());
+        ComicDownloadResult result = strategy.downloadStrip(testRequest());
 
         assertThat(result.getFailureKind()).isEqualTo(ComicDownloadResult.FailureKind.UNAVAILABLE);
     }
@@ -396,7 +396,7 @@ class AbstractComicDownloaderStrategyTest {
     void shouldClassifyHttp404AsUnavailable() {
         strategy.setExceptionToThrow(new HttpStatusException("HTTP error fetching URL", 404, "https://example.com/strip"));
 
-        ComicDownloadResult result = strategy.downloadComic(testRequest());
+        ComicDownloadResult result = strategy.downloadStrip(testRequest());
 
         assertThat(result.isSuccessful()).isFalse();
         assertThat(result.getFailureKind()).isEqualTo(ComicDownloadResult.FailureKind.UNAVAILABLE);
@@ -408,7 +408,7 @@ class AbstractComicDownloaderStrategyTest {
     void shouldClassifyHttp403AsBlocked() {
         strategy.setExceptionToThrow(new HttpStatusException("HTTP error fetching URL", 403, "https://example.com/strip"));
 
-        ComicDownloadResult result = strategy.downloadComic(testRequest());
+        ComicDownloadResult result = strategy.downloadStrip(testRequest());
 
         assertThat(result.isBlocked()).isTrue();
         assertThat(result.getHttpStatus()).isEqualTo(403);
@@ -421,7 +421,7 @@ class AbstractComicDownloaderStrategyTest {
     void shouldClassifyOtherHttpErrorsAsError() {
         strategy.setExceptionToThrow(new HttpStatusException("HTTP error fetching URL", 503, "https://example.com/strip"));
 
-        ComicDownloadResult result = strategy.downloadComic(testRequest());
+        ComicDownloadResult result = strategy.downloadStrip(testRequest());
 
         assertThat(result.getFailureKind()).isEqualTo(ComicDownloadResult.FailureKind.ERROR);
         assertThat(result.getHttpStatus()).isEqualTo(503);
@@ -434,7 +434,7 @@ class AbstractComicDownloaderStrategyTest {
         strategy.setExceptionToThrow(new HttpStatusException("HTTP error fetching URL", 429, "https://example.com/strip"));
         when(throttleService.backOff(eq("test-source"), anyInt(), any())).thenReturn(Duration.ofSeconds(30));
 
-        ComicDownloadResult result = strategy.downloadComic(testRequest());
+        ComicDownloadResult result = strategy.downloadStrip(testRequest());
 
         assertThat(result.isRateLimited()).isTrue();
         assertThat(result.getHttpStatus()).isEqualTo(429);
@@ -593,7 +593,7 @@ class AbstractComicDownloaderStrategyTest {
         }
 
         @Override
-        protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+        protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
             downloadCalls++;
             if (rateLimitsRemaining > 0) {
                 rateLimitsRemaining--;

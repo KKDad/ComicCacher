@@ -15,8 +15,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.ComicSaveData;
@@ -43,7 +43,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import com.google.gson.Gson;
@@ -125,8 +127,13 @@ class DevPromotionServiceTest {
         return new DevPromotionService(comicRecords, storageFacade, downloaderFacade, retrievalStatusService, gson, clock, HttpClient.newHttpClient(), url, token, 7);
     }
 
-    private static ComicItem comic(int id, String name, String source, String identifier) {
-        return ComicItem.builder().id(id).name(name).source(source).sourceIdentifier(identifier).build();
+    private void givenWritesReach(Comic comic) {
+        when(comicRecords.writeToFolder(eq(comic.getId()), any()))
+                .thenAnswer(inv -> Optional.of(inv.<Function<Comic, SaveResult>>getArgument(1).apply(comic)));
+    }
+
+    private static Comic comic(int id, String name, String source, String identifier) {
+        return Comic.builder().id(id).name(name).source(source).sourceIdentifier(identifier).build();
     }
 
     @Test
@@ -149,13 +156,14 @@ class DevPromotionServiceTest {
     @Test
     void promotesMissingStrips_matchingOnSourceAndIdentifier() {
         // Dev numbers the comic 3; here it's 42
-        ComicItem garfield = comic(42, "Garfield", "gocomics", "garfield");
+        Comic garfield = comic(42, "Garfield", "gocomics", "garfield");
         when(comicRecords.getAllComics()).thenReturn(List.of(garfield));
+        givenWritesReach(garfield);
         manifest = new PromotionManifest(YESTERDAY, TODAY,
-                List.of(new PromotionManifest.Comic("gocomics", "garfield", "Garfield", List.of(YESTERDAY, TODAY))));
-        when(storageFacade.comicStripExists(any(), eq(YESTERDAY))).thenReturn(true);
-        when(storageFacade.comicStripExists(any(), eq(TODAY))).thenReturn(false);
-        when(storageFacade.saveComicStripWithResult(any(), eq(TODAY), any(ComicSaveData.class))).thenReturn(SaveResult.saved());
+                List.of(new PromotionManifest.ComicManifest("gocomics", "garfield", "Garfield", List.of(YESTERDAY, TODAY))));
+        when(storageFacade.stripExists(any(), eq(YESTERDAY))).thenReturn(true);
+        when(storageFacade.stripExists(any(), eq(TODAY))).thenReturn(false);
+        when(storageFacade.saveStrip(any(), eq(TODAY), any(ComicSaveData.class))).thenReturn(SaveResult.saved());
         transcripts.put("gocomics/garfield/" + TODAY, "Jon: Hi, Garfield & Odie");
         altTexts.put("gocomics/garfield/" + TODAY, "Mondays, again");
 
@@ -164,17 +172,17 @@ class DevPromotionServiceTest {
         assertThat(result).isEqualTo(new PromotionResult(true, 1, 1, 1, 0, 0, 0));
         ArgumentCaptor<ComicIdentifier> id = ArgumentCaptor.forClass(ComicIdentifier.class);
         ArgumentCaptor<ComicSaveData> data = ArgumentCaptor.forClass(ComicSaveData.class);
-        verify(storageFacade).saveComicStripWithResult(id.capture(), eq(TODAY), data.capture());
-        verify(storageFacade, never()).saveComicStripWithResult(any(), eq(YESTERDAY), any(ComicSaveData.class));
+        verify(storageFacade).saveStrip(id.capture(), eq(TODAY), data.capture());
+        verify(storageFacade, never()).saveStrip(any(), eq(YESTERDAY), any(ComicSaveData.class));
         assertThat(id.getValue().getId()).isEqualTo(42);
         assertThat(data.getValue().imageData()).isEqualTo(IMAGE);
         assertThat(data.getValue().text()).isEqualTo(new StripText("Jon: Hi, Garfield & Odie", "Mondays, again"));
         assertThat(lastQuery.get("query")).isEqualTo("from=" + YESTERDAY + "&to=" + TODAY + "&source=gocomics&sourceIdentifier=garfield");
 
-        ArgumentCaptor<UnaryOperator<ComicItem>> change = ArgumentCaptor.captor();
+        ArgumentCaptor<UnaryOperator<Comic>> change = ArgumentCaptor.captor();
         verify(comicRecords).updateComic(eq(42), change.capture());
         // Applied to the comic as it is then, which may have been edited since the run began
-        ComicItem updated = change.getValue().apply(garfield.toBuilder().author("Edited").build());
+        Comic updated = change.getValue().apply(garfield.toBuilder().author("Edited").build());
         assertThat(updated.getNewest()).isEqualTo(TODAY);
         assertThat(updated.getOldest()).isEqualTo(TODAY);
         assertThat(updated.getAuthor()).isEqualTo("Edited");
@@ -191,20 +199,20 @@ class DevPromotionServiceTest {
 
     @Test
     void skipsDisabledComicsIndexedSourcesAndComicsNotHere() {
-        ComicItem disabled = comic(1, "Disabled", "gocomics", "disabled").toBuilder().enabled(false).build();
-        ComicItem freefall = comic(2, "Freefall", "freefall", "freefall");
-        ComicItem kept = comic(3, "Kept", "gocomics", "kept");
+        Comic disabled = comic(1, "Disabled", "gocomics", "disabled").toBuilder().enabled(false).build();
+        Comic freefall = comic(2, "Freefall", "freefall", "freefall");
+        Comic kept = comic(3, "Kept", "gocomics", "kept");
         when(comicRecords.getAllComics()).thenReturn(List.of(disabled, freefall, kept));
         when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
         manifest = new PromotionManifest(TODAY, TODAY, List.of(
-                new PromotionManifest.Comic("gocomics", "disabled", "Disabled", List.of(TODAY)),
-                new PromotionManifest.Comic("freefall", "freefall", "Freefall", List.of(TODAY)),
-                new PromotionManifest.Comic("gocomics", "devonly", "Dev Only", List.of(TODAY))));
+                new PromotionManifest.ComicManifest("gocomics", "disabled", "Disabled", List.of(TODAY)),
+                new PromotionManifest.ComicManifest("freefall", "freefall", "Freefall", List.of(TODAY)),
+                new PromotionManifest.ComicManifest("gocomics", "devonly", "Dev Only", List.of(TODAY))));
 
         PromotionResult result = service(baseUrl, TOKEN).promote(1, "ALL", null);
 
         assertThat(result).isEqualTo(new PromotionResult(true, 0, 0, 0, 0, 0, 3));
-        verify(storageFacade, never()).saveComicStripWithResult(any(), any(), any(ComicSaveData.class));
+        verify(storageFacade, never()).saveStrip(any(), any(), any(ComicSaveData.class));
         assertThat(lastQuery.get("query")).isEqualTo("from=" + TODAY + "&to=" + TODAY + "&source=gocomics&sourceIdentifier=kept");
     }
 
@@ -230,12 +238,13 @@ class DevPromotionServiceTest {
 
     @Test
     void failedStripAndDuplicate_areCountedAndTheRunGoesOn() {
-        ComicItem a = comic(1, "A", "gocomics", "a");
+        Comic a = comic(1, "A", "gocomics", "a");
         when(comicRecords.getAllComics()).thenReturn(List.of(a));
+        givenWritesReach(a);
         manifest = new PromotionManifest(YESTERDAY, TODAY,
-                List.of(new PromotionManifest.Comic("gocomics", "a", "A", List.of(YESTERDAY, TODAY))));
+                List.of(new PromotionManifest.ComicManifest("gocomics", "a", "A", List.of(YESTERDAY, TODAY))));
         stripStatus.put("gocomics/a/" + YESTERDAY, 404);
-        when(storageFacade.saveComicStripWithResult(any(), eq(TODAY), any(ComicSaveData.class))).thenReturn(SaveResult.duplicateSkipped(YESTERDAY.minusDays(3)));
+        when(storageFacade.saveStrip(any(), eq(TODAY), any(ComicSaveData.class))).thenReturn(SaveResult.duplicateSkipped(YESTERDAY.minusDays(3)));
 
         PromotionResult result = service(baseUrl, TOKEN).promote(2, null, null);
 

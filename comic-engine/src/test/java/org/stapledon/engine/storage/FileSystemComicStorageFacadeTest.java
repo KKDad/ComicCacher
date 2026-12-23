@@ -13,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,11 +28,13 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicSaveData;
 import org.stapledon.common.dto.DuplicateValidationResult;
+import org.stapledon.common.dto.FolderMoveResult;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.dto.ImageValidationResult;
@@ -151,7 +155,7 @@ class FileSystemComicStorageFacadeTest {
         byte[] imageData = "Test image data".getBytes();
 
         // Act
-        boolean result = storageFacade.saveComicStripWithResult(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
+        boolean result = storageFacade.saveStrip(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert
         assertThat(result).isTrue();
@@ -179,14 +183,14 @@ class FileSystemComicStorageFacadeTest {
     }
 
     @Test
-    void getNextDateWithComic_shouldReturnNextAvailableDate() {
+    void getNextStripDate_shouldReturnNextAvailableDate() {
         // Arrange
         LocalDate from = LocalDate.of(2023, 1, 10);
         LocalDate next = LocalDate.of(2023, 1, 15);
         when(comicIndexService.getNextDate(COMIC_ID, COMIC_NAME, from)).thenReturn(Optional.of(next));
 
         // Act
-        Optional<LocalDate> result = storageFacade.getNextDateWithComic(COMIC_IDENTIFIER, from);
+        Optional<LocalDate> result = storageFacade.getNextStripDate(COMIC_IDENTIFIER, from);
 
         // Assert
         assertThat(result).isPresent();
@@ -195,14 +199,14 @@ class FileSystemComicStorageFacadeTest {
     }
 
     @Test
-    void getPreviousDateWithComic_shouldReturnPreviousAvailableDate() {
+    void getPreviousStripDate_shouldReturnPreviousAvailableDate() {
         // Arrange
         LocalDate from = LocalDate.of(2023, 1, 20);
         LocalDate prev = LocalDate.of(2023, 1, 15);
         when(comicIndexService.getPreviousDate(COMIC_ID, COMIC_NAME, from)).thenReturn(Optional.of(prev));
 
         // Act
-        Optional<LocalDate> result = storageFacade.getPreviousDateWithComic(COMIC_IDENTIFIER, from);
+        Optional<LocalDate> result = storageFacade.getPreviousStripDate(COMIC_IDENTIFIER, from);
 
         // Assert
         assertThat(result).isPresent();
@@ -211,13 +215,13 @@ class FileSystemComicStorageFacadeTest {
     }
 
     @Test
-    void getNewestDateWithComic_shouldReturnNewestAvailableDate() {
+    void getNewestStripDate_shouldReturnNewestAvailableDate() {
         // Arrange
         LocalDate newest = LocalDate.of(2023, 1, 20);
         when(comicIndexService.getNewestDate(COMIC_ID, COMIC_NAME)).thenReturn(Optional.of(newest));
 
         // Act
-        Optional<LocalDate> result = storageFacade.getNewestDateWithComic(COMIC_IDENTIFIER);
+        Optional<LocalDate> result = storageFacade.getNewestStripDate(COMIC_IDENTIFIER);
 
         // Assert
         assertThat(result).isPresent();
@@ -226,13 +230,13 @@ class FileSystemComicStorageFacadeTest {
     }
 
     @Test
-    void getOldestDateWithComic_shouldReturnOldestAvailableDate() {
+    void getOldestStripDate_shouldReturnOldestAvailableDate() {
         // Arrange
         LocalDate oldest = LocalDate.of(2023, 1, 10);
         when(comicIndexService.getOldestDate(COMIC_ID, COMIC_NAME)).thenReturn(Optional.of(oldest));
 
         // Act
-        Optional<LocalDate> result = storageFacade.getOldestDateWithComic(COMIC_IDENTIFIER);
+        Optional<LocalDate> result = storageFacade.getOldestStripDate(COMIC_IDENTIFIER);
 
         // Assert
         assertThat(result).isPresent();
@@ -241,14 +245,14 @@ class FileSystemComicStorageFacadeTest {
     }
 
     @Test
-    void getOldestDateWithComic_shouldSkipEmptyYearDirectories() throws Exception {
+    void getOldestStripDate_shouldSkipEmptyYearDirectories() throws Exception {
         // Note: This logic now lives in ComicIndexService.
         // We verify that the facade correctly delegates to the service.
         LocalDate oldest = LocalDate.of(2023, 1, 10);
         when(comicIndexService.getOldestDate(COMIC_ID, COMIC_NAME)).thenReturn(Optional.of(oldest));
 
         // Act
-        Optional<LocalDate> result = storageFacade.getOldestDateWithComic(COMIC_IDENTIFIER);
+        Optional<LocalDate> result = storageFacade.getOldestStripDate(COMIC_IDENTIFIER);
 
         // Assert
         assertThat(result).isPresent();
@@ -268,9 +272,9 @@ class FileSystemComicStorageFacadeTest {
         when(comicIndexService.getPreviousDate(COMIC_ID, COMIC_NAME, dec31)).thenReturn(Optional.of(dec30));
 
         // Act & Assert
-        assertThat(storageFacade.getPreviousDateWithComic(COMIC_IDENTIFIER, jan2)).hasValue(jan1);
-        assertThat(storageFacade.getPreviousDateWithComic(COMIC_IDENTIFIER, jan1)).hasValue(dec31);
-        assertThat(storageFacade.getPreviousDateWithComic(COMIC_IDENTIFIER, dec31)).hasValue(dec30);
+        assertThat(storageFacade.getPreviousStripDate(COMIC_IDENTIFIER, jan2)).hasValue(jan1);
+        assertThat(storageFacade.getPreviousStripDate(COMIC_IDENTIFIER, jan1)).hasValue(dec31);
+        assertThat(storageFacade.getPreviousStripDate(COMIC_IDENTIFIER, dec31)).hasValue(dec30);
     }
 
     @Test
@@ -280,7 +284,7 @@ class FileSystemComicStorageFacadeTest {
         when(comicIndexService.getOldestDate(COMIC_ID, COMIC_NAME)).thenReturn(Optional.of(oldest));
 
         // Act
-        Optional<LocalDate> result = storageFacade.getOldestDateWithComic(COMIC_IDENTIFIER);
+        Optional<LocalDate> result = storageFacade.getOldestStripDate(COMIC_IDENTIFIER);
 
         // Assert
         assertThat(result).isPresent();
@@ -288,21 +292,21 @@ class FileSystemComicStorageFacadeTest {
     }
 
     @Test
-    void comicStripExists_shouldReturnTrueWhenExists() {
+    void stripExists_shouldReturnTrueWhenExists() {
         // Act
-        boolean result = storageFacade.comicStripExists(COMIC_IDENTIFIER, TEST_DATE);
+        boolean result = storageFacade.stripExists(COMIC_IDENTIFIER, TEST_DATE);
 
         // Assert
         assertThat(result).isTrue();
     }
 
     @Test
-    void comicStripExists_shouldReturnFalseWhenNotExists() {
+    void stripExists_shouldReturnFalseWhenNotExists() {
         // Arrange
         LocalDate missingDate = LocalDate.of(2023, 3, 1);
 
         // Act
-        boolean result = storageFacade.comicStripExists(COMIC_IDENTIFIER, missingDate);
+        boolean result = storageFacade.stripExists(COMIC_IDENTIFIER, missingDate);
 
         // Assert
         assertThat(result).isFalse();
@@ -368,7 +372,7 @@ class FileSystemComicStorageFacadeTest {
         byte[] imageData = new byte[] { 0x01, 0x02, 0x03, 0x04 };
 
         // Act
-        boolean result = storageFacade.saveComicStripWithResult(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
+        boolean result = storageFacade.saveStrip(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert
         assertThat(result).isTrue();
@@ -400,7 +404,7 @@ class FileSystemComicStorageFacadeTest {
                         "/path/to/duplicate.png"));
 
         // Act
-        boolean result = storageFacade.saveComicStripWithResult(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
+        boolean result = storageFacade.saveStrip(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert
         assertThat(result).isTrue(); // Returns true because download was successful
@@ -425,7 +429,7 @@ class FileSystemComicStorageFacadeTest {
                 .thenReturn(ImageValidationResult.failure("Validation failed"));
 
         // Act
-        boolean result = storageFacade.saveComicStripWithResult(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
+        boolean result = storageFacade.saveStrip(COMIC_IDENTIFIER, date, ComicSaveData.builder().imageData(imageData).build()).isSuccess();
 
         // Assert
         assertThat(result).isFalse();
@@ -445,7 +449,7 @@ class FileSystemComicStorageFacadeTest {
         when(imageMetadataRepository.loadMetadata(strip.getAbsolutePath()))
                 .thenReturn(Optional.of(ImageMetadata.builder().width(900).height(300).transcript("Hello").altText("Hover").build()));
 
-        var info = storageFacade.getComicStripInfo(COMIC_IDENTIFIER, TEST_DATE).orElseThrow();
+        var info = storageFacade.getStripInfo(COMIC_IDENTIFIER, TEST_DATE).orElseThrow();
 
         assertThat(info.getWidth()).isEqualTo(900);
         assertThat(info.getHeight()).isEqualTo(300);
@@ -461,7 +465,7 @@ class FileSystemComicStorageFacadeTest {
         ImageIO.write(new BufferedImage(120, 40, BufferedImage.TYPE_INT_RGB), "png", strip);
         when(imageMetadataRepository.loadMetadata(strip.getAbsolutePath())).thenReturn(Optional.empty());
 
-        var info = storageFacade.getComicStripInfo(COMIC_IDENTIFIER, TEST_DATE).orElseThrow();
+        var info = storageFacade.getStripInfo(COMIC_IDENTIFIER, TEST_DATE).orElseThrow();
 
         assertThat(info.getWidth()).isEqualTo(120);
         assertThat(info.getHeight()).isEqualTo(40);
@@ -472,12 +476,55 @@ class FileSystemComicStorageFacadeTest {
     void getComicStripInfo_isEmptyForAMissingStrip() {
         when(imageMetadataRepository.loadMetadata(anyString())).thenReturn(Optional.empty());
 
-        assertThat(storageFacade.getComicStripInfo(COMIC_IDENTIFIER, LocalDate.of(2023, 1, 16))).isEmpty();
+        assertThat(storageFacade.getStripInfo(COMIC_IDENTIFIER, LocalDate.of(2023, 1, 16))).isEmpty();
     }
 
     @Test
     void avatarExists_checksTheFileWithoutReadingIt() {
         assertThat(storageFacade.avatarExists(COMIC_IDENTIFIER)).isTrue();
         assertThat(storageFacade.avatarExists(new ComicIdentifier(7, "NoSuchComic"))).isFalse();
+    }
+
+    private Path folderWithAStrip(String name) throws IOException {
+        Path folder = Files.createDirectories(cacheRoot.toPath().resolve(name).resolve("2024"));
+        Files.writeString(folder.resolve("2024-01-15.png"), name);
+        return folder.getParent();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Old Name, New Name, NewName", "old name, Old Name, OldName"})
+    void moveComicFolderTakesTheStripsAlong(String from, String to, String expected) throws IOException {
+        folderWithAStrip(from.replace(" ", ""));
+
+        FolderMoveResult result = storageFacade.moveComicFolder(new ComicIdentifier(1, from), new ComicIdentifier(1, to));
+
+        assertThat(result).isEqualTo(FolderMoveResult.MOVED);
+        assertThat(cacheRoot.toPath().resolve(expected).resolve("2024/2024-01-15.png")).exists();
+        try (Stream<Path> folders = Files.list(cacheRoot.toPath())) {
+            assertThat(folders.map(path -> path.getFileName().toString())).contains(expected).doesNotContain(from.replace(" ", ""));
+        }
+        verify(comicIndexService).invalidateCache(1);
+        verify(stripNumberIndexService).invalidateCache(1);
+        verify(duplicateHashCacheService).invalidateCache(1);
+    }
+
+    @Test
+    void moveComicFolderLeavesBothFoldersWhenTheNewNameIsTaken() throws IOException {
+        Path old = folderWithAStrip("OldName");
+        Path taken = folderWithAStrip("NewName");
+
+        FolderMoveResult result = storageFacade.moveComicFolder(new ComicIdentifier(1, "Old Name"), new ComicIdentifier(1, "New Name"));
+
+        assertThat(result).isEqualTo(FolderMoveResult.TARGET_TAKEN);
+        assertThat(old.resolve("2024/2024-01-15.png")).hasContent("OldName");
+        assertThat(taken.resolve("2024/2024-01-15.png")).hasContent("NewName");
+    }
+
+    @Test
+    void moveComicFolderHasNothingToMoveForAComicWithoutOne() {
+        FolderMoveResult result = storageFacade.moveComicFolder(new ComicIdentifier(1, "Old Name"), new ComicIdentifier(1, "New Name"));
+
+        assertThat(result).isEqualTo(FolderMoveResult.NO_FOLDER);
+        assertThat(cacheRoot.toPath().resolve("NewName")).doesNotExist();
     }
 }

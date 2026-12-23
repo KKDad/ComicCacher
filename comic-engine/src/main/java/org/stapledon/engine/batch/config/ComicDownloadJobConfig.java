@@ -30,7 +30,7 @@ import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.JsonBatchExecutionTracker;
 import org.stapledon.engine.batch.scheduler.CatchUpWeight;
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 import org.stapledon.engine.batch.scheduler.JobParameterDefinition;
 import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.source.SourceRegistry;
@@ -43,7 +43,7 @@ import org.stapledon.engine.source.SourceRegistry;
 @Configuration(proxyBeanMethods = false)
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "batch.comic-download.enabled", havingValue = "true", matchIfMissing = true)
-public class ComicRetrievalJobConfig {
+public class ComicDownloadJobConfig {
 
     private final StripDownloadService stripDownloads;
     private final Clock clock;
@@ -61,11 +61,11 @@ public class ComicRetrievalJobConfig {
      */
     @Bean
     @CatchUpWeight(-5)
-    public DailyJobScheduler comicDownloadJobScheduler(@Qualifier("comicDownloadJob") Job comicDownloadJob, JobOperator jobOperator, BatchExecutionHistory history,
+    public CronJobScheduler comicDownloadJobScheduler(@Qualifier("comicDownloadJob") Job comicDownloadJob, JobOperator jobOperator, BatchExecutionHistory history,
             SourceRegistry sourceRegistry) {
         List<JobParameterDefinition> parameters = List.of(
                 new JobParameterDefinition("source", "Source Filter", "ENUM", false, "ALL", sourceRegistry.jobSourceOptions()));
-        return new DailyJobScheduler(comicDownloadJob, cronExpression, timezone, jobOperator, history,
+        return new CronJobScheduler(comicDownloadJob, cronExpression, timezone, jobOperator, history,
                 "Downloads today's comic strips from all enabled sources", parameters);
     }
 
@@ -115,7 +115,7 @@ public class ComicRetrievalJobConfig {
             long startTime = System.currentTimeMillis();
 
             // Management facade handles download + save + metadata update
-            List<ComicDownloadResult> results = stripDownloads.updateComicsForDate(date, sourceFilter);
+            List<ComicDownloadResult> results = stripDownloads.downloadStripsForDate(date, sourceFilter);
 
             long duration = System.currentTimeMillis() - startTime;
 

@@ -12,7 +12,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 /**
- * Storage and access metrics combined, built on demand by MetricsUpdateService. Each day's is saved to
+ * Storage and access metrics combined, built on demand by CombinedMetricsService. Each day's is saved to
  * {@code metrics-history/{yyyy-MM-dd}.json}; nothing else persists it ({@code combined-metrics.json} is obsolete).
  */
 @Getter

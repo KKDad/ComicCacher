@@ -13,7 +13,7 @@ public interface DailyComicDownloaderStrategy extends ComicDownloaderStrategy {
     /**
      * Downloads a comic strip based on the provided request.
      */
-    ComicDownloadResult downloadComic(ComicDownloadRequest request);
+    ComicDownloadResult downloadStrip(ComicDownloadRequest request);
 
     /**
      * How many days after a strip's date the source may still keep it from the public. The daily download doesn't ask for a newer date, and the health

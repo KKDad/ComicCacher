@@ -9,8 +9,8 @@ import org.stapledon.api.dto.preference.UserPreference;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserConfig;
 import org.stapledon.common.config.CacheProperties;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.util.GsonUtils;
 
 import java.nio.file.Path;
@@ -28,11 +28,11 @@ class ApplicationConfigurationFacadeTest {
     @Test
     void readsBackSavedComics() {
         ComicConfig config = new ComicConfig();
-        config.getItems().put(42, ComicItem.builder().id(42).name("Test Comic").newest(LocalDate.of(2024, 1, 15)).build());
+        config.getItems().put(42, Comic.builder().id(42).name("Test Comic").newest(LocalDate.of(2024, 1, 15)).build());
 
         assertThat(newFacade().saveComicConfig(config)).isTrue();
 
-        ComicItem comic = newFacade().loadComicConfig().getItems().get(42);
+        Comic comic = newFacade().loadComicConfig().getItems().get(42);
         assertThat(comic.getName()).isEqualTo("Test Comic");
         assertThat(comic.getNewest()).isEqualTo(LocalDate.of(2024, 1, 15));
     }

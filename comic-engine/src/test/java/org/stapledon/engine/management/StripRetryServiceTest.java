@@ -27,9 +27,9 @@ import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.stream.Stream;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.StripRetryService.Outcome;
@@ -39,7 +39,7 @@ class StripRetryServiceTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-08T16:00:00Z"), ZoneId.of("America/Toronto"));
     private static final LocalDate DATE = LocalDate.of(2026, 10, 6);
-    private static final ComicItem COMIC = ComicItem.builder().id(-7).name("Daily").source("gocomics").build();
+    private static final Comic COMIC = Comic.builder().id(-7).name("Daily").source("gocomics").build();
 
     @Mock
     private ComicRecordService comics;
@@ -97,7 +97,7 @@ class StripRetryServiceTest {
     @Test
     void refusesAStripAlreadyOnDisk() {
         when(comics.getComic(-7)).thenReturn(Optional.of(COMIC));
-        when(storageFacade.comicStripExists(ComicIdentifier.from(COMIC), DATE)).thenReturn(true);
+        when(storageFacade.stripExists(ComicIdentifier.from(COMIC), DATE)).thenReturn(true);
 
         assertThat(service.request(-7, DATE)).isEqualTo(Outcome.ALREADY_ON_DISK);
         assertThat(queued).isEmpty();
@@ -124,19 +124,19 @@ class StripRetryServiceTest {
     @MethodSource("downloadResults")
     void downloadsFailingFastAndClearsPending(Optional<ComicDownloadResult> result) {
         when(comics.getComic(-7)).thenReturn(Optional.of(COMIC));
-        when(stripDownloads.downloadComicForDate(COMIC, DATE, true)).thenReturn(result);
+        when(stripDownloads.downloadStripForDate(COMIC, DATE, true)).thenReturn(result);
         service.request(-7, DATE);
 
         queued.getFirst().run();
 
-        verify(stripDownloads).downloadComicForDate(COMIC, DATE, true);
+        verify(stripDownloads).downloadStripForDate(COMIC, DATE, true);
         assertThat(service.isPending(-7, DATE)).isFalse();
     }
 
     @Test
     void clearsPendingAfterAnException() {
         when(comics.getComic(-7)).thenReturn(Optional.of(COMIC));
-        when(stripDownloads.downloadComicForDate(COMIC, DATE, true)).thenThrow(new IllegalStateException("boom"));
+        when(stripDownloads.downloadStripForDate(COMIC, DATE, true)).thenThrow(new IllegalStateException("boom"));
         service.request(-7, DATE);
 
         queued.getFirst().run();
@@ -161,6 +161,6 @@ class StripRetryServiceTest {
         assertThat(rejected).hasSize(attempts);
         assertThat(full.isPending(-7, DATE)).isFalse();
         verify(comics, times(attempts)).getComic(-7);
-        verify(stripDownloads, never()).downloadComicForDate(COMIC, DATE, true);
+        verify(stripDownloads, never()).downloadStripForDate(COMIC, DATE, true);
     }
 }

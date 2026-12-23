@@ -6,7 +6,7 @@ import org.stapledon.api.dto.metrics.ComicStorageMetricView;
 import org.stapledon.api.dto.metrics.StorageMetricsView;
 import org.stapledon.common.dto.ComicStorageMetrics;
 import org.stapledon.common.dto.ImageCacheStats;
-import org.stapledon.metrics.service.MetricsUpdateService;
+import org.stapledon.metrics.service.CombinedMetricsService;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -91,7 +91,7 @@ public class StorageMetricsTypeResolver {
                     entry.getKey(),
                     (double) m.getStorageBytes(),
                     m.getImageCount(),
-                    MetricsUpdateService.buildYearlyStorage(m)));
+                    CombinedMetricsService.buildYearlyStorage(m)));
         }
         return result;
     }

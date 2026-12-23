@@ -8,8 +8,8 @@ import org.stapledon.api.dto.metrics.AccessMetricsView;
 import org.stapledon.api.dto.metrics.ComicAccessMetricView;
 import org.stapledon.api.dto.metrics.ComicStorageMetricView;
 import org.stapledon.api.dto.metrics.StorageMetricsView;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.metrics.dto.CombinedMetricsData;
 import org.stapledon.metrics.dto.CombinedMetricsData.ComicCombinedMetrics;
@@ -56,10 +56,10 @@ public class CombinedMetricsTypeResolver {
 
         List<ComicStorageMetricView> comics = new ArrayList<>();
         if (perComic != null) {
-            Map<String, ComicItem> byDirectory = comicsByDirectory();
+            Map<String, Comic> byDirectory = comicsByDirectory();
             for (Map.Entry<String, ComicCombinedMetrics> entry : perComic.entrySet()) {
                 ComicCombinedMetrics m = entry.getValue();
-                ComicItem comic = byDirectory.get(directoryKey(entry.getKey()));
+                Comic comic = byDirectory.get(directoryKey(entry.getKey()));
                 comics.add(new ComicStorageMetricView(
                         comic != null ? comic.getId() : null,
                         comic != null ? comic.getSource() : null,
@@ -83,12 +83,12 @@ public class CombinedMetricsTypeResolver {
         List<ComicAccessMetricView> comics = new ArrayList<>();
 
         if (perComic != null) {
-            Map<String, ComicItem> byDirectory = comicsByDirectory();
+            Map<String, Comic> byDirectory = comicsByDirectory();
             for (Map.Entry<String, ComicCombinedMetrics> entry : perComic.entrySet()) {
                 ComicCombinedMetrics m = entry.getValue();
                 totalAccesses += m.getAccessCount();
 
-                ComicItem comic = byDirectory.get(directoryKey(entry.getKey()));
+                Comic comic = byDirectory.get(directoryKey(entry.getKey()));
                 comics.add(new ComicAccessMetricView(
                         comic != null ? comic.getId() : null,
                         comic != null ? comic.getSource() : null,
@@ -102,7 +102,7 @@ public class CombinedMetricsTypeResolver {
         return new AccessMetricsView(totalAccesses, comics, data.getLastUpdated());
     }
 
-    private Map<String, ComicItem> comicsByDirectory() {
+    private Map<String, Comic> comicsByDirectory() {
         return comicRecords.getAllComics().stream()
                 .collect(Collectors.toMap(c -> ComicIdentifier.from(c).getDirectoryName(), Function.identity(), (a, _) -> a));
     }
@@ -114,7 +114,7 @@ public class CombinedMetricsTypeResolver {
         return key.replace(" ", "");
     }
 
-    private static String displayName(String key, ComicCombinedMetrics m, ComicItem comic) {
+    private static String displayName(String key, ComicCombinedMetrics m, Comic comic) {
         if (comic != null && comic.getName() != null) {
             return comic.getName();
         }

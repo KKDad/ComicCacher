@@ -13,8 +13,10 @@ const MIN_DAY_REM = 1.25;
 
 interface ResultsGridProps {
   comics: ComicHealth[];
-  /** The comic shown in the detail panel or sheet, highlighted and kept in view. */
+  /** The comic shown in the detail panel or sheet, highlighted. */
   selectedId?: number | null;
+  /** Keep that row in view. Off for a comic picked by default, so opening the page doesn't scroll past what's above the grid. */
+  revealSelected?: boolean;
   /** The days to show, oldest first. */
   dates: string[];
   onSelect: (comic: ComicHealth) => void;
@@ -27,13 +29,13 @@ interface ResultsGridProps {
  * The files decide, so a failure that a later attempt fixed is a ✓ (outlined). The day columns share the card's width; only
  * below the table's minimum width (phones) does it scroll sideways inside its card, opening on the newest day.
  */
-export function ResultsGrid({ comics, selectedId = null, dates, onSelect, onStep }: ResultsGridProps) {
+export function ResultsGrid({ comics, selectedId = null, revealSelected = false, dates, onSelect, onStep }: ResultsGridProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const selectedRow = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
-    selectedRow.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [selectedId]);
+    if (revealSelected) selectedRow.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedId, revealSelected]);
 
   useEffect(() => {
     const el = scroller.current;

@@ -24,9 +24,9 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.infrastructure.web.InspectorService;
@@ -36,7 +36,7 @@ import org.stapledon.common.service.ValidationService;
 @ExtendWith(MockitoExtension.class)
 class SchlockMercenaryDownloaderStrategyTest {
 
-    private static final ComicItem COMIC = ComicItem.builder().id(42).name("Schlock Mercenary").source("schlockmercenary").build();
+    private static final Comic COMIC = Comic.builder().id(42).name("Schlock Mercenary").source("schlockmercenary").build();
 
     @Mock
     private InspectorService webInspector;
@@ -71,6 +71,11 @@ class SchlockMercenaryDownloaderStrategyTest {
         assertThat(result.getActualDate()).isEqualTo(date);
         assertThat(result.getText().transcript()).isEqualTo("NARRATOR: Once.\nSCHLOCK: Ow.");
         assertThat(strategy.urls).containsExactly("https://www.schlockmercenary.com/" + date, "https://www.schlockmercenary.com/strip/1/0/a.jpg");
+    }
+
+    @Test
+    void theRunHasEnded() {
+        assertThat(strategy.runEnded()).isTrue();
     }
 
     @Test

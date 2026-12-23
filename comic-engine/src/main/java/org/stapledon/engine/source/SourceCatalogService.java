@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.ComicValidator.Problem;
@@ -56,10 +56,10 @@ public class SourceCatalogService {
     }
 
     private SourceSummary summary(ComicSource source) {
-        List<ComicItem> configured = source.comicsIn(comics.getAllComics());
+        List<Comic> configured = source.comicsIn(comics.getAllComics());
         Optional<SourceEntries> catalog = repository.find(source.id());
         int listed = catalog.map(c -> (int) c.getEntries().values().stream().filter(e -> e.getRemovedAt() == null).count()).orElse(0);
-        return new SourceSummary(source, configured.size(), (int) configured.stream().filter(ComicItem::isActive).count(), listed,
+        return new SourceSummary(source, configured.size(), (int) configured.stream().filter(Comic::isActive).count(), listed,
                 catalog.map(SourceEntries::getLastRefreshed).orElse(null),
                 catalog.map(SourceEntries::getLastAttempt).orElse(null),
                 catalog.map(SourceEntries::getLastError).orElse(null));
@@ -68,7 +68,7 @@ public class SourceCatalogService {
     /**
      * One catalog entry, with the configured comic it matches (or null).
      */
-    public record CatalogRow(String identifier, Entry entry, ComicItem comic) {
+    public record CatalogRow(String identifier, Entry entry, Comic comic) {
     }
 
     /**
@@ -79,7 +79,7 @@ public class SourceCatalogService {
         if (source.isEmpty()) {
             return List.of();
         }
-        Map<String, ComicItem> byIdentifier = source.get().comicsByIdentifier(comics.getAllComics());
+        Map<String, Comic> byIdentifier = source.get().comicsByIdentifier(comics.getAllComics());
         return repository.find(sourceId).map(SourceEntries::getEntries).orElse(Map.of()).entrySet().stream()
                 .map(e -> new CatalogRow(e.getKey(), e.getValue(), byIdentifier.get(e.getKey())))
                 .sorted(Comparator.comparing((CatalogRow row) -> Objects.requireNonNullElse(row.entry().getName(), row.identifier()), String.CASE_INSENSITIVE_ORDER))
@@ -89,7 +89,7 @@ public class SourceCatalogService {
     /**
      * Configured comics of a source whose identifier its catalog doesn't list. Empty when the catalog was never read.
      */
-    public List<ComicItem> orphans(String sourceId) {
+    public List<Comic> orphans(String sourceId) {
         Optional<ComicSource> source = sources.find(sourceId);
         Optional<SourceEntries> catalog = repository.find(sourceId);
         if (source.isEmpty() || catalog.isEmpty() || catalog.get().getLastRefreshed() == null) {
@@ -104,7 +104,7 @@ public class SourceCatalogService {
     /**
      * The comic added from a catalog, or the problems that stopped it.
      */
-    public record AddResult(ComicItem comic, List<Problem> problems) {
+    public record AddResult(Comic comic, List<Problem> problems) {
     }
 
     /**
@@ -123,7 +123,7 @@ public class SourceCatalogService {
             return new AddResult(null, List.of(new Problem("identifier", "\"" + identifier + "\" is not in the " + source.displayName() + " catalog")));
         }
 
-        ComicItem.ComicItemBuilder builder = ComicItem.builder()
+        Comic.ComicBuilder builder = Comic.builder()
                 .name(entry.get().getName())
                 .author(entry.get().getAuthor())
                 .description(entry.get().getDescription())
@@ -139,13 +139,13 @@ public class SourceCatalogService {
         } else if (entry.get().getStartDate() != null) {
             builder.sourceStartDate(entry.get().getStartDate()).startSource(StartSource.DETECTED);
         }
-        ComicItem comic = builder.build();
+        Comic comic = builder.build();
 
         List<Problem> problems = validator.validateNew(comic);
         if (!problems.isEmpty()) {
             return new AddResult(null, problems);
         }
-        Optional<ComicItem> created = comics.createComic(comic);
+        Optional<Comic> created = comics.createComic(comic);
         if (created.isEmpty()) {
             return new AddResult(null, List.of(new Problem("identifier", "The comic could not be saved")));
         }

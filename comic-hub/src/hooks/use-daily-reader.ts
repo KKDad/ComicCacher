@@ -14,9 +14,9 @@ import { shiftIsoDate, todayIsoDate } from '@/lib/date-utils';
 import { compareByName } from '@/lib/sort';
 import { useFetchAllPages } from './use-fetch-all-pages';
 import { useRandomStrip } from './use-random-strip';
-import type { LightboxItem } from '@/components/grid-reader/lightbox';
+import type { LightboxItem } from '@/components/daily-reader/lightbox';
 
-export interface GridComic {
+export interface DailyComic {
   id: number;
   name: string;
   avatarUrl: string | null;
@@ -47,13 +47,13 @@ function comicsPaging(date: string) {
   };
 }
 
-interface UseGridReaderOptions {
+interface UseDailyReaderOptions {
   initialDate?: string;
 }
 
-interface UseGridReaderReturn {
+interface UseDailyReaderReturn {
   date: string;
-  comics: GridComic[];
+  comics: DailyComic[];
   isLoading: boolean;
   /** The earliest strip date of the comics shown, or null until they load. */
   oldest: string | null;
@@ -75,12 +75,12 @@ interface UseGridReaderReturn {
 }
 
 /** Whether a comic has an image to show for the date. */
-export function hasStripImage(comic: GridComic): boolean {
+export function hasStripImage(comic: DailyComic): boolean {
   return Boolean(comic.strip?.available && comic.strip.imageUrl);
 }
 
 /** The comics' strips in the shape the lightbox shows. */
-export function toLightboxItems(comics: GridComic[]): LightboxItem[] {
+export function toLightboxItems(comics: DailyComic[]): LightboxItem[] {
   return comics.map((c) => ({
     title: c.name,
     date: c.strip?.date ?? '',
@@ -91,7 +91,7 @@ export function toLightboxItems(comics: GridComic[]): LightboxItem[] {
   }));
 }
 
-export function useGridReader({ initialDate }: UseGridReaderOptions = {}): UseGridReaderReturn {
+export function useDailyReader({ initialDate }: UseDailyReaderOptions = {}): UseDailyReaderReturn {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -111,12 +111,12 @@ export function useGridReader({ initialDate }: UseGridReaderOptions = {}): UseGr
     { staleTime: 5 * 60 * 1000 },
   );
 
-  const comics = useMemo((): GridComic[] => {
+  const comics = useMemo((): DailyComic[] => {
     if (!comicsData || !prefsData?.preferences) return [];
 
     const favorites = new Set(prefsData.preferences.favoriteComics ?? []);
 
-    const allComics: GridComic[] = comicsData.pages
+    const allComics: DailyComic[] = comicsData.pages
       .flatMap((page) => page.comics.edges)
       .map((edge) => {
         const node = edge.node;

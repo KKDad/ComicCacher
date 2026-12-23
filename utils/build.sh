@@ -176,7 +176,8 @@ build_ui() {
     echo "--- Building ${full_image} ---"
     # shellcheck disable=SC2086
     (cd "$PROJECT_ROOT/comic-hub" && BUILDAH_FORMAT=docker docker build -f Dockerfile . \
-        --tag "$full_image" --platform linux/amd64 $LABEL_ARGS)
+        --tag "$full_image" --build-arg VERSION="$tag" --build-arg GIT_COMMIT="$GIT_REVISION" \
+        --build-arg GIT_BRANCH="$GIT_BRANCH" --platform linux/amd64 $LABEL_ARGS)
     push_image "$full_image"
 }
 

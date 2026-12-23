@@ -14,8 +14,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.stapledon.metrics.config.MetricsProperties;
 import org.stapledon.metrics.dto.CombinedMetricsData;
 import org.stapledon.metrics.repository.MetricsArchiver;
+import org.stapledon.metrics.service.CombinedMetricsService;
 import org.stapledon.metrics.service.MetricsArchiveService;
-import org.stapledon.metrics.service.MetricsUpdateService;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -32,7 +32,7 @@ class MetricsArchiveServiceTest {
     private static final LocalDate DATE = LocalDate.of(2026, 9, 24);
 
     @Mock
-    private MetricsUpdateService metricsUpdateService;
+    private CombinedMetricsService combinedMetricsService;
 
     @Mock
     private MetricsArchiver metricsArchiver;
@@ -42,28 +42,28 @@ class MetricsArchiveServiceTest {
     @BeforeEach
     void setUp() {
         MetricsProperties properties = MetricsProperties.builder().historyRetentionDays(90).build();
-        service = new MetricsArchiveService(metricsUpdateService, metricsArchiver, properties);
+        service = new MetricsArchiveService(combinedMetricsService, metricsArchiver, properties);
     }
 
     @Test
     void archivesFreshlyBuiltMetricsAndPrunesOldArchives() {
         CombinedMetricsData metrics = metricsFor("Garfield");
-        when(metricsUpdateService.buildCombinedMetrics()).thenReturn(metrics);
+        when(combinedMetricsService.buildCombinedMetrics()).thenReturn(metrics);
         when(metricsArchiver.archiveMetrics(metrics, DATE)).thenReturn(true);
 
         assertThat(service.archiveMetricsForDate(DATE)).isTrue();
 
         // Rescans first, so the snapshot isn't the scan from startup
-        InOrder order = inOrder(metricsUpdateService, metricsArchiver);
-        order.verify(metricsUpdateService).forceRefreshAll();
-        order.verify(metricsUpdateService).buildCombinedMetrics();
+        InOrder order = inOrder(combinedMetricsService, metricsArchiver);
+        order.verify(combinedMetricsService).forceRefreshAll();
+        order.verify(combinedMetricsService).buildCombinedMetrics();
         order.verify(metricsArchiver).archiveMetrics(metrics, DATE);
         verify(metricsArchiver).cleanupOldArchives(90);
     }
 
     @Test
     void returnsFalseWithoutArchivingWhenNoComicMetrics() {
-        when(metricsUpdateService.buildCombinedMetrics()).thenReturn(CombinedMetricsData.builder().build());
+        when(combinedMetricsService.buildCombinedMetrics()).thenReturn(CombinedMetricsData.builder().build());
 
         assertThat(service.archiveMetricsForDate(DATE)).isFalse();
 
@@ -74,7 +74,7 @@ class MetricsArchiveServiceTest {
     @Test
     void returnsFalseAndSkipsCleanupWhenArchiveFails() {
         CombinedMetricsData metrics = metricsFor("Garfield");
-        when(metricsUpdateService.buildCombinedMetrics()).thenReturn(metrics);
+        when(combinedMetricsService.buildCombinedMetrics()).thenReturn(metrics);
         when(metricsArchiver.archiveMetrics(metrics, DATE)).thenReturn(false);
 
         assertThat(service.archiveMetricsForDate(DATE)).isFalse();

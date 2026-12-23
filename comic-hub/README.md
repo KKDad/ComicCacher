@@ -63,7 +63,7 @@ src/
 │   │   └── health/route.ts       # Container health check
 │   ├── (auth)/                   # Login, register, forgot/reset password
 │   ├── (dashboard)/              # Dashboard, comics, preferences, sources; (operations)/ has batch jobs, metrics, retrieval status
-│   └── (reader)/                 # Strip reader (comics/[id]/read) and date-grid reader (read)
+│   └── (reader)/                 # Strip reader (comics/[id]/read) and Daily Reader (read)
 ├── components/
 │   ├── ui/                       # shadcn components
 │   ├── auth/                     # AuthHeader, ErrorBanner
@@ -72,7 +72,7 @@ src/
 │   ├── batch-jobs/               # JobCard, LogViewer, parameter controls
 │   ├── comics/                   # ComicTile, FavoriteCard
 │   ├── dashboard/                # Dashboard sections
-│   ├── grid-reader/              # Date-column grid reader, lightbox
+│   ├── daily-reader/              # Daily Reader (every comic for one date), lightbox
 │   ├── metrics/                  # Per-comic metrics table
 │   ├── reader/                   # Single-comic reader (desktop scroll, mobile swipe)
 │   ├── retrieval-status/         # Results grid, source health, comic detail panel
@@ -92,7 +92,7 @@ src/
 │   ├── use-strip-lightbox.ts     # Desktop reader's fullscreen view
 │   ├── use-reader-keys.ts        # The desktop readers' keyboard shortcuts
 │   ├── use-newest-first.ts       # Reader scroll order preference
-│   ├── use-grid-reader.ts        # Grid reader state
+│   ├── use-daily-reader.ts        # Daily Reader state
 │   ├── use-reading-list.ts       # Reader's reading list
 │   ├── use-random-strip.ts       # Random strip button
 │   ├── use-missing-dates.ts      # Dates with no strip, for the date picker
@@ -107,7 +107,7 @@ src/
 │   │   ├── api-call.ts           # callApi() — every server-side call to the API
 │   │   ├── auth-route.ts         # authRoute() — login, register, forgot/reset password handlers
 │   │   ├── constants.ts          # Cookie names and the backend endpoint
-│   │   ├── session.ts            # getSession() — server-side user fetch
+│   │   ├── session.ts            # getCurrentUser() — server-side user fetch
 │   │   ├── graphql-server.ts     # serverGraphql() — server-side requests with the user's token
 │   │   └── tokens.ts             # Token refresh, setting and clearing the auth cookies
 │   ├── graphql-client.ts         # Client fetcher for codegen (no auth logic)
@@ -135,7 +135,7 @@ src/
 ├── types/                        # User, batch job and source types
 ├── test/                         # Test setup, mocks and fixtures
 ├── instrumentation.ts            # Logs server errors
-└── proxy.ts                      # Refreshes an expired access token before a page renders
+└── proxy.ts                      # Refreshes an expired access token and sets the CSP before a page renders
 ```
 
 ## Auth Architecture
@@ -146,10 +146,12 @@ Tokens are stored in **httpOnly cookies** (never accessible to JavaScript):
 2. Client components fetch data via generated hooks → fetcher POSTs to `/api/graphql`
 3. The server proxy reads the cookie, attaches the Bearer header, and forwards to the backend
 4. The proxy refreshes a missing, expired or rejected access token server-side before returning a 401. When the API is down it returns a 502 and keeps the cookies
-5. Server layouts check the session with `getSession()`. Before a page renders, `src/proxy.ts` refreshes an expired access token, since server components can't set cookies. It never redirects: the layouts are the auth gate
+5. Server layouts check the session with `getCurrentUser()`. Before a page renders, `src/proxy.ts` refreshes an expired access token, since server components can't set cookies. It never redirects: the layouts are the auth gate
 
 ## Docker
 
 Build and push the image with `utils/build.sh <dev|prod> --ui <version>` from the repo root, or build and deploy it with `utils/deploy.sh prod --ui <version>`. Podman builds need `BUILDAH_FORMAT=docker` to keep the `HEALTHCHECK`; `build.sh` sets it.
+
+`build.sh` also passes the build arguments `VERSION`, `GIT_COMMIT` and `GIT_BRANCH`, which the About dialog shows with the build time. Without them, as with `npm run dev`, it says "Local build".
 
 Exposes port 8080. Uses multi-stage Node 24 Alpine build with standalone output.

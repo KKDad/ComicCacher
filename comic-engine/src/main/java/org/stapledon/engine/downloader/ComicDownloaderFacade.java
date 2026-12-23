@@ -15,9 +15,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadRequest;
 import org.stapledon.common.dto.ComicDownloadResult;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.service.RetrievalStatusService;
@@ -41,7 +41,7 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      * {@inheritDoc}
      */
     @Override
-    public ComicDownloadResult downloadComic(ComicDownloadRequest request) {
+    public ComicDownloadResult downloadStrip(ComicDownloadRequest request) {
         String source = request.getSource();
         if (source == null || source.isEmpty()) {
             return reject(request, String.format("Comic '%s' has null or empty source", request.getComicName()));
@@ -50,9 +50,9 @@ public class ComicDownloaderFacade implements DownloaderFacade {
         String what = String.format("comic %s for date %s", request.getComicName(), request.getDate());
         return switch (downloaderStrategies.get(source)) {
             case null -> reject(request, String.format("No downloader strategy registered for source: %s", source));
-            case DailyComicDownloaderStrategy daily -> attempt(request, what, _ -> request, () -> daily.downloadComic(request));
+            case DailyComicDownloaderStrategy daily -> attempt(request, what, _ -> request, () -> daily.downloadStrip(request));
             // An indexed comic asked for by date gets its latest strip, recorded under the date asked for
-            case IndexedComicDownloaderStrategy indexed -> attempt(request, what, _ -> request, () -> indexed.downloadLatestStrip(ComicItem.builder()
+            case IndexedComicDownloaderStrategy indexed -> attempt(request, what, _ -> request, () -> indexed.downloadLatestStrip(Comic.builder()
                     .id(request.getComicId())
                     .name(request.getComicName())
                     .source(source)
@@ -60,6 +60,14 @@ public class ComicDownloaderFacade implements DownloaderFacade {
                     .build()));
             default -> reject(request, String.format("Strategy for source '%s' does not implement a known download interface", source));
         };
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ComicDownloadResult downloadStrip(Comic comic, int stripNumber) {
+        return downloadIndexed(comic, String.format("strip #%d for %s", stripNumber, comic.getName()), indexed -> indexed.downloadStrip(comic, stripNumber));
     }
 
     /**
@@ -86,19 +94,11 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      * {@inheritDoc}
      */
     @Override
-    public ComicDownloadResult downloadLatestStrip(ComicItem comic) {
+    public ComicDownloadResult downloadLatestStrip(Comic comic) {
         return downloadIndexed(comic, "latest strip for " + comic.getName(), indexed -> indexed.downloadLatestStrip(comic));
     }
 
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public ComicDownloadResult downloadStrip(ComicItem comic, int stripNumber) {
-        return downloadIndexed(comic, String.format("strip #%d for %s", stripNumber, comic.getName()), indexed -> indexed.downloadStrip(comic, stripNumber));
-    }
-
-    private ComicDownloadResult downloadIndexed(ComicItem comic, String what, Function<IndexedComicDownloaderStrategy, ComicDownloadResult> download) {
+    private ComicDownloadResult downloadIndexed(Comic comic, String what, Function<IndexedComicDownloaderStrategy, ComicDownloadResult> download) {
         ComicDownloadRequest request = buildRequestFromComic(comic);
         if (!(downloaderStrategies.get(comic.getSource()) instanceof IndexedComicDownloaderStrategy indexed)) {
             return reject(request, String.format("No indexed downloader strategy for source: %s", comic.getSource()));
@@ -152,7 +152,15 @@ public class ComicDownloaderFacade implements DownloaderFacade {
         return downloaderStrategies.get(source) instanceof DailyComicDownloaderStrategy daily ? daily.releaseDelayDays() : 0;
     }
 
-    private ComicDownloadRequest buildRequestFromComic(ComicItem comic) {
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean hasRunEnded(String source) {
+        return downloaderStrategies.get(source) instanceof IndexedComicDownloaderStrategy indexed && indexed.runEnded();
+    }
+
+    private ComicDownloadRequest buildRequestFromComic(Comic comic) {
         return ComicDownloadRequest.builder()
                 .comicId(comic.getId())
                 .comicName(comic.getName())

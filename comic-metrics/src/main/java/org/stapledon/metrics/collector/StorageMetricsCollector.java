@@ -26,7 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Collector for storage metrics. Scans the cache directory and computes storage
  * utilization statistics. This collector only computes metrics in-memory;
- * they are combined on demand by MetricsUpdateService.
+ * they are combined on demand by CombinedMetricsService.
  *
  * <p>
  * The scan walks the tree once and reads each image's size once. On NFS every

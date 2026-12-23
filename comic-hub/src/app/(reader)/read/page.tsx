@@ -1,11 +1,11 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { GridReader } from '@/components/grid-reader/grid-reader';
+import { DailyReader } from '@/components/daily-reader/daily-reader';
 
-export default function GridReaderPage() {
+export default function DailyReaderPage() {
   const searchParams = useSearchParams();
   const dateParam = searchParams.get('date') ?? undefined;
 
-  return <GridReader initialDate={dateParam} />;
+  return <DailyReader initialDate={dateParam} />;
 }

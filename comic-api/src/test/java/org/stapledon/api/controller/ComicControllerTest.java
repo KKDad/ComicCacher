@@ -12,7 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.http.ResponseEntity;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.model.ComicImageNotFoundException;
 import org.stapledon.engine.management.ComicAvatarService;
@@ -72,7 +72,7 @@ class ComicControllerTest {
             var imageDto = ImageDto.builder().mimeType("image/png").imageData(IMAGE_DATA).build();
             when(comicAvatars.getAvatar(COMIC_ID)).thenReturn(Optional.of(imageDto));
             when(comicRecords.getComic(COMIC_ID)).thenReturn(
-                    Optional.of(ComicItem.builder().id(COMIC_ID).name(COMIC_NAME).build()));
+                    Optional.of(Comic.builder().id(COMIC_ID).name(COMIC_NAME).build()));
 
             ResponseEntity<byte[]> response = controller.retrieveAvatar(COMIC_ID);
 
@@ -109,16 +109,16 @@ class ComicControllerTest {
 
         if (tc.stripExists) {
             var imageDto = ImageDto.builder().mimeType("image/jpeg").imageData(IMAGE_DATA).build();
-            when(stripQueries.getComicStripOnDate(COMIC_ID, date)).thenReturn(Optional.of(imageDto));
+            when(stripQueries.getStripOnDate(COMIC_ID, date)).thenReturn(Optional.of(imageDto));
             when(comicRecords.getComic(COMIC_ID)).thenReturn(
-                    Optional.of(ComicItem.builder().id(COMIC_ID).name(COMIC_NAME).build()));
+                    Optional.of(Comic.builder().id(COMIC_ID).name(COMIC_NAME).build()));
 
             ResponseEntity<byte[]> response = controller.retrieveStrip(COMIC_ID, date);
 
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             verify(accessMetricsCollector).trackAccess(eq(COMIC_NAME), eq(true), anyLong());
         } else {
-            when(stripQueries.getComicStripOnDate(COMIC_ID, date)).thenReturn(Optional.empty());
+            when(stripQueries.getStripOnDate(COMIC_ID, date)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> controller.retrieveStrip(COMIC_ID, date))
                     .isInstanceOf(ComicImageNotFoundException.class);
@@ -147,7 +147,7 @@ class ComicControllerTest {
         var imageDto = ImageDto.builder().mimeType("image/png").imageData(IMAGE_DATA).build();
         when(comicAvatars.getAvatar(COMIC_ID)).thenReturn(Optional.of(imageDto));
         when(comicRecords.getComic(COMIC_ID)).thenReturn(
-                Optional.of(ComicItem.builder().id(COMIC_ID).name(tc.comicName).build()));
+                Optional.of(Comic.builder().id(COMIC_ID).name(tc.comicName).build()));
 
         controller.retrieveAvatar(COMIC_ID);
 

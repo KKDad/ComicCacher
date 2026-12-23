@@ -4,7 +4,7 @@ import org.stapledon.api.dto.batch.BatchJobDto;
 import org.stapledon.api.dto.batch.BatchSchedulerInfoDto;
 import org.stapledon.api.dto.preference.UserPreference;
 import org.stapledon.api.dto.user.User;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ImageCacheStats;
 
 import java.util.List;
@@ -19,10 +19,10 @@ public final class MutationPayloads {
     }
 
     // Comic payloads
-    public record CreateComicPayload(ComicItem comic, List<UserError> errors) {
+    public record CreateComicPayload(Comic comic, List<UserError> errors) {
     }
 
-    public record UpdateComicPayload(ComicItem comic, List<UserError> errors) {
+    public record UpdateComicPayload(Comic comic, List<UserError> errors) {
     }
 
     public record DeleteComicPayload(boolean success, List<UserError> errors) {
@@ -70,7 +70,7 @@ public final class MutationPayloads {
     }
 
     // Source payloads
-    public record QueueComicTaskPayload(boolean queued, ComicItem comic, List<UserError> errors) {
+    public record QueueComicTaskPayload(boolean queued, Comic comic, List<UserError> errors) {
     }
 
     public record RequestCatalogThumbnailsPayload(int queued, List<UserError> errors) {

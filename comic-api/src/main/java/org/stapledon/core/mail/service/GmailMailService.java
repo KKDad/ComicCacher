@@ -26,10 +26,11 @@ public class GmailMailService implements MailService {
     @Value("${app.mail.reset-url-base:http://localhost:3000/reset-password}")
     private String resetUrlBase;
 
-    public GmailMailService(@Nullable JavaMailSender mailSender) {
-        this.mailSender = mailSender;
-        if (mailSender == null) {
-            log.warn("JavaMailSender not configured — password reset emails will not be sent");
+    public GmailMailService(@Nullable JavaMailSender mailSender, @Value("${spring.mail.host:}") String mailHost) {
+        // An empty spring.mail.host still gets a sender from Spring, one that can't send
+        this.mailSender = mailHost.isBlank() ? null : mailSender;
+        if (this.mailSender == null) {
+            log.warn("Mail not configured (spring.mail.host is empty): password reset emails will not be sent");
         }
     }
 

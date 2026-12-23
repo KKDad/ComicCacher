@@ -11,7 +11,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.downloader.RateLimitedException;
 
 class CatalogDetailsServiceTest extends SourceServiceTestBase {
@@ -51,7 +51,7 @@ class CatalogDetailsServiceTest extends SourceServiceTestBase {
     @Test
     void fetchDueDetailsIsLimitedPerSourceAndConfiguredComicsGoFirst() {
         listWithoutDetails("aaa", "bbb", "zzz");
-        stored.put(1, ComicItem.builder().id(1).name("Zzz").source("daily").sourceIdentifier("zzz").build());
+        stored.put(1, Comic.builder().id(1).name("Zzz").source("daily").sourceIdentifier("zzz").build());
 
         details.fetchDueDetails(2);
 

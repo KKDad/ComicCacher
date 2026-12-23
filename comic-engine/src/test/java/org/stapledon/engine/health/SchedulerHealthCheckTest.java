@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import org.stapledon.engine.batch.scheduler.DailyJobScheduler;
+import org.stapledon.engine.batch.scheduler.CronJobScheduler;
 
 class SchedulerHealthCheckTest {
 
@@ -42,8 +42,8 @@ class SchedulerHealthCheckTest {
         return job;
     }
 
-    private static DailyJobScheduler scheduler(String name) {
-        DailyJobScheduler scheduler = mock(DailyJobScheduler.class);
+    private static CronJobScheduler scheduler(String name) {
+        CronJobScheduler scheduler = mock(CronJobScheduler.class);
         when(scheduler.getJobName()).thenReturn(name);
         return scheduler;
     }

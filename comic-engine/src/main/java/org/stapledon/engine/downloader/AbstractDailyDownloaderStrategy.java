@@ -13,7 +13,7 @@ import org.stapledon.common.service.ValidationService;
 
 /**
  * Abstract base class for date-based comic downloader strategies.
- * Provides the downloadComic template method that handles throttling, HTTP 429 retries, validation and error handling.
+ * Provides the downloadStrip template method that handles throttling, HTTP 429 retries, validation and error handling.
  */
 @Slf4j
 @ToString(callSuper = true)
@@ -35,13 +35,13 @@ public abstract class AbstractDailyDownloaderStrategy extends AbstractComicDownl
      * {@inheritDoc}
      */
     @Override
-    public ComicDownloadResult downloadComic(ComicDownloadRequest request) {
+    public ComicDownloadResult downloadStrip(ComicDownloadRequest request) {
         String what = String.format("comic %s for date %s", request.getComicName(), request.getDate());
         int maxAttempts = throttleService.maxAttempts(getSource());
         try {
             DownloadedStrip strip = RateLimitRetries.send(throttleService, getSource(), what, request.isFailFastOnRateLimit() ? 1 : maxAttempts, () -> {
                 log.info("Downloading {} from {}", what, getSource());
-                return downloadStrip(request);
+                return fetchStrip(request);
             });
             return toResult(request, strip);
         } catch (RateLimitedException e) {
@@ -82,5 +82,5 @@ public abstract class AbstractDailyDownloaderStrategy extends AbstractComicDownl
      *
      * @throws Exception If an error occurs during download
      */
-    protected abstract DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception;
+    protected abstract DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception;
 }

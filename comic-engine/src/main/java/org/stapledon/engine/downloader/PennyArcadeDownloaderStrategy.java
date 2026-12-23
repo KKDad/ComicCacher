@@ -45,7 +45,7 @@ public class PennyArcadeDownloaderStrategy extends AbstractDailyDownloaderStrate
      * The page gives no alt text or transcript.
      */
     @Override
-    protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+    protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
         String dateUrl = BASE_URL + "/comic/" + request.getDate().format(PATH_DATE_FORMAT);
         Document page = fetchPage(dateUrl);
         // A redirect anywhere else (such as the latest strip) must not be stored under this date

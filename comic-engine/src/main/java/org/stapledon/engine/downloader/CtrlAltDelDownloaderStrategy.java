@@ -78,7 +78,7 @@ public class CtrlAltDelDownloaderStrategy extends AbstractDailyDownloaderStrateg
      * The site gives no alt text or transcript.
      */
     @Override
-    protected DownloadedStrip downloadStrip(ComicDownloadRequest request) throws Exception {
+    protected DownloadedStrip fetchStrip(ComicDownloadRequest request) throws Exception {
         LocalDate date = request.getDate();
         Optional<Listing> listing = months.computeIfAbsent(YearMonth.from(date), this::monthArchive).find(date);
         if (listing.isEmpty()) {

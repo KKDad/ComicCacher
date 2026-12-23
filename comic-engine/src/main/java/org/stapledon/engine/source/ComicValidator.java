@@ -12,8 +12,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.stapledon.common.config.CacheLayout;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.engine.management.ComicRecordService;
 
 /**
@@ -42,7 +42,7 @@ public class ComicValidator {
     /**
      * Problems with a comic about to be created.
      */
-    public List<Problem> validateNew(ComicItem comic) {
+    public List<Problem> validateNew(Comic comic) {
         List<Problem> problems = validate(comic, null);
         Optional<ComicSource> source = sources.find(comic.getSource());
         if (source.isPresent() && source.get().indexed() && comic.getFirstStripNumber() == null) {
@@ -55,7 +55,7 @@ public class ComicValidator {
      * Problems with an existing comic's new values. Only fields that changed are checked, so a value saved before these rules existed never blocks an
      * unrelated change (such as switching the comic off).
      */
-    public List<Problem> validateUpdate(ComicItem existing, ComicItem updated) {
+    public List<Problem> validateUpdate(Comic existing, Comic updated) {
         Set<String> changed = new HashSet<>();
         if (!Objects.equals(existing.getName(), updated.getName())) {
             changed.add("name");
@@ -75,9 +75,9 @@ public class ComicValidator {
                 .toList();
     }
 
-    private List<Problem> validate(ComicItem comic, Integer selfId) {
+    private List<Problem> validate(Comic comic, Integer selfId) {
         List<Problem> problems = new ArrayList<>();
-        List<ComicItem> others = comics.getAllComics().stream()
+        List<Comic> others = comics.getAllComics().stream()
                 .filter(other -> selfId == null || other.getId() != selfId)
                 .toList();
 

@@ -10,13 +10,13 @@ import {
 import { LibraryBig } from 'lucide-react';
 import { ReaderTopBar } from '@/components/reader/reader-top-bar';
 
-interface GridHeaderProps {
+interface DailyReaderHeaderProps {
   /** The comics on the page, in order. */
   comics: { id: number; name: string }[];
   onJumpToComic: (comicId: number) => void;
 }
 
-export function GridHeader({ comics, onJumpToComic }: GridHeaderProps) {
+export function DailyReaderHeader({ comics, onJumpToComic }: DailyReaderHeaderProps) {
   return (
     <ReaderTopBar title="Daily Reader" backTo="/">
       <DropdownMenu>

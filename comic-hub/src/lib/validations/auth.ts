@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Zod otherwise probes for eval, which the page's Content-Security-Policy refuses and the browser reports
+z.config({ jitless: true });
+
 const newPasswordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')

@@ -192,13 +192,13 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
 
         as(jwtToken).document(MUTATION_UPDATE_PASSWORD)
                 .variable("currentPassword", USER_PASSWORD)
-                .variable("newPassword", "another_password")
+                .variable("newPassword", "Another_password1")
                 .execute()
                 .errors().verify()
                 .path("updatePassword.success").entity(Boolean.class).isEqualTo(true)
                 .path("updatePassword.errors").entityList(Object.class).hasSize(0);
 
-        assertThat(userConfigWriter.authenticateUser(TEST_USER, "another_password")).isPresent();
+        assertThat(userConfigWriter.authenticateUser(TEST_USER, "Another_password1")).isPresent();
         assertUnauthenticated(jwtToken);
     }
 
@@ -209,7 +209,7 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
 
         as(jwtToken).document(MUTATION_UPDATE_PASSWORD)
                 .variable("currentPassword", currentPassword)
-                .variable("newPassword", "another_password")
+                .variable("newPassword", "Another_password1")
                 .execute()
                 .errors().verify()
                 .path("updatePassword.success").entity(Boolean.class).isEqualTo(false)

@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.stapledon.common.config.properties.DownloaderProperties;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageValidationResult;
 import org.stapledon.common.infrastructure.web.InspectorService;
@@ -47,7 +47,7 @@ class WildeLifeDownloaderStrategyTest {
             <option value="comic/1687">December 21, 2026 - 1687
             </select>
             """;
-    private static final ComicItem COMIC = ComicItem.builder().id(42).name("Wilde Life").source("wildelife").build();
+    private static final Comic COMIC = Comic.builder().id(42).name("Wilde Life").source("wildelife").build();
 
     @Mock
     private InspectorService webInspector;

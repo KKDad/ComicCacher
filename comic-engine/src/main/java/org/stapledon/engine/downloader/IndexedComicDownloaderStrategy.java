@@ -1,7 +1,7 @@
 package org.stapledon.engine.downloader;
 
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
-import org.stapledon.common.dto.ComicItem;
 
 /**
  * Strategy interface for downloading strip-number-based (indexed) comics.
@@ -15,11 +15,18 @@ public interface IndexedComicDownloaderStrategy extends ComicDownloaderStrategy 
      * Downloads the latest (most recent) strip for the given comic.
      * The strategy discovers the strip number and actual date from the source.
      */
-    ComicDownloadResult downloadLatestStrip(ComicItem comic);
+    ComicDownloadResult downloadLatestStrip(Comic comic);
 
     /**
      * Downloads a specific strip by its number.
      * The strategy discovers the actual date from the source's response.
      */
-    ComicDownloadResult downloadStrip(ComicItem comic, int stripNumber);
+    ComicDownloadResult downloadStrip(Comic comic, int stripNumber);
+
+    /**
+     * Whether the comic has finished, so no newer strip will ever be published.
+     */
+    default boolean runEnded() {
+        return false;
+    }
 }

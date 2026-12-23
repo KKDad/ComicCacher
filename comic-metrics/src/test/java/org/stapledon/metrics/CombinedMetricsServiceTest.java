@@ -11,7 +11,7 @@ import org.stapledon.metrics.dto.CombinedMetricsData;
 import org.stapledon.metrics.dto.GlobalMetrics;
 import org.stapledon.metrics.repository.AccessMetricsRepository;
 import org.stapledon.metrics.repository.MetricsArchiver;
-import org.stapledon.metrics.service.MetricsUpdateService;
+import org.stapledon.metrics.service.CombinedMetricsService;
 
 import com.google.gson.Gson;
 import java.io.IOException;
@@ -27,7 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-class MetricsUpdateServiceTest {
+class CombinedMetricsServiceTest {
 
     @TempDir
     Path cacheRoot;
@@ -35,7 +35,7 @@ class MetricsUpdateServiceTest {
     private StorageMetricsCollector storage;
     private MetricsArchiver archiver;
     private AccessMetricsRepository accessRepository;
-    private MetricsUpdateService service;
+    private CombinedMetricsService service;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -47,7 +47,7 @@ class MetricsUpdateServiceTest {
         storage = new StorageMetricsCollector(cacheRoot.toString());
         accessRepository = new AccessMetricsRepository(gson, cacheRoot.toString());
         archiver = new MetricsArchiver(gson, cacheRoot.toString(), Clock.fixed(Instant.parse("2026-10-02T12:00:00Z"), ZoneOffset.UTC));
-        service = new MetricsUpdateService(new AccessMetricsCollector(accessRepository, 50), storage, accessRepository, archiver);
+        service = new CombinedMetricsService(new AccessMetricsCollector(accessRepository, 50), storage, accessRepository, archiver);
     }
 
     @Test

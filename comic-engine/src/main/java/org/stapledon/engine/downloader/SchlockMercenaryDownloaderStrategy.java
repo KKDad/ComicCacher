@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
@@ -51,10 +51,18 @@ public class SchlockMercenaryDownloaderStrategy extends AbstractIndexedDownloade
 
     /**
      * {@inheritDoc}
+     */
+    @Override
+    public boolean runEnded() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
      * The run has ended, so this is always its last strip.
      */
     @Override
-    protected IndexedStripData fetchLatestStrip(ComicItem comic) throws Exception {
+    protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
         return fetchStrip(comic, LAST_STRIP);
     }
 
@@ -62,7 +70,7 @@ public class SchlockMercenaryDownloaderStrategy extends AbstractIndexedDownloade
      * {@inheritDoc}
      */
     @Override
-    protected IndexedStripData fetchStrip(ComicItem comic, int stripNumber) throws Exception {
+    protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
         if (stripNumber < 1 || stripNumber > LAST_STRIP) {
             throw new StripUnavailableException("The run has strips 1 to " + LAST_STRIP + ", not " + stripNumber);
         }

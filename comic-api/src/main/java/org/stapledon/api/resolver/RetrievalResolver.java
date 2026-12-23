@@ -10,7 +10,7 @@ import org.stapledon.api.dto.payload.MutationPayloads.DeleteRetrievalRecordPaylo
 import org.stapledon.api.dto.payload.MutationPayloads.PurgeRetrievalRecordsPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.QueueComicTaskPayload;
 import org.stapledon.api.dto.payload.UserError;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.FirstFailure;
@@ -163,7 +163,7 @@ public class RetrievalResolver {
     @PreAuthorize("hasRole('ADMIN')")
     public QueueComicTaskPayload retryComicRetrieval(@Argument int comicId, @Argument LocalDate date) {
         StripRetryService.Outcome outcome = stripRetryService.request(comicId, date);
-        ComicItem comic = comicRecords.getComic(comicId).orElse(null);
+        Comic comic = comicRecords.getComic(comicId).orElse(null);
         log.info("AUDIT strip retry requested: id={}, name={}, date={}, outcome={}", comicId, comic != null ? comic.getName() : null, date, outcome);
         List<UserError> errors = switch (outcome) {
             case ALREADY_ON_DISK -> List.of(new UserError("That strip is already on disk", "date", ErrorCode.VALIDATION_ERROR));

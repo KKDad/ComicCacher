@@ -5,8 +5,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicSaveData;
 import org.stapledon.common.dto.PromotionManifest;
@@ -41,7 +41,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * The receiving side of promotion: copies the strips that another instance (dev, at {@code comics.promotion.source-url}) has and this one is
  * missing, so this instance doesn't download them a second time. Reads that instance's manifest for the last few days, then fetches each strip
- * this instance has no file for and saves it through {@link ComicStorageFacade#saveComicStripWithResult}, which validates it, skips duplicates
+ * this instance has no file for and saves it through {@link ComicStorageFacade#saveStrip}, which validates it, skips duplicates
  * and updates the date index, image hashes and metadata sidecar like any download. Never overwrites a strip. Each promoted strip gets a
  * successful retrieval record, replacing any failed attempt this instance recorded for that date.
  * <p>
@@ -138,8 +138,8 @@ public class DevPromotionService {
         LocalDate from = to.minusDays(days - 1L);
         boolean allSources = sourceFilter == null || sourceFilter.isBlank() || "ALL".equalsIgnoreCase(sourceFilter);
 
-        Map<String, ComicItem> candidates = new HashMap<>();
-        for (ComicItem comic : comicRecords.getAllComics()) {
+        Map<String, Comic> candidates = new HashMap<>();
+        for (Comic comic : comicRecords.getAllComics()) {
             if (comic.isEnabled() && comic.getSource() != null && comic.getSourceIdentifier() != null
                     && (allSources || sourceFilter.equals(comic.getSource()))
                     && (comicId == null || comicId == comic.getId())
@@ -153,7 +153,7 @@ public class DevPromotionService {
         }
 
         // One comic: ask only for it. One source: only that source
-        ComicItem only = candidates.size() == 1 ? candidates.values().iterator().next() : null;
+        Comic only = candidates.size() == 1 ? candidates.values().iterator().next() : null;
         String manifestSource = only != null ? only.getSource() : allSources ? null : sourceFilter;
         String manifestIdentifier = only != null ? only.getSourceIdentifier() : null;
         PromotionManifest manifest = fetchManifest(from, to, manifestSource, manifestIdentifier);
@@ -164,15 +164,14 @@ public class DevPromotionService {
         int duplicates = 0;
         int failed = 0;
         int notHere = 0;
-        for (PromotionManifest.Comic theirs : manifest.comics() == null ? List.<PromotionManifest.Comic>of() : manifest.comics()) {
-            ComicItem comic = candidates.get(key(theirs.source(), theirs.sourceIdentifier()));
+        for (PromotionManifest.ComicManifest theirs : manifest.comics() == null ? List.<PromotionManifest.ComicManifest>of() : manifest.comics()) {
+            Comic comic = candidates.get(key(theirs.source(), theirs.sourceIdentifier()));
             if (comic == null) {
                 log.debug("{} ({}/{}) has no enabled match here; skipped", theirs.name(), theirs.source(), theirs.sourceIdentifier());
                 notHere++;
                 continue;
             }
             comics++;
-            ComicIdentifier id = ComicIdentifier.from(comic);
             LocalDate oldestSaved = null;
             LocalDate newestSaved = null;
             try (var _ = MDC.putCloseable(LogContext.COMIC, comic.getName())) {
@@ -181,7 +180,9 @@ public class DevPromotionService {
                         continue;
                     }
                     try (var _ = MDC.putCloseable(LogContext.DATE, date.toString())) {
-                        if (storageFacade.comicStripExists(id, date)) {
+                        // As it is now: it may have been renamed since the run began
+                        ComicIdentifier id = ComicIdentifier.from(comicRecords.getComic(comic.getId()).orElse(comic));
+                        if (storageFacade.stripExists(id, date)) {
                             log.debug("{} {} is already here", comic.getName(), date);
                             alreadyHere++;
                             continue;
@@ -192,8 +193,14 @@ public class DevPromotionService {
                             failed++;
                             continue;
                         }
-                        SaveResult result = storageFacade.saveComicStripWithResult(id, date,
-                                ComicSaveData.builder().imageData(strip.get().imageData()).text(strip.get().text()).build());
+                        ComicSaveData saveData = ComicSaveData.builder().imageData(strip.get().imageData()).text(strip.get().text()).build();
+                        Optional<SaveResult> written = comicRecords.writeToFolder(comic.getId(),
+                                current -> storageFacade.saveStrip(ComicIdentifier.from(current), date, saveData));
+                        if (written.isEmpty()) {
+                            log.info("{} was deleted during the promotion; skipping the rest of its strips", comic.getName());
+                            break;
+                        }
+                        SaveResult result = written.get();
                         if (result.wasSaved()) {
                             log.debug("Promoted {} {}", comic.getName(), date);
                             // Replaces a failed download's record, so retrieval status matches what's on disk
@@ -272,7 +279,7 @@ public class DevPromotionService {
     /**
      * Fetches one strip, or logs why it couldn't (one WARN) and returns empty. Throws {@link PromotionException} when interrupted.
      */
-    private Optional<FetchedStrip> fetchStrip(ComicItem comic, LocalDate date) {
+    private Optional<FetchedStrip> fetchStrip(Comic comic, LocalDate date) {
         String url = sourceUrl + "/api/v1/promotion/strips/" + pathSegment(comic.getSource()) + "/" + pathSegment(comic.getSourceIdentifier()) + "/" + date;
         try {
             HttpResponse<byte[]> response = http.send(request(url), HttpResponse.BodyHandlers.ofByteArray());

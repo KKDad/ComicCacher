@@ -1,0 +1,11 @@
+# The API's own build, for the About dialog
+query GetApiBuildInfo {
+  health {
+    buildInfo {
+      version
+      buildTime
+      gitCommit
+      gitBranch
+    }
+  }
+}

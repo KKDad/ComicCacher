@@ -12,7 +12,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 /**
- * Registers a cron trigger for every {@link DailyJobScheduler} bean, on the scheduler's own cron expression and timezone. A job switched off with
+ * Registers a cron trigger for every {@link CronJobScheduler} bean, on the scheduler's own cron expression and timezone. A job switched off with
  * {@code batch.<job>.enabled=false} has no scheduler bean, so it gets no trigger and the other jobs run as usual.
  *
  * <p>
@@ -23,7 +23,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SchedulerTriggers implements SchedulingConfigurer {
 
-    private final List<DailyJobScheduler> schedulers;
+    private final List<CronJobScheduler> schedulers;
 
     /**
      * Adds the triggers. A cron of {@code -} leaves the job without one, as it does for {@code @Scheduled}.

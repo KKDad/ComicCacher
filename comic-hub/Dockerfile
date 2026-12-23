@@ -10,7 +10,15 @@ COPY . .
 ARG NEXT_PUBLIC_GRAPHQL_ENDPOINT=http://comics-api:8888/graphql
 ENV NEXT_PUBLIC_GRAPHQL_ENDPOINT=$NEXT_PUBLIC_GRAPHQL_ENDPOINT
 
-RUN npm run build
+# What the About dialog shows, passed by utils/build.sh. Next inlines NEXT_PUBLIC_* values here, so they can't be set at run time
+ARG VERSION=
+ARG GIT_COMMIT=
+ARG GIT_BRANCH=
+ENV NEXT_PUBLIC_BUILD_VERSION=$VERSION \
+    NEXT_PUBLIC_BUILD_COMMIT=$GIT_COMMIT \
+    NEXT_PUBLIC_BUILD_BRANCH=$GIT_BRANCH
+
+RUN NEXT_PUBLIC_BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)" npm run build
 
 # -- Stage 2: Run with Node
 FROM docker.io/library/node:24.24-alpine

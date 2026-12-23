@@ -12,7 +12,7 @@ import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.engine.management.ComicRecordService;
@@ -54,7 +54,7 @@ class ImageMetadataJobIT extends AbstractBatchJobIntegrationTest {
 
         // Only a configured comic's strips get metadata
         if (comicRecords.getAllComics().stream().noneMatch(comic -> "TestComic".equalsIgnoreCase(comic.getName()))) {
-            comicRecords.createComic(ComicItem.builder().name("TestComic").build());
+            comicRecords.createComic(Comic.builder().name("TestComic").build());
         }
 
         // Create test images in different formats

@@ -7,7 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.stapledon.AbstractIntegrationTest;
-import org.stapledon.common.dto.ComicItem;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.infrastructure.config.CaffeineCacheConfiguration;
 
@@ -62,7 +62,7 @@ class CaffeineCacheIntegrationTest extends AbstractIntegrationTest {
             return;
         }
 
-        ComicItem firstComic = allComics.get(0);
+        Comic firstComic = allComics.get(0);
         int comicId = firstComic.getId();
 
         // Clear the cache first
@@ -71,10 +71,10 @@ class CaffeineCacheIntegrationTest extends AbstractIntegrationTest {
         metadataCache.clear();
 
         // First call - should cache the result
-        Optional<ComicItem> comic1 = comicRecords.getComic(comicId);
+        Optional<Comic> comic1 = comicRecords.getComic(comicId);
 
         // Second call - should return cached result
-        Optional<ComicItem> comic2 = comicRecords.getComic(comicId);
+        Optional<Comic> comic2 = comicRecords.getComic(comicId);
 
         // Verify same instance is returned (proving cache is working)
         if (comic1.isPresent() && comic2.isPresent()) {

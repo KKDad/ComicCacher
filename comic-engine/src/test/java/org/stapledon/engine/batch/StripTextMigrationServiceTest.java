@@ -15,8 +15,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
 import org.stapledon.common.config.CacheProperties;
+import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
-import org.stapledon.common.dto.ComicItem;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.service.ComicConfigurationService;
@@ -35,8 +35,8 @@ class StripTextMigrationServiceTest {
     void setUp() {
         repository = new ImageMetadataRepository(GsonUtils.createGson());
         ComicConfig config = new ComicConfig();
-        config.getItems().put(1, ComicItem.builder().id(1).name("xkcd").source("xkcd").sourceIdentifier("xkcd").build());
-        config.getItems().put(2, ComicItem.builder().id(2).name("Freefall").source("freefall").sourceIdentifier("freefall").build());
+        config.getItems().put(1, Comic.builder().id(1).name("xkcd").source("xkcd").sourceIdentifier("xkcd").build());
+        config.getItems().put(2, Comic.builder().id(2).name("Freefall").source("freefall").sourceIdentifier("freefall").build());
         ComicConfigurationService configService = mock(ComicConfigurationService.class);
         when(configService.loadComicConfig()).thenReturn(config);
         service = new StripTextMigrationService(CacheProperties.builder().location(cacheRoot.toString()).build(), repository, configService);

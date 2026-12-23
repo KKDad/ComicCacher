@@ -27,8 +27,8 @@ import org.stapledon.engine.batch.BatchExecutionHistory;
 import org.stapledon.engine.batch.ManualJobLauncher;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("DailyJobScheduler")
-class DailyJobSchedulerTest {
+@DisplayName("CronJobScheduler")
+class CronJobSchedulerTest {
 
     // Every minute, so a startup check is always past today's scheduled time
     private static final String CRON = "0 * * * * ?";
@@ -48,12 +48,12 @@ class DailyJobSchedulerTest {
     @Mock
     private SchedulerStateService schedulerStateService;
 
-    private DailyJobScheduler scheduler;
+    private CronJobScheduler scheduler;
 
     @BeforeEach
     void setUp() {
         when(job.getName()).thenReturn("TestJob");
-        scheduler = new DailyJobScheduler(job, CRON, "America/Toronto", jobOperator, history);
+        scheduler = new CronJobScheduler(job, CRON, "America/Toronto", jobOperator, history);
     }
 
     @Test
