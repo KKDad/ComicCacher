@@ -8,7 +8,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.stapledon.common.util.LogContext;
-import org.stapledon.engine.promotion.DevPromotionService;
+import org.stapledon.engine.promotion.DevInstance;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -48,7 +48,7 @@ public class PromotionTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        String presented = request.getHeader(DevPromotionService.TOKEN_HEADER);
+        String presented = request.getHeader(DevInstance.TOKEN_HEADER);
         if (!serve || token.length == 0) {
             log.debug("Promotion isn't served here; {} {} not authenticated", request.getMethod(), request.getRequestURI());
         } else if (presented == null) {

@@ -65,7 +65,7 @@ public class ArchiveBackfillJobConfig {
         CronJobScheduler scheduler = new CronJobScheduler(archiveBackfillJob, cronExpression, timezone, jobOperator, history,
                 "Fetches the full archive of the comics that want it, then never again", parameters);
         scheduler.setMultipleRunsPerDay(true);
-        scheduler.setPrecondition(archiveBackfill::hasMissingStrips, "every archive is complete");
+        scheduler.setPrecondition(archiveBackfill::hasMissingStrips, "every archive is complete, or copied from dev");
         return scheduler;
     }
 

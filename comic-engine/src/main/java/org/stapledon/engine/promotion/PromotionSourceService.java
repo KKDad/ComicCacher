@@ -5,9 +5,16 @@ import org.springframework.stereotype.Service;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ImageDto;
+import org.stapledon.common.dto.PromotionArchives;
+import org.stapledon.common.dto.PromotionArchives.ArchiveManifest;
 import org.stapledon.common.dto.PromotionManifest;
+import org.stapledon.common.dto.StripImage;
 import org.stapledon.common.service.ComicStorageFacade;
+import org.stapledon.engine.batch.ArchiveBackfillService;
+import org.stapledon.engine.batch.BackfillStateService;
+import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ComicRecordService;
+import org.stapledon.engine.storage.StripNumberIndexService;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -25,14 +32,23 @@ import lombok.extern.slf4j.Slf4j;
 @Service
 public class PromotionSourceService {
 
+    private final ArchiveBackfillService archives;
+    private final BackfillStateService backfillState;
     private final ComicRecordService comicRecords;
     private final ComicStorageFacade storageFacade;
+    private final DownloaderFacade downloaderFacade;
+    private final StripNumberIndexService stripNumbers;
     private final int maxDays;
 
-    public PromotionSourceService(ComicRecordService comicRecords, ComicStorageFacade storageFacade,
+    public PromotionSourceService(ArchiveBackfillService archives, BackfillStateService backfillState, ComicRecordService comicRecords,
+            ComicStorageFacade storageFacade, DownloaderFacade downloaderFacade, StripNumberIndexService stripNumbers,
             @Value("${comics.promotion.max-days:7}") int maxDays) {
+        this.archives = archives;
+        this.backfillState = backfillState;
         this.comicRecords = comicRecords;
         this.storageFacade = storageFacade;
+        this.downloaderFacade = downloaderFacade;
+        this.stripNumbers = stripNumbers;
         this.maxDays = maxDays;
     }
 
@@ -61,13 +77,64 @@ public class PromotionSourceService {
     }
 
     /**
-     * The strip (with its transcript and alt text) of the comic with this source and identifier on this date, if it is on disk.
+     * Lists the comics whose full archive is wanted here. Those whose archive is complete come with every strip stored.
+     */
+    public PromotionArchives archives() {
+        return new PromotionArchives(comicRecords.getAllComics().stream()
+                .filter(comic -> comic.getSource() != null && comic.getSourceIdentifier() != null && archives.isWanted(comic))
+                .map(this::archive)
+                .toList());
+    }
+
+    private ArchiveManifest archive(Comic comic) {
+        return backfillState.completedArchive(comic)
+                .map(done -> new ArchiveManifest(comic.getSource(), comic.getSourceIdentifier(), comic.getName(), true, done.getStart(), done.getThrough(),
+                        storageFacade.getAvailableDates(ComicIdentifier.from(comic)), stripNumbers(comic)))
+                .orElseGet(() -> new ArchiveManifest(comic.getSource(), comic.getSourceIdentifier(), comic.getName(), false, null, null, List.of(), List.of()));
+    }
+
+    private List<Integer> stripNumbers(Comic comic) {
+        return downloaderFacade.isIndexedSource(comic.getSource())
+                ? stripNumbers.getDownloadedStripNumbers(comic.getId(), comic.getName()).stream().sorted().toList()
+                : List.of();
+    }
+
+    /**
+     * The strip (its first image, its transcript and alt text, and what its other images are) of the comic with this source and identifier on this
+     * date, if it is on disk.
      */
     public Optional<ImageDto> strip(String source, String sourceIdentifier, LocalDate date) {
+        return find(source, sourceIdentifier).flatMap(id -> storageFacade.getStrip(id, date).map(strip -> {
+            strip.setExtraImages(extraImages(id, date));
+            return strip;
+        }));
+    }
+
+    /**
+     * One of a strip's images after the first, by its number counted from 1, with its alt text.
+     */
+    public Optional<ImageDto> extraImage(String source, String sourceIdentifier, LocalDate date, int number) {
+        return find(source, sourceIdentifier).flatMap(id -> {
+            List<StripImage> extraImages = extraImages(id, date);
+            if (number < 2 || number > extraImages.size() + 1) {
+                return Optional.empty();
+            }
+            return storageFacade.getStripImage(id, date, number).map(image -> {
+                image.setAltText(extraImages.get(number - 2).altText());
+                return image;
+            });
+        });
+    }
+
+    private List<StripImage> extraImages(ComicIdentifier id, LocalDate date) {
+        return storageFacade.getStripInfo(id, date).map(ImageDto::getExtraImages).orElse(List.of());
+    }
+
+    private Optional<ComicIdentifier> find(String source, String sourceIdentifier) {
         return comicRecords.getAllComics().stream()
                 .filter(comic -> Objects.equals(source, comic.getSource()) && Objects.equals(sourceIdentifier, comic.getSourceIdentifier()))
                 .findFirst()
-                .flatMap(comic -> storageFacade.getStrip(ComicIdentifier.from(comic), date));
+                .map(ComicIdentifier::from);
     }
 
     /**

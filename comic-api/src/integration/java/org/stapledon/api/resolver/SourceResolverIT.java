@@ -74,7 +74,7 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
 
     private static final String QUERY_ARCHIVE = """
             query Archive($id: Int!) {
-                comic(id: $id) { archive { status completedAt stripsLeft stripsGivenUp } }
+                comic(id: $id) { archive { status copiedFromDev completedAt stripsLeft stripsGivenUp } }
                 source(id: "xkcd") { fullArchives { id } }
             }
             """;
@@ -144,7 +144,7 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
     }
 
     @Test
-    void adminsSwitchAFullArchiveAndRetryItsGivenUpStrips() {
+    void adminsRetryTheGivenUpStripsOfAFullArchive() {
         int id = createComic("Archived", "xkcd");
         comics.updateComic(id, comic -> comic.toBuilder().firstStripNumber(1).lastStripNumber(10).build());
         BackfillTask broken = new StripBackfillTask(comics.getComic(id).orElseThrow(), 4);
@@ -155,6 +155,7 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
         // On by default for xkcd
         getGraphQlTester().document(QUERY_ARCHIVE).variable("id", id).execute().errors().verify()
                 .path("comic.archive.status").entity(String.class).isEqualTo("IN_PROGRESS")
+                .path("comic.archive.copiedFromDev").entity(Boolean.class).isEqualTo(true)
                 .path("comic.archive.stripsLeft").entity(Integer.class).isEqualTo(9)
                 .path("comic.archive.stripsGivenUp").entity(Integer.class).isEqualTo(1)
                 .path("source.fullArchives[*].id").entityList(Integer.class).contains(id);
@@ -162,18 +163,15 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
         getGraphQlTester().document(MUTATION_RETRY).variable("comicId", id).execute().errors().verify()
                 .path("retryGivenUpStrips.strips").entity(Integer.class).isEqualTo(1);
         assertThat(backfillState.isArchiveGivenUp(broken)).isFalse();
-
-        getGraphQlTester().document(MUTATION_FULL_ARCHIVE).variable("comicId", id).variable("enabled", false).execute().errors().verify()
-                .path("setComicFullArchive.comic.archive.status").entity(String.class).isEqualTo("OFF");
-        assertThat(comics.getComic(id).orElseThrow().getFullArchive()).isFalse();
     }
 
     @Test
-    void aSourceWithoutArchivesHasNothingToSwitch() {
-        int id = createComic("Windowed", "gocomics");
+    void theSwitchIsRefusedWhereArchivesAreCopiedFromDev() {
+        int id = createComic("Copied", "xkcd");
         authenticateAsAdmin();
 
-        getGraphQlTester().document(MUTATION_FULL_ARCHIVE).variable("comicId", id).variable("enabled", true).execute().errors().verify()
+        // Tests have the stub dev server as their promotion source
+        getGraphQlTester().document(MUTATION_FULL_ARCHIVE).variable("comicId", id).variable("enabled", false).execute().errors().verify()
                 .path("setComicFullArchive.errors[0].code").entity(String.class).isEqualTo("VALIDATION_ERROR");
         getGraphQlTester().document(MUTATION_FULL_ARCHIVE).variable("comicId", 999_999).variable("enabled", true).execute().errors().verify()
                 .path("setComicFullArchive.errors[0].code").entity(String.class).isEqualTo("COMIC_NOT_FOUND");

@@ -69,7 +69,7 @@ describe('SourceCard', () => {
   });
 
   it('shows how far the full archive is, and backfills it', async () => {
-    const { onBackfill } = renderCard({ fullArchives: [{ id: 1, archive: { status: 'IN_PROGRESS', stripsLeft: 3120, stripsGivenUp: 0 } }] });
+    const { onBackfill } = renderCard({ fullArchives: [{ id: 1, archive: { status: 'IN_PROGRESS', copiedFromDev: false, stripsLeft: 3120, stripsGivenUp: 0 } }] });
 
     expect(screen.getByText('Full archive: 3,120 strips left')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));

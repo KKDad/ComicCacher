@@ -47,7 +47,7 @@ The `Comic` type also has fields for the page:
 |-------|------|-------------|
 | `avatarPending` / `startPending` | `Boolean!` | An avatar download / start detection is queued or running |
 | `reportedStartDate` / `reportedStartStripNumber` | `Date` / `Int` | Where the source says the comic starts, which can differ from a value an admin set |
-| `archive` | `ComicArchive` | Where the comic's full archive stands; null when its source can't serve one. `status` is `OFF`, `IN_PROGRESS` or `COMPLETE` (since `completedAt`). `stripsLeft` counts what the index of stored strips lacks (null while the comic's first or newest strip isn't known), and `stripsGivenUp` what couldn't be fetched and isn't tried again. Worked out from local data, never from a request |
+| `archive` | `ComicArchive` | Where the comic's full archive stands; null when its source can't serve one. `status` is `OFF`, `IN_PROGRESS` or `COMPLETE` (since `completedAt`). `stripsLeft` counts what the index of stored strips lacks (null while the comic's first or newest strip isn't known), and `stripsGivenUp` what couldn't be fetched and isn't tried again. `copiedFromDev` is true on an instance that copies archives from dev (prod). Worked out from local data, never from a request |
 
 ## GraphQL Mutations
 
@@ -57,7 +57,7 @@ The `Comic` type also has fields for the page:
 | `addComicFromCatalog(input: { source, identifier, active = true, enabled = true })` | ADMIN | Configures a catalog comic with defaults: its catalog name and author, `sourceIdentifier` = the identifier, the source's publication days (daily when it names none), and the catalog's start. Queues its avatar and, when no start is known, start detection. Errors use `VALIDATION_ERROR` (unknown entry, already configured, name taken) |
 | `fetchComicAvatar(id)` | ADMIN | Queues an avatar download. `QueueComicTaskPayload { queued, comic, errors }` |
 | `detectComicStart(id)` | ADMIN | Queues reading the comic's start from its source |
-| `setComicFullArchive(comicId, enabled)` | ADMIN | Switches fetching the comic's full archive on or off, whatever its source's setting. On, it starts at the next hourly `ArchiveBackfillJob`. Off, a run in progress stops asking at once, and stored strips are kept. `VALIDATION_ERROR` when the source can't serve one |
+| `setComicFullArchive(comicId, enabled)` | ADMIN | Switches fetching the comic's full archive on or off, whatever its source's setting. On, it starts at the next hourly `ArchiveBackfillJob`. Off, a run in progress stops asking at once, and stored strips are kept. `VALIDATION_ERROR` when the source can't serve one, or where archives are copied from dev |
 | `retryGivenUpStrips(comicId)` | ADMIN | Has the next `ArchiveBackfillJob` ask again for the strips given up in the full archive. Returns `{ strips }`, how many |
 | `requestCatalogThumbnails(source, identifiers)` | OPERATOR | Queues thumbnail downloads, at most 100 per call. Returns `{ queued }`, the number newly queued |
 

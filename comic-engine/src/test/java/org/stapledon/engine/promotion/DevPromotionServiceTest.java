@@ -28,7 +28,7 @@ import org.stapledon.common.service.RetrievalStatusService;
 import org.stapledon.common.util.GsonUtils;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ComicRecordService;
-import org.stapledon.engine.promotion.DevPromotionService.PromotionException;
+import org.stapledon.engine.promotion.DevInstance.PromotionException;
 import org.stapledon.engine.promotion.DevPromotionService.PromotionResult;
 
 import java.io.IOException;
@@ -86,7 +86,7 @@ class DevPromotionServiceTest {
 
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/api/v1/promotion/manifest", exchange -> {
-            if (!TOKEN.equals(exchange.getRequestHeaders().getFirst(DevPromotionService.TOKEN_HEADER))) {
+            if (!TOKEN.equals(exchange.getRequestHeaders().getFirst(DevInstance.TOKEN_HEADER))) {
                 respond(exchange, 401, new byte[0]);
                 return;
             }
@@ -98,11 +98,11 @@ class DevPromotionServiceTest {
             int status = stripStatus.getOrDefault(path, 200);
             String transcript = transcripts.get(path);
             if (transcript != null) {
-                exchange.getResponseHeaders().add(DevPromotionService.TRANSCRIPT_HEADER, URLEncoder.encode(transcript, StandardCharsets.UTF_8));
+                exchange.getResponseHeaders().add(DevInstance.TRANSCRIPT_HEADER, URLEncoder.encode(transcript, StandardCharsets.UTF_8));
             }
             String altText = altTexts.get(path);
             if (altText != null) {
-                exchange.getResponseHeaders().add(DevPromotionService.ALT_TEXT_HEADER, URLEncoder.encode(altText, StandardCharsets.UTF_8));
+                exchange.getResponseHeaders().add(DevInstance.ALT_TEXT_HEADER, URLEncoder.encode(altText, StandardCharsets.UTF_8));
             }
             respond(exchange, status, status == 200 ? IMAGE : new byte[0]);
         });
@@ -124,7 +124,8 @@ class DevPromotionServiceTest {
     }
 
     private DevPromotionService service(String url, String token) {
-        return new DevPromotionService(comicRecords, storageFacade, downloaderFacade, retrievalStatusService, gson, clock, HttpClient.newHttpClient(), url, token, 7);
+        return new DevPromotionService(comicRecords, storageFacade, downloaderFacade, retrievalStatusService, clock,
+                new DevInstance(gson, HttpClient.newHttpClient(), url, token), 7);
     }
 
     private void givenWritesReach(Comic comic) {

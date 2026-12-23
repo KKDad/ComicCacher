@@ -43,6 +43,14 @@ public class ArchiveResolver {
     }
 
     /**
+     * Whether this instance copies the archive from dev instead of fetching it.
+     */
+    @SchemaMapping(typeName = "ComicArchive", field = "copiedFromDev")
+    public boolean copiedFromDev(ArchiveProgress archive) {
+        return archives.isCopiedFromDev();
+    }
+
+    /**
      * The source's comics whose full archive is wanted.
      */
     @SchemaMapping(typeName = "Source", field = "fullArchives")
@@ -59,6 +67,9 @@ public class ArchiveResolver {
         Optional<Comic> comic = comics.getComic(comicId);
         if (comic.isEmpty()) {
             return new UpdateComicPayload(null, List.of(notFound(comicId)));
+        }
+        if (archives.isCopiedFromDev()) {
+            return new UpdateComicPayload(null, List.of(new UserError("Full archives are copied from dev here; switch it there", "comicId", ErrorCode.VALIDATION_ERROR)));
         }
         if (archives.progress(comic.get()).isEmpty()) {
             return new UpdateComicPayload(null, List.of(new UserError("Its source can't serve a full archive", "comicId", ErrorCode.VALIDATION_ERROR)));

@@ -8,12 +8,12 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -82,31 +82,37 @@ public class StripNumberIndexService {
 
     /**
      * Records a downloaded strip number in the index.
-     * Thread-safe: holds the comic's lock to prevent concurrent modification.
      */
     public void addStripNumberToIndex(int comicId, String comicName, int stripNumber) {
+        addStripNumbersToIndex(comicId, comicName, List.of(stripNumber));
+    }
+
+    /**
+     * Records downloaded strip numbers in the index, writing it once and only when one is new.
+     * Thread-safe: holds the comic's lock to prevent concurrent modification.
+     */
+    public void addStripNumbersToIndex(int comicId, String comicName, Collection<Integer> stripNumbers) {
         ReentrantLock lock = getLock(comicId);
         lock.lock();
         try {
             Set<Integer> strips = getDownloadedStripNumbers(comicId, comicName);
             JsonStateFile<int[]> indexFile = getIndexFile(comicId, comicName);
             if (indexFile.isUnreadable()) {
-                strips.add(stripNumber);
+                strips.addAll(stripNumbers);
                 return;
             }
 
-            if (!strips.contains(stripNumber)) {
-                List<Integer> updated = new ArrayList<>(strips);
-                updated.add(stripNumber);
-                Collections.sort(updated);
+            if (!strips.containsAll(stripNumbers)) {
+                Set<Integer> updated = new TreeSet<>(strips);
+                updated.addAll(stripNumbers);
                 try {
                     indexFile.write(gson.toJson(updated));
                 } catch (IOException e) {
                     log.error("Failed to persist strip index for {}", comicName, e);
                     throw new RuntimeException("Failed to persist strip index to disk", e);
                 }
-                strips.add(stripNumber);
-                log.debug("Added strip #{} to index for comic {}", stripNumber, comicName);
+                strips.addAll(stripNumbers);
+                log.debug("Added strips {} to index for comic {}", stripNumbers, comicName);
             }
         } finally {
             lock.unlock();

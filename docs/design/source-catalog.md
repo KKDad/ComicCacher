@@ -115,6 +115,8 @@ A comic whose source can serve every strip (a source with one comic) has a third
 - Switching it off stops new requests at once and keeps the strips already stored. The comic goes back to its source's usual backfill.
 - Strips that couldn't be fetched twice are skipped for good. **Retry N skipped**, in the row's menu, asks for them again.
 
+On prod, archives are copied from dev once they are complete there, so there is no switch, and dev chooses which comics get one.
+
 ## Visibility
 
 `enabled=false` (Visible off) hides a comic from everyone but admins:

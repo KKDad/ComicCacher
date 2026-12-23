@@ -52,6 +52,7 @@ import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.source.ComicSource;
 import org.stapledon.engine.source.SourceRegistry;
+import org.stapledon.engine.promotion.DevInstance;
 import org.stapledon.engine.storage.ComicIndexService;
 import org.stapledon.engine.storage.StripNumberIndexService;
 
@@ -81,6 +82,7 @@ class ArchiveBackfillServiceTest {
 
     private final Set<Integer> storedNumbers = ConcurrentHashMap.newKeySet();
     private final Set<LocalDate> storedDates = ConcurrentHashMap.newKeySet();
+    private final DevInstance dev = mock(DevInstance.class);
     private final List<Comic> comics = new ArrayList<>();
     private boolean numbersReadable = true;
 
@@ -269,6 +271,15 @@ class ArchiveBackfillServiceTest {
     }
 
     @Test
+    void fetchesNothingWhereArchivesAreCopiedFromDev() {
+        when(dev.isConfigured()).thenReturn(true);
+
+        assertThat(service.hasMissingStrips()).isFalse();
+        assertThat(service.run(null, null)).isEqualTo(new ArchiveRunResult(0, 0));
+        verifyNoInteractions(comicRecords);
+    }
+
+    @Test
     void anAdminsChoiceBeatsTheSourcesSetting() {
         comic(1, NUMBERED).setFullArchive(false);
 
@@ -339,7 +350,7 @@ class ArchiveBackfillServiceTest {
         BackfillCandidates candidates = new BackfillCandidates(comicRecords, config, sources, state);
         ArchiveBackfillStrategy strategy = new ArchiveBackfillStrategy(state, dateIndex, downloaderFacade, missingDates,
                 new NumberedStrips(stripDownloads, stripNumbers), storedStrips);
-        service = new ArchiveBackfillService(strategy, candidates, config, state, stripDownloads, maxPerRun);
+        service = new ArchiveBackfillService(strategy, candidates, config, state, dev, stripDownloads, maxPerRun);
     }
 
     private Comic numbered(int lastStrip) {
