@@ -17,6 +17,7 @@ import org.stapledon.api.dto.auth.AuthRequest;
 import org.stapledon.api.dto.auth.AuthResponse;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
+import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.mail.service.MailService;
 import org.stapledon.core.user.service.UserService;
@@ -93,6 +94,15 @@ class JwtAuthServiceTest {
         verify(userService).registerUser(registrationDto);
         verify(jwtTokenUtil).generateToken(newUser);
         verify(jwtTokenUtil).generateRefreshToken(newUser);
+    }
+
+    @Test
+    void registerShouldSayThatAUsernameIsTaken() {
+        when(userService.existsByUsername("taken")).thenReturn(true);
+
+        assertThatExceptionOfType(AccountRuleException.class)
+                .isThrownBy(() -> authService.register(UserRegistrationDto.builder().username("taken").password("Password1").build()))
+                .withMessageStartingWith("That username is taken");
     }
 
     @Test

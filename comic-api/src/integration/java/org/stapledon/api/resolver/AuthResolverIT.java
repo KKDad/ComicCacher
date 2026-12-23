@@ -86,6 +86,21 @@ class AuthResolverIT extends AbstractHttpGraphQlIntegrationTest {
     }
 
     @Test
+    void register_withATakenUsername_saysItIsTaken() {
+        String username = generateUsername("taken");
+        register(username);
+        var again = new AuthResolver.RegisterInput(username, TEST_PASSWORD, "other-" + username + "@test.com", "Someone Else");
+
+        getGraphQlTester()
+                .document(MUTATION_REGISTER)
+                .variable("input", again)
+                .execute()
+                .errors()
+                .satisfy(errors -> assertThat(errors).first()
+                        .satisfies(error -> assertThat(error.getMessage()).isEqualTo("That username is taken. Choose another.")));
+    }
+
+    @Test
     void register_withValidInput_returnsAuthPayload() {
         String username = generateUsername("reg");
         var input = new AuthResolver.RegisterInput(username, TEST_PASSWORD, username + "@test.com", "Test User");
