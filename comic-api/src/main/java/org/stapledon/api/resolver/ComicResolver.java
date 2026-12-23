@@ -356,6 +356,10 @@ public class ComicResolver {
             // Return navigation hints even when strip not found.
             // Fall back to requestedDate when currentDate is null (not-found results).
             LocalDate date = result.getCurrentDate() != null ? result.getCurrentDate() : result.getRequestedDate();
+            // The first or last strip of a comic that has none: there is no date to give, and the schema needs one
+            if (date == null) {
+                return null;
+            }
             return new ComicStrip(
                     date,
                     false,

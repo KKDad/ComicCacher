@@ -13,9 +13,9 @@ describe('comic detail layout', () => {
     expect(comicTitle).toHaveBeenCalledWith('7');
   });
 
-  it('leaves the default title when the name is unknown', async () => {
+  it('falls back to the site name, not the section title, when the name is unknown', async () => {
     vi.mocked(comicTitle).mockResolvedValue(undefined);
-    await expect(generateMetadata({ params: Promise.resolve({ id: '7' }) })).resolves.toEqual({});
+    await expect(generateMetadata({ params: Promise.resolve({ id: '7' }) })).resolves.toEqual({ title: { absolute: 'Comics Hub' } });
   });
 
   it('renders its children', () => {

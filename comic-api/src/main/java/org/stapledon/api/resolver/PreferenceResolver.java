@@ -12,6 +12,7 @@ import org.stapledon.api.dto.payload.MutationPayloads.FavoritePayload;
 import org.stapledon.api.dto.payload.MutationPayloads.UpdateDisplaySettingsPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.UpdateLastReadPayload;
 import org.stapledon.api.dto.preference.UserPreference;
+import org.stapledon.common.model.ComicNotFoundException;
 import org.stapledon.core.preference.service.PreferenceService;
 import org.stapledon.engine.management.ComicRecordService;
 
@@ -88,6 +89,13 @@ public class PreferenceResolver {
         return comicRecords.getComic(comicId).map(visibility::canSee).orElse(true);
     }
 
+    /** Refuses to save an id that no comic has, or one hidden from the caller. Removing a favorite doesn't check, so a stale one can go. */
+    private void requireComic(int comicId) {
+        if (visibility.visible(comicRecords.getComic(comicId)).isEmpty()) {
+            throw new ComicNotFoundException(comicId);
+        }
+    }
+
     // =========================================================================
     // Mutations
     // =========================================================================
@@ -101,6 +109,7 @@ public class PreferenceResolver {
             @AuthenticationPrincipal UserDetails userDetails,
             @Argument int comicId) {
 
+        requireComic(comicId);
         log.info("Adding comic {} to favorites for user: {}", comicId, userDetails.getUsername());
 
         UserPreference pref = preferenceService.addFavorite(userDetails.getUsername(), comicId)
@@ -134,6 +143,7 @@ public class PreferenceResolver {
             @Argument int comicId,
             @Argument LocalDate date) {
 
+        requireComic(comicId);
         log.info("Updating last read date for comic {} to {} for user: {}", comicId, date, userDetails.getUsername());
 
         UserPreference pref = preferenceService.updateLastRead(userDetails.getUsername(), comicId, date)

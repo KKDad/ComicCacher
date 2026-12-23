@@ -14,9 +14,13 @@ import org.stapledon.api.dto.payload.MutationPayloads.UpdateProfilePayload;
 import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.core.auth.model.AuthenticationException;
+import org.stapledon.core.user.service.AccountRules;
 import org.stapledon.core.user.service.UserService;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -66,6 +70,15 @@ public class UserResolver {
         User currentUser = userService.getUser(userDetails.getUsername())
                 .orElseThrow(() -> new AuthenticationException("User not found"));
 
+        List<UserError> problems = Stream.of(
+                        Optional.ofNullable(input.email()).flatMap(AccountRules::emailProblem).map(problem -> invalid(problem, "email")),
+                        AccountRules.displayNameProblem(input.displayName()).map(problem -> invalid(problem, "displayName")))
+                .flatMap(Optional::stream)
+                .toList();
+        if (!problems.isEmpty()) {
+            return new UpdateProfilePayload(currentUser, problems);
+        }
+
         // Update fields if provided
         User updatedUser = User.builder()
                 .username(currentUser.getUsername())
@@ -91,8 +104,9 @@ public class UserResolver {
             @Argument String currentPassword,
             @Argument String newPassword) {
 
-        if (newPassword == null || newPassword.isEmpty()) {
-            throw new IllegalArgumentException("New password is required");
+        Optional<String> problem = AccountRules.passwordProblem(newPassword);
+        if (problem.isPresent()) {
+            return new UpdatePasswordPayload(false, List.of(invalid(problem.get(), "newPassword")));
         }
 
         String username = userDetails.getUsername();
@@ -116,6 +130,10 @@ public class UserResolver {
         boolean deleted = userService.deleteUser(username);
         log.info("AUDIT user account delete: username={}, deleted={}", username, deleted);
         return new DeleteAccountPayload(deleted, List.of());
+    }
+
+    private static UserError invalid(String message, String field) {
+        return new UserError(message, field, ErrorCode.VALIDATION_ERROR);
     }
 
     // =========================================================================

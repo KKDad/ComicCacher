@@ -14,6 +14,7 @@ import { ResultsLegend } from '@/components/retrieval-status/results-legend';
 import { ComicRetrievalDrawer } from '@/components/retrieval-status/comic-retrieval-drawer';
 import { ComicRetrievalPanel } from '@/components/retrieval-status/comic-retrieval-panel';
 import { useResponsiveNav } from '@/hooks/use-responsive-nav';
+import { useUrlText } from '@/hooks/use-url-text';
 import { RetrievalFilters, type Filters } from '@/components/retrieval-status/retrieval-filters';
 import { compareNames } from '@/lib/sort';
 import { MAX_WINDOW, WINDOWS, bySeverity, isRunInProgress, needsAttention, type ComicHealth, type RetrievalHealth } from '@/components/retrieval-status/health';
@@ -60,7 +61,10 @@ function RetrievalStatus() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const filters = readFilters(new URLSearchParams(searchParams.toString()));
+  const urlFilters = readFilters(new URLSearchParams(searchParams.toString()));
+  // The search box keeps its own text, as the address lags behind typing
+  const { text: query, setText: setQuery, markWritten } = useUrlText(urlFilters.query);
+  const filters = { ...urlFilters, query };
   // Comic ids can be negative: older comics took theirs from the name's hash
   const comicParam = searchParams.get('comic');
   const selectedId = comicParam != null && /^-?\d+$/.test(comicParam) ? Number(comicParam) : null;
@@ -84,9 +88,14 @@ function RetrievalStatus() {
       .toSorted(filters.attentionOnly ? bySeverity : byActiveThenName);
   }, [health, filters.query, filters.attentionOnly, filters.source]);
 
-  const select = (comicId: number | null, next: Filters = filters) =>
+  const select = (comicId: number | null, next: Filters = filters) => {
+    markWritten(next.query);
     router.replace(`${pathname}${writeFilters(next, comicId)}`, { scroll: false });
-  const setFilters = (next: Filters) => select(selectedId, next);
+  };
+  const setFilters = (next: Filters) => {
+    setQuery(next.query);
+    select(selectedId, next);
+  };
   const selected: ComicHealth | null = shown.find((c) => c.comicId === selectedId) ?? null;
   // The panel follows the filters and is never empty: without a listed selection it shows the worst listed comic needing
   // attention, or the first one listed

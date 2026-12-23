@@ -9,9 +9,14 @@ import org.springframework.stereotype.Controller;
 import org.stapledon.api.dto.auth.AuthRequest;
 import org.stapledon.api.dto.auth.AuthResponse;
 import org.stapledon.api.dto.user.UserRegistrationDto;
+import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.auth.service.AuthService;
+import org.stapledon.core.user.service.AccountRules;
+
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,6 +37,13 @@ public class AuthResolver {
     @MutationMapping
     public AuthResponse register(@Argument("input") RegisterInput input) {
         log.info("GraphQL: User registration request for: {}", input.username());
+        Stream.of(AccountRules.usernameProblem(input.username()), AccountRules.passwordProblem(input.password()),
+                        AccountRules.emailProblem(input.email()), AccountRules.displayNameProblem(input.displayName()))
+                .flatMap(Optional::stream)
+                .findFirst()
+                .ifPresent(problem -> {
+                    throw new AccountRuleException(problem);
+                });
 
         UserRegistrationDto registrationDto = UserRegistrationDto.builder().username(input.username()).password(input.password()).email(input.email()).displayName(input.displayName())
                 .build();
@@ -116,6 +128,10 @@ public class AuthResolver {
     @MutationMapping
     public AuthResponse resetPassword(@Argument String token, @Argument String newPassword) {
         log.info("GraphQL: Password reset with token");
+        // Checked before the token is used, so it still works for a second try
+        AccountRules.passwordProblem(newPassword).ifPresent(problem -> {
+            throw new AccountRuleException(problem);
+        });
         return authService.resetPassword(token, newPassword)
                 .orElseThrow(() -> new AuthenticationException("Password reset failed"));
     }
