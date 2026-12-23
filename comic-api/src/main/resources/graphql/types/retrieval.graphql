@@ -284,6 +284,13 @@ type ComicRetrievalHealth {
     stale: Boolean!
 
     """
+    Whether the comic has gone without a new strip on disk for long enough to report (comics.alerts.*). A dated comic is
+    judged by how long its first missing strip has been due; a numbered comic that hasn't ended, by the age of its newest.
+    False for an inactive comic.
+    """
+    noNewStrips: Boolean!
+
+    """
     Publication days in a row, counting back from the latest, with no strip on disk.
     """
     missingStreak: Int!

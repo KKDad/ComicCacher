@@ -84,4 +84,16 @@ class StripNumberIndexServiceTest {
     private static void permissions(Path path, String permissions) throws IOException {
         Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(permissions));
     }
+
+    @Test
+    void anAskUnderTheOldNameAfterARenameDoesNotLoseTheNumbers() throws IOException {
+        Files.createDirectories(tempDir.resolve("OldName"));
+        indexService.addStripNumberToIndex(1, "OldName", 1);
+        Files.move(tempDir.resolve("OldName"), tempDir.resolve("NewName"));
+        indexService.invalidateCache(1);
+
+        assertThat(indexService.getDownloadedStripNumbers(1, "OldName")).isEmpty();
+
+        assertThat(indexService.getDownloadedStripNumbers(1, "NewName")).containsExactly(1);
+    }
 }

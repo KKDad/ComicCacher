@@ -287,6 +287,8 @@ mutation {
 
 The same validation as `createComic`, applied only to the fields that change, so a value saved before the rules existed never blocks an unrelated change. A new start is recorded as `startSource: MANUAL`. A stored strip older than the start corrects it on save (see [start dates](../design/source-catalog.md#start-dates)).
 
+A new `name` moves the comic's folder to match, strips and all (see [renaming](../storage/overview.md#renaming-a-comic)). If the folder can't be moved, or a folder for the new name already exists, nothing changes and the error is on `input.name`. A comic with no `sourceIdentifier` gets the one its old name gave, so the source is still asked for the same comic.
+
 ```graphql
 mutation {
   updateComic(id: 42, input: { enabled: false }) {

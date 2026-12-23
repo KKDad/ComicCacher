@@ -1,5 +1,6 @@
 package org.stapledon.engine.downloader;
 
+import static org.mockito.Mockito.withSettings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -81,6 +83,17 @@ class ComicDownloaderFacadeTest {
         assertThat(result.getRequest()).isEqualTo(request);
         verify(goComicsStrategy).downloadStrip(request);
         verify(comicsKingdomStrategy, never()).downloadStrip(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ended, true", "running, false", "gocomics, false", "unknown, false"})
+    void onlyAnIndexedStrategySaysItsRunHasEnded(String source, boolean ended) {
+        IndexedComicDownloaderStrategy finished = Mockito.mock(IndexedComicDownloaderStrategy.class, withSettings().defaultAnswer(_ -> true));
+        IndexedComicDownloaderStrategy running = Mockito.mock(IndexedComicDownloaderStrategy.class);
+        facade.registerDownloaderStrategy("ended", finished);
+        facade.registerDownloaderStrategy("running", running);
+
+        assertThat(facade.hasRunEnded(source)).isEqualTo(ended);
     }
 
     @Test

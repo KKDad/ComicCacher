@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,8 +27,10 @@ import org.stapledon.api.resolver.ComicMutationResolver.UpdateComicInput;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.engine.management.ComicRecordService;
+import org.stapledon.engine.source.ComicSource;
 import org.stapledon.engine.source.ComicValidator;
 import org.stapledon.engine.source.ComicValidator.Problem;
+import org.stapledon.engine.source.SourceRegistry;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -46,6 +49,9 @@ class ComicMutationResolverTest {
 
     @Mock
     private ComicValidator validator;
+
+    @Mock
+    private SourceRegistry sources;
 
     @InjectMocks
     private ComicMutationResolver resolver;
@@ -115,7 +121,7 @@ class ComicMutationResolverTest {
     }
 
     private void givenUpdatesApplyTo(Comic current) {
-        when(comicRecords.updateComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.<UnaryOperator<Comic>>getArgument(1).apply(current)));
+        when(comicRecords.editComic(eq(1), any())).thenAnswer(inv -> Optional.of(inv.<UnaryOperator<Comic>>getArgument(1).apply(current)));
     }
 
     @ParameterizedTest
@@ -178,6 +184,48 @@ class ComicMutationResolverTest {
 
         assertThat(payload.comic()).isNull();
         assertThat(payload.errors()).extracting(error -> error.field()).containsExactly("input.name");
-        verify(comicRecords, never()).updateComic(anyInt(), any());
+        verify(comicRecords, never()).editComic(anyInt(), any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        ", oldname, oldname",
+        "kept, oldname, kept",
+        ", 'bad&name', "
+    })
+    void renamingKeepsTheIdentifierTheSourceTookFromTheOldName(String stored, String derived, String expected) {
+        Comic existing = testComic.toBuilder().name("Old Name").source("gocomics").sourceIdentifier(stored).build();
+        when(comicRecords.getComic(1)).thenReturn(Optional.of(existing));
+        when(validator.validateUpdate(any(), any())).thenReturn(List.of());
+        givenUpdatesApplyTo(existing);
+        if (stored == null) {
+            ComicSource source = mock(ComicSource.class);
+            when(source.identifierFor(existing)).thenReturn(derived);
+            when(sources.find("gocomics")).thenReturn(Optional.of(source));
+        }
+
+        Comic comic = resolver.updateComic(1, renameTo("New Name")).comic();
+
+        assertThat(comic.getName()).isEqualTo("New Name");
+        assertThat(comic.getSourceIdentifier()).isEqualTo(expected);
+    }
+
+    @Test
+    void renameThatCannotMoveTheFolderIsAnErrorOnTheName() {
+        when(comicRecords.getComic(1)).thenReturn(Optional.of(testComic));
+        when(validator.validateUpdate(any(), any())).thenReturn(List.of());
+        when(comicRecords.editComic(eq(1), any())).thenThrow(new ComicRecordService.FolderMoveException("taken"));
+
+        UpdateComicPayload payload = resolver.updateComic(1, renameTo("New Name"));
+
+        assertThat(payload.comic()).isNull();
+        assertThat(payload.errors()).singleElement().satisfies(error -> {
+            assertThat(error.field()).isEqualTo("input.name");
+            assertThat(error.message()).isEqualTo("taken");
+        });
+    }
+
+    private static UpdateComicInput renameTo(String name) {
+        return new UpdateComicInput(name, null, null, null, null, null, null, null, null, null, null);
     }
 }

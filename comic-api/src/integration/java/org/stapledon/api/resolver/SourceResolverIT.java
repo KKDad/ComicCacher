@@ -7,15 +7,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
+import org.stapledon.common.dto.Comic;
+import org.stapledon.common.dto.ComicIdentifier;
+import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.source.CatalogDetails;
 import org.stapledon.engine.source.SourceCatalogEntry;
 import org.stapledon.engine.source.SourceCatalogRepository;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -74,6 +80,9 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
 
     @Autowired
     private ComicRecordService comics;
+
+    @Autowired
+    private ComicStorageFacade storage;
 
     @LocalServerPort
     private int port;
@@ -222,6 +231,30 @@ class SourceResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .path("updateComic.comic.startSource").entity(String.class).isEqualTo("MANUAL");
 
         assertThat(comics.getComic(id).orElseThrow().isActive()).isFalse();
+    }
+
+    @Test
+    void renamingAComicKeepsItsStrips() throws IOException {
+        authenticateAsAdmin();
+        Integer id = getGraphQlTester().document(MUTATION_CREATE)
+                .variable("input", Map.of("name", "Before Rename", "source", "stub", "sourceIdentifier", "before-rename"))
+                .execute().errors().verify()
+                .path("createComic.comic.id").entity(Integer.class).get();
+        created.add(id);
+        LocalDate date = LocalDate.of(2020, 1, 15);
+        Path strip = Files.createDirectories(storage.getCacheRoot().resolve("BeforeRename/2020")).resolve("2020-01-15.png");
+        Files.writeString(strip, "strip");
+
+        getGraphQlTester().document(MUTATION_UPDATE)
+                .variable("id", id)
+                .variable("input", Map.of("name", "After Rename"))
+                .execute().errors().verify()
+                .path("updateComic.errors").entityList(Object.class).hasSize(0);
+
+        Comic renamed = comics.getComic(id).orElseThrow();
+        assertThat(renamed.getName()).isEqualTo("After Rename");
+        assertThat(storage.getAvailableDates(ComicIdentifier.from(renamed))).containsExactly(date);
+        assertThat(storage.getCacheRoot().resolve("BeforeRename")).doesNotExist();
     }
 
     @Test

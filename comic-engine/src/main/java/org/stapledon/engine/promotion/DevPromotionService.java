@@ -172,7 +172,6 @@ public class DevPromotionService {
                 continue;
             }
             comics++;
-            ComicIdentifier id = ComicIdentifier.from(comic);
             LocalDate oldestSaved = null;
             LocalDate newestSaved = null;
             try (var _ = MDC.putCloseable(LogContext.COMIC, comic.getName())) {
@@ -181,6 +180,8 @@ public class DevPromotionService {
                         continue;
                     }
                     try (var _ = MDC.putCloseable(LogContext.DATE, date.toString())) {
+                        // As it is now: it may have been renamed since the run began
+                        ComicIdentifier id = ComicIdentifier.from(comicRecords.getComic(comic.getId()).orElse(comic));
                         if (storageFacade.stripExists(id, date)) {
                             log.debug("{} {} is already here", comic.getName(), date);
                             alreadyHere++;
@@ -192,8 +193,14 @@ public class DevPromotionService {
                             failed++;
                             continue;
                         }
-                        SaveResult result = storageFacade.saveStrip(id, date,
-                                ComicSaveData.builder().imageData(strip.get().imageData()).text(strip.get().text()).build());
+                        ComicSaveData saveData = ComicSaveData.builder().imageData(strip.get().imageData()).text(strip.get().text()).build();
+                        Optional<SaveResult> written = comicRecords.writeToFolder(comic.getId(),
+                                current -> storageFacade.saveStrip(ComicIdentifier.from(current), date, saveData));
+                        if (written.isEmpty()) {
+                            log.info("{} was deleted during the promotion; skipping the rest of its strips", comic.getName());
+                            break;
+                        }
+                        SaveResult result = written.get();
                         if (result.wasSaved()) {
                             log.debug("Promoted {} {}", comic.getName(), date);
                             // Replaces a failed download's record, so retrieval status matches what's on disk

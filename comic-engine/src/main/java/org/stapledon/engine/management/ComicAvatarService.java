@@ -103,7 +103,8 @@ public class ComicAvatarService {
             return false;
         }
         Comic comic = found.get();
-        if (!storageFacade.saveAvatar(ComicIdentifier.from(comic), imageData)) {
+        boolean saved = comics.writeToFolder(comicId, current -> storageFacade.saveAvatar(ComicIdentifier.from(current), imageData)).orElse(false);
+        if (!saved) {
             log.error("Failed to save avatar for '{}'", comic.getName());
             return false;
         }

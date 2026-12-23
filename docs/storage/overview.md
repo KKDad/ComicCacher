@@ -94,6 +94,12 @@ Nothing reads or deletes a file that was moved aside. No scan matches its name, 
 
 `tmp/` holds files that can be rebuilt, such as the Sources page's catalog thumbnails. Deleting a comic moves its directory here in one step (`deleted-comic-{id}-{uuid}`) before removing the files, so it is never left with only some of its strips; what the NAS won't let go of (`@eaDir`) stays behind. Delete `tmp/` at any time.
 
+## Renaming a Comic
+
+A comic's directory is its name without spaces, so `updateComic` moves the directory when the name changes (`ComicRecordService.editComic`). Each comic has a lock: whatever writes into its directory (a downloaded or promoted strip, an avatar) holds it for reading through `writeToFolder`, and names the directory from the comic as it is at that moment. A rename, like a delete, takes it for writing, so it waits for writes in progress and new ones wait for it. Downloads themselves aren't blocked, only the saving. The date and strip number indexes are cached by id and directory, so a job still holding the old name can't leave an empty index behind for the new one.
+
+The rename is refused when a directory for the new name already exists beside the old one; move or merge it by hand. If `comics.json` can't be saved, the directory is moved back. Paths stored in the sidecars and hash files keep the old directory; nothing reads them. Access metrics are kept by name, so the old name's counts stay under it.
+
 ## `@eaDir` Exclusion
 
 The cache is typically hosted on a Synology NAS. Synology creates `@eaDir` metadata directories inside every directory for thumbnail indexing. These are excluded from all filesystem scans:

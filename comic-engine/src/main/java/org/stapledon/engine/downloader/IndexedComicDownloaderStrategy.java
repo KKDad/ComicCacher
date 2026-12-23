@@ -22,4 +22,11 @@ public interface IndexedComicDownloaderStrategy extends ComicDownloaderStrategy 
      * The strategy discovers the actual date from the source's response.
      */
     ComicDownloadResult downloadStrip(Comic comic, int stripNumber);
+
+    /**
+     * Whether the comic has finished, so no newer strip will ever be published.
+     */
+    default boolean runEnded() {
+        return false;
+    }
 }

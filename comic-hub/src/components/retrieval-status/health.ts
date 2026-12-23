@@ -16,9 +16,14 @@ export function isRunInProgress(run: RetrievalHealth['lastRun'] | undefined): bo
   return run?.status === 'STARTED' || run?.status === 'STARTING';
 }
 
-/** An active comic missing its latest expected strip, or one whose newest strip is older than its schedule allows. */
+/** An active comic missing its latest expected strip, behind its schedule, or too long without a new strip. */
 export function needsAttention(comic: ComicHealth): boolean {
-  return comic.active && (comic.missingStreak > 0 || comic.stale);
+  return comic.active && (comic.missingStreak > 0 || comic.stale || comic.noNewStrips);
+}
+
+/** The longest without a new strip first (a comic with none at all before the rest), then by name. */
+export function byOldestNewest(a: ComicHealth, b: ComicHealth): number {
+  return (a.newest ?? '').localeCompare(b.newest ?? '') || compareNames(a.comicName, b.comicName);
 }
 
 /** Worst first: the longest missing streak, then stale, then by name. */

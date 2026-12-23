@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Search, X } from 'lucide-react';
@@ -21,6 +21,7 @@ import { useUrlText } from '@/hooks/use-url-text';
 import { getGravatarUrl } from '@/lib/gravatar';
 import { initials } from '@/lib/initials';
 import { isOperator } from '@/lib/roles';
+import { AboutDialog } from './about-dialog';
 import { Logo } from './logo';
 import { operationsNavItems } from './nav-items';
 
@@ -70,6 +71,8 @@ export function Header() {
   // The box keeps its own text, and takes the address's only when something else changed it (the back button, a link)
   const { text: searchValue, setText: setSearchValue, markWritten } = useUrlText(urlQuery);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
   const [gravatarUrl, setGravatarUrl] = useState<string | null>(null);
 
   // Refining a search replaces the history entry; arriving from elsewhere pushes one.
@@ -132,6 +135,7 @@ export function Header() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
+                ref={accountButtonRef}
                 variant="ghost"
                 size="icon"
                 className="rounded-full"
@@ -170,11 +174,14 @@ export function Header() {
                 </>
               )}
               <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setAboutOpen(true)}>About Comics Hub</DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem onClick={logout} className="text-error">
                 Sign out
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} returnFocusRef={accountButtonRef} />
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import {
   formatShortDate,
   formatFullDate,
   formatAbsoluteTime,
+  formatDateTime,
   formatRelativeTime,
   formatDuration,
   formatMediumDate,
@@ -39,6 +40,12 @@ describe('date-utils', () => {
       const result = formatAbsoluteTime('2026-03-18T15:30:00Z');
       expect(result).toContain('Mar');
       expect(result).toContain('18');
+    });
+  });
+
+  describe('formatDateTime', () => {
+    it('includes the year and the local time', () => {
+      expect(formatDateTime('2026-03-18T15:30:00Z')).toMatch(/Mar 18, 2026.*11:30/);
     });
   });
 

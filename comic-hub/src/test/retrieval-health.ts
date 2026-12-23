@@ -40,6 +40,7 @@ export function comic(comicId: number, comicName: string, extra: Partial<ComicHe
     newest: TARGET_DATE,
     expectedLatest: TARGET_DATE,
     stale: false,
+    noNewStrips: false,
     missingStreak: 0,
     latestError: null,
     days: days(30),

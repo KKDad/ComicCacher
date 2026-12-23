@@ -51,6 +51,14 @@ public class SchlockMercenaryDownloaderStrategy extends AbstractIndexedDownloade
 
     /**
      * {@inheritDoc}
+     */
+    @Override
+    public boolean runEnded() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
      * The run has ended, so this is always its last strip.
      */
     @Override
