@@ -74,6 +74,11 @@ class SchlockMercenaryDownloaderStrategyTest {
     }
 
     @Test
+    void theRunHasEnded() {
+        assertThat(strategy.runEnded()).isTrue();
+    }
+
+    @Test
     void takesTheLastDayOfTheStoryAsTheLatest() {
         strategy.html = page(LocalDate.of(2020, 7, 24), "/strip/7348/0/a.jpg", "/strip/7348/1/b.jpg");
         validImage();

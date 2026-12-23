@@ -54,6 +54,7 @@ query GetRetrievalHealth($days: Int, $errorLimit: Int) {
       newest
       expectedLatest
       stale
+      noNewStrips
       missingStreak
       latestError {
         ...RetrievalRecordFields

@@ -152,6 +152,14 @@ public class ComicDownloaderFacade implements DownloaderFacade {
         return downloaderStrategies.get(source) instanceof DailyComicDownloaderStrategy daily ? daily.releaseDelayDays() : 0;
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean hasRunEnded(String source) {
+        return downloaderStrategies.get(source) instanceof IndexedComicDownloaderStrategy indexed && indexed.runEnded();
+    }
+
     private ComicDownloadRequest buildRequestFromComic(Comic comic) {
         return ComicDownloadRequest.builder()
                 .comicId(comic.getId())
