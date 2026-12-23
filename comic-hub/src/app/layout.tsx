@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
+import { NONCE_HEADER } from "@/lib/csp";
 import { Figtree, Bricolage_Grotesque, DynaPuff } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/lib/providers";
@@ -52,16 +54,19 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Reading it also renders every page on request, which a per-request nonce needs
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
+
   return (
     // suppressHydrationWarning: the inline script sets the theme class on <html> before React hydrates
     <html lang="en" suppressHydrationWarning>
       <head>
-        <InlineScript html={THEME_BOOTSTRAP_SCRIPT} />
+        <InlineScript html={THEME_BOOTSTRAP_SCRIPT} nonce={nonce} />
       </head>
       <body
         className={`${figtree.variable} ${bricolage.variable} ${dynaPuff.variable} antialiased`}
