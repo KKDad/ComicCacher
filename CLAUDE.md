@@ -55,6 +55,16 @@ graph TD
 - Branch naming: `feature/description` or `fix/description`
 - Push and create PR via `gh pr create`
 
+## Updating the Changelog
+
+**Never read all of `CHANGELOG.md`.** It is long, and new entries only ever go in `## [Unreleased]` at the top.
+
+1. Print just that section: `awk '/^## \[/ && ++n == 2 {exit} {print}' CHANGELOG.md`
+2. Read the file with `limit: 30` (raise it if the section is longer), then use Edit. Don't rewrite the file
+3. Add a bullet under `### Added`, `### Changed`, `### Removed` or `### Fixed`, creating the heading if it's missing. Say what changed for the user, and end with the PR number, `(#123)`, when it's known
+
+To look up an older entry, search for it (`grep -n "keyword" CHANGELOG.md`) and read only the lines around the match. For a release, add `## [x.y.z] - YYYY-MM-DD` under `## [Unreleased]`, so its entries move to the new version.
+
 ## Module Standards
 
 Each module has its own coding standards. **Module-level standards override this file.**
@@ -113,6 +123,7 @@ Full docs live in [@~/docs/README.md](docs/README.md):
 
 | Area | Key Documents |
 |------|--------------|
+| **Start here** | [@~/docs/running.md](docs/running.md) (build, run, first admin), [@~/docs/sources.md](docs/sources.md) (supported sites) |
 | **API** | [@~/docs/api/overview.md](docs/api/overview.md) (auth, pagination, errors), [@~/docs/api/comics.md](docs/api/comics.md), [@~/docs/api/batch-jobs.md](docs/api/batch-jobs.md) |
 | **Design** | [@~/docs/design/architecture.md](docs/design/architecture.md), [@~/docs/design/batch-jobs.md](docs/design/batch-jobs.md), [@~/docs/design/downloader-strategies.md](docs/design/downloader-strategies.md) |
 | **Storage** | [@~/docs/storage/overview.md](docs/storage/overview.md) (NFS layout, atomic writes), [@~/docs/storage/comic-data.md](docs/storage/comic-data.md) |

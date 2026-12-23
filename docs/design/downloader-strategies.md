@@ -416,7 +416,7 @@ Both sites run on the ComicControl CMS, and `ComicControlPages` reads their page
 
 ## Adding a New Source
 
-A source is a downloader strategy plus one `ComicSource` bean. `SourceRegistry` picks the bean up, registers its downloader, and adds the source to the batch jobs' `source` parameter, comic validation and the Sources page. No other wiring is needed.
+A source is a downloader strategy plus one `ComicSource` bean. `SourceRegistry` picks the bean up, registers its downloader, and adds the source to the batch jobs' `source` parameter, comic validation and the Sources page. No other wiring is needed. List it in [Supported Sources](../sources.md) too.
 
 ### Daily Comic Source
 

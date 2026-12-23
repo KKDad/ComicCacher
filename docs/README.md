@@ -1,5 +1,12 @@
 # ComicCacher Documentation
 
+## Getting Started
+
+| Document | Description |
+|----------|-------------|
+| [@~/docs/running.md](running.md) | Build and run it, in containers or from source, and set up the first admin |
+| [@~/docs/sources.md](sources.md) | The sites comics can be downloaded from |
+
 ## API Reference
 
 GraphQL-first API with JWT authentication, three roles (USER, OPERATOR, ADMIN; OPERATOR is only assigned by hand, see [Roles](api/overview.md#roles)), and a few REST endpoints for images, health checks and dev-to-prod promotion.
