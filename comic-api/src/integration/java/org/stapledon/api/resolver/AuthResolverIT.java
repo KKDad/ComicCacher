@@ -7,6 +7,8 @@ import org.springframework.graphql.test.tester.GraphQlTester;
 import org.springframework.graphql.test.tester.HttpGraphQlTester;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
 
+import java.util.Locale;
+
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -116,6 +118,19 @@ class AuthResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .path("register.token")
                 .entity(String.class)
                 .satisfies(token -> assertThat(token).isNotEmpty());
+    }
+
+    @Test
+    void login_withAnEmailAddress_returnsTheAccount() {
+        String username = generateUsername("mail");
+        register(username);
+
+        getGraphQlTester()
+                .document(MUTATION_LOGIN)
+                .variable("input", new AuthResolver.LoginInput(username.toUpperCase(Locale.ROOT) + "@Test.com", TEST_PASSWORD))
+                .execute()
+                .errors().verify()
+                .path("login.username").entity(String.class).isEqualTo(username);
     }
 
     @Test

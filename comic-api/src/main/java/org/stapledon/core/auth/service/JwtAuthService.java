@@ -6,7 +6,6 @@ import org.stapledon.api.dto.auth.AuthRequest;
 import org.stapledon.api.dto.auth.AuthResponse;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
-import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.mail.service.MailService;
@@ -36,33 +35,21 @@ public class JwtAuthService implements AuthService {
     @Override
     public Optional<AuthResponse> register(UserRegistrationDto registrationDto) {
         log.info("Registering new user: {}", registrationDto.getUsername());
-        if (userService.existsByUsername(registrationDto.getUsername())) {
-            throw new AccountRuleException("That username is taken. Choose another.");
-        }
-        if (userService.isEmailTaken(registrationDto.getEmail(), registrationDto.getUsername())) {
-            throw new AccountRuleException("That email address already has an account. Sign in, or reset its password.");
-        }
-
-        Optional<User> userOpt = userService.registerUser(registrationDto);
-
-        if (userOpt.isEmpty()) {
-            log.warn("User registration failed: {}", registrationDto.getUsername());
-            return Optional.empty();
-        }
-
+        Optional<User> registered = userService.registerUser(registrationDto);
         // An account deleted before 2.7.4 left its favorites and reading positions behind
-        preferenceService.forgetUser(registrationDto.getUsername());
-        return userOpt.map(this::issueTokens);
+        registered.map(User::getUsername).ifPresent(preferenceService::forgetUser);
+        return registered.map(this::issueTokens);
     }
 
     @Override
     public Optional<AuthResponse> login(AuthRequest authRequest) {
-        log.info("User login: {}", authRequest.username());
+        String name = LogContext.maskSignInName(authRequest.username());
+        log.info("User login: {}", name);
 
         Optional<User> userOpt = userService.authenticateUser(authRequest.username(), authRequest.password());
 
         if (userOpt.isEmpty()) {
-            log.warn("Authentication failed for user: {}", authRequest.username());
+            log.warn("Authentication failed for user: {}", name);
             throw new BadCredentialsException("Invalid username or password");
         }
 

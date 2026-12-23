@@ -177,7 +177,7 @@ class BatchJobResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .execute()
                 .errors().verify()
                 .path("triggerJob.batchJob").valueIsNull()
-                .path("triggerJob.errors[0].message").entity(String.class).matches(msg -> msg.contains("not available"));
+                .path("triggerJob.errors[0].message").entity(String.class).matches(msg -> msg.equals("There is no job named NonexistentJob"));
     }
 
     @Test
@@ -200,7 +200,7 @@ class BatchJobResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .execute()
                 .errors().verify()
                 .path("toggleJobScheduler.scheduler").valueIsNull()
-                .path("toggleJobScheduler.errors[0].message").entity(String.class).matches(msg -> msg.contains("not available"));
+                .path("toggleJobScheduler.errors[0].message").entity(String.class).matches(msg -> msg.equals("There is no job named NonexistentJob"));
     }
 
     @Test

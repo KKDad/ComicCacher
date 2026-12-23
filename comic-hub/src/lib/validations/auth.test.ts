@@ -3,6 +3,7 @@ import {
   loginSchema,
   registerSchema,
   forgotPasswordSchema,
+  resetPasswordSchema,
 } from './auth';
 
 describe('Auth Validation Schemas', () => {
@@ -259,6 +260,30 @@ describe('Auth Validation Schemas', () => {
         expect(result.error.issues[0].message).toContain('too long');
       }
     });
+  });
+
+  it.each(['', ' ', '   ', '\t', '\u00a0'])('should require more than spaces in a display name: %j', (displayName) => {
+    const result = registerSchema.safeParse({
+      username: 'testuser', email: 'test@example.com', displayName, password: 'SecurePass123', confirmPassword: 'SecurePass123',
+    });
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual(['Display name is required']);
+  });
+
+  // "Passw0r" is 7 bytes; é is two and 😀 four
+  it.each([
+    ['a', 65, true],
+    ['a', 66, false],
+    ['é', 32, true],
+    ['é', 33, false],
+    ['😀', 16, true],
+    ['😀', 17, false],
+  ])('should limit a new password to 72 bytes: %s × %i', (filler, count, accepted) => {
+    const password = 'Passw0r' + filler.repeat(count);
+    const registration = { username: 'testuser', email: 'test@example.com', displayName: 'Test', password, confirmPassword: password };
+
+    expect(registerSchema.safeParse(registration).success).toBe(accepted);
+    expect(resetPasswordSchema.safeParse({ token: 'token', password, confirmPassword: password }).success).toBe(accepted);
+    expect(loginSchema.safeParse({ username: 'testuser', password }).success).toBe(true);
   });
 
   describe('forgotPasswordSchema', () => {

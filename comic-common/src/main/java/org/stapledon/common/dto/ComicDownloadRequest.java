@@ -25,8 +25,17 @@ public class ComicDownloadRequest {
 
     private final String sourceIdentifier;
 
+    /**
+     * The strip's date. Null when a numbered strip is asked for and its date isn't known yet.
+     */
     @ToString.Include
     private final LocalDate date;
+
+    /**
+     * The strip's number when a numbered comic's strip is asked for by number, otherwise null.
+     */
+    @ToString.Include
+    private final Integer stripNumber;
 
     /**
      * When true, an HTTP 429 fails the download at once instead of retrying. The source-wide backoff still applies. Used by backfill, which can simply try again later.

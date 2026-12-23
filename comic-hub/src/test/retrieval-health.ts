@@ -8,6 +8,7 @@ export function record(comicDate: string, status: RetrievalStatusEnum, extra: Pa
   return {
     id: `1_${comicDate}`,
     comicDate,
+    stripNumber: null,
     status,
     errorMessage: status === RetrievalStatusEnum.Success ? null : `${status} message`,
     httpStatusCode: null,

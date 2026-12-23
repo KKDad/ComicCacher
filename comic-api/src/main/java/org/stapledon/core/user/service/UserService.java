@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserConfig;
 import org.stapledon.api.dto.user.UserRegistrationDto;
+import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.common.util.LogContext;
 import org.stapledon.infrastructure.config.ConfigurationFacade;
 
@@ -11,7 +12,9 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.ToString;
@@ -30,12 +33,16 @@ import org.mindrot.jbcrypt.BCrypt;
 @RequiredArgsConstructor
 public class UserService {
 
+    /** Checked when there is no account to check, so that the answer takes as long and doesn't tell whether there is one. */
+    private static final String NO_ACCOUNT_HASH = BCrypt.hashpw(UUID.randomUUID().toString(), BCrypt.gensalt());
+
     private final ConfigurationFacade configurationFacade;
 
     private UserConfig userConfig;
 
     /**
-     * Registers a new user. Empty when a detail is missing, the username or email address is taken or the account can't be saved.
+     * Registers a new user. Empty when a detail is missing or the account can't be saved. Throws {@link AccountRuleException} when the username or email
+     * address is taken.
      */
     public Optional<User> registerUser(UserRegistrationDto registrationDto) {
         if (registrationDto == null || isMissing(registrationDto.getUsername()) || isMissing(registrationDto.getPassword())) {
@@ -45,16 +52,11 @@ public class UserService {
 
         String username = registrationDto.getUsername();
         try {
+            refuseTaken(username, registrationDto.getEmail());
             String passwordHash = BCrypt.hashpw(registrationDto.getPassword(), BCrypt.gensalt());
             synchronized (this) {
-                if (existsByUsername(username)) {
-                    log.warn("Username already exists: {}", username);
-                    return Optional.empty();
-                }
-                if (isEmailTaken(registrationDto.getEmail(), username)) {
-                    log.warn("Cannot register user {}: their email address belongs to another account", username);
-                    return Optional.empty();
-                }
+                // Again, as someone else may have registered it meanwhile
+                refuseTaken(username, registrationDto.getEmail());
                 OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
                 return save(User.builder()
                         .username(username)
@@ -67,23 +69,39 @@ public class UserService {
                         .roles(new ArrayList<>(List.of("USER")))
                         .build());
             }
+        } catch (AccountRuleException e) {
+            throw e;
         } catch (Exception e) {
             log.error("Failed to register user {}", username, e);
             return Optional.empty();
         }
     }
 
+    private synchronized void refuseTaken(String username, String email) {
+        if (existsByUsername(username)) {
+            throw new AccountRuleException("That username is taken. Choose another.");
+        }
+        if (isEmailTaken(email, username)) {
+            throw new AccountRuleException("That email address already has an account. Sign in, or reset its password.");
+        }
+    }
+
     /**
-     * The user with this password, whose last login becomes now. Empty when there is no such user or the password is wrong.
+     * The user with this username or email address and password, whose last login becomes now. Empty when there is no such user, the password is wrong,
+     * or the email address belongs to more than one account.
      */
-    public Optional<User> authenticateUser(String username, String password) {
+    public Optional<User> authenticateUser(String usernameOrEmail, String password) {
+        if (isMissing(usernameOrEmail) || isMissing(password)) {
+            return Optional.empty();
+        }
         try {
-            if (!isPassword(username, password)) {
-                log.debug("Authentication failed for user: {}", username);
+            Optional<User> account = findForSignIn(usernameOrEmail);
+            boolean matches = BCrypt.checkpw(password, account.map(User::getPasswordHash).orElse(NO_ACCOUNT_HASH));
+            if (account.isEmpty() || !matches) {
                 return Optional.empty();
             }
             synchronized (this) {
-                Optional<User> user = getUser(username);
+                Optional<User> user = getUser(account.get().getUsername());
                 user.ifPresent(found -> {
                     found.setLastLogin(OffsetDateTime.now(ZoneOffset.UTC));
                     // Signing in worked even when this can't be saved
@@ -92,9 +110,19 @@ public class UserService {
                 return user;
             }
         } catch (Exception e) {
-            log.error("Failed to authenticate user {}", username, e);
+            log.error("Failed to authenticate user {}", LogContext.maskSignInName(usernameOrEmail), e);
             return Optional.empty();
         }
+    }
+
+    // A username comes first, as one can look like an email address. Accounts from before 2.7.4 can share an address, which then says nothing
+    private synchronized Optional<User> findForSignIn(String usernameOrEmail) {
+        Map<String, User> accounts = users().getUsers();
+        return Optional.ofNullable(accounts.get(usernameOrEmail))
+                .or(() -> {
+                    List<User> withEmail = accounts.values().stream().filter(user -> usernameOrEmail.equalsIgnoreCase(user.getEmail())).toList();
+                    return withEmail.size() == 1 ? Optional.of(withEmail.getFirst()) : Optional.empty();
+                });
     }
 
     /**
@@ -113,7 +141,8 @@ public class UserService {
     }
 
     /**
-     * Changes a user's display name, email and roles, each only when {@code user} gives one. Empty when the new email address is another account's.
+     * Changes a user's display name, email and roles, each only when {@code user} gives one. Throws {@link AccountRuleException} when the new email
+     * address is another account's.
      */
     public synchronized Optional<User> updateUser(User user) {
         if (user == null) {
@@ -127,8 +156,7 @@ public class UserService {
 
         User existing = stored.get();
         if (user.getEmail() != null && !user.getEmail().equalsIgnoreCase(existing.getEmail()) && isEmailTaken(user.getEmail(), user.getUsername())) {
-            log.warn("Cannot update user {}: the new email address belongs to another account", user.getUsername());
-            return Optional.empty();
+            throw new AccountRuleException("That email address already has an account.");
         }
         Optional.ofNullable(user.getDisplayName()).ifPresent(existing::setDisplayName);
         Optional.ofNullable(user.getEmail()).ifPresent(existing::setEmail);

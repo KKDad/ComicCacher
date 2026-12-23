@@ -289,7 +289,11 @@ class ComicDownloaderFacadeTest {
         ComicRetrievalRecord recorded = recorded(recorder);
         assertThat(recorded.getStatus()).isEqualTo(ComicRetrievalStatus.UNKNOWN_ERROR);
         assertThat(recorded.getErrorMessage()).isEqualTo("Error downloading " + download.what + ": boom").isEqualTo(result.getErrorMessage());
-        assertThat(recorded.getComicDate()).isEqualTo(download == Download.DAILY ? testDate : LocalDate.now(CLOCK));
+        assertThat(recorded.getComicDate()).isEqualTo(switch (download) {
+            case DAILY -> testDate;
+            case LATEST -> LocalDate.now(CLOCK);
+            case BY_NUMBER -> null;
+        });
     }
 
     @ParameterizedTest
@@ -304,6 +308,23 @@ class ComicDownloaderFacadeTest {
         assertThat(recorded(recorder).getStatus()).isEqualTo(ComicRetrievalStatus.UNKNOWN_ERROR);
     }
 
+    @Test
+    void recordsAFailedNumberedStripUnderItsNumberNeverADate() {
+        RetrievalStatusService recorder = Mockito.mock(RetrievalStatusService.class);
+        ComicDownloaderFacade recordingFacade = new ComicDownloaderFacade(recorder, CLOCK);
+        // Whatever date the strategy put in its failed result
+        ComicDownloadRequest today = ComicDownloadRequest.builder().comicId(2).comicName("Freefall").source("freefall").date(LocalDate.now(CLOCK)).build();
+        recordingFacade.registerDownloaderStrategy("freefall",
+                Mockito.mock(IndexedComicDownloaderStrategy.class, _ -> ComicDownloadResult.failure(today, "no image")));
+
+        Download.BY_NUMBER.run(recordingFacade);
+
+        ComicRetrievalRecord recorded = recorded(recorder);
+        assertThat(recorded.getComicDate()).isNull();
+        assertThat(recorded.getStripNumber()).isEqualTo(42);
+        assertThat(recorded.getId()).isEqualTo("2_strip-42");
+    }
+
     @ParameterizedTest
     @EnumSource(names = {"LATEST", "BY_NUMBER"})
     void recordsANumberedStripUnderItsOwnDate(Download download) {
@@ -316,6 +337,7 @@ class ComicDownloaderFacadeTest {
 
         assertThat(recorded(recorder).getStatus()).isEqualTo(ComicRetrievalStatus.SUCCESS);
         assertThat(recorded(recorder).getComicDate()).isEqualTo(stripDate);
+        assertThat(recorded(recorder).getStripNumber()).isEqualTo(42);
     }
 
     @Test

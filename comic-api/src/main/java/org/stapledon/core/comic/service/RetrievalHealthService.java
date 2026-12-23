@@ -290,6 +290,10 @@ public class RetrievalHealthService {
 
     private static boolean isOnDisk(ComicRetrievalRecord record, Map<Integer, List<LocalDate>> datesByComic,
             Map<String, Comic> comicsByName) {
+        if (record.getComicDate() == null) {
+            // A numbered strip's failure: saving the strip replaces it, so it isn't on disk
+            return false;
+        }
         Integer comicId = record.getComicId();
         if (comicId == null) {
             Comic comic = comicsByName.get(record.getComicName());

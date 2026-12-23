@@ -52,11 +52,11 @@ public class AuthResolver {
     }
 
     /**
-     * Authenticate with username and password.
+     * Authenticate with a username or email address and password.
      */
     @MutationMapping
     public AuthResponse login(@Argument("input") LoginInput input) {
-        log.info("GraphQL: Login request for user: {}", input.username());
+        log.info("GraphQL: Login request for user: {}", LogContext.maskSignInName(input.username()));
 
         AuthRequest authRequest = new AuthRequest(input.username(), input.password());
 

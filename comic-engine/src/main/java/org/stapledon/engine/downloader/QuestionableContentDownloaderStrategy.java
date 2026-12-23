@@ -51,6 +51,15 @@ public class QuestionableContentDownloaderStrategy extends AbstractIndexedDownlo
 
     /**
      * {@inheritDoc}
+     * A strip is dated by when its image was uploaded, and several can be uploaded on one day.
+     */
+    @Override
+    public boolean movesTakenDates() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
      */
     @Override
     protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {

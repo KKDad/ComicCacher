@@ -35,6 +35,26 @@ describe('TodaysErrors', () => {
     expect(screen.queryByText('since recovered')).not.toBeInTheDocument();
   });
 
+  it('names a numbered strip without a date by its number', () => {
+    render(
+      <TodaysErrors
+        errors={[
+          {
+            recovered: false,
+            record: {
+              ...record('2026-10-08', RetrievalStatusEnum.NetworkError, { comicDate: null, stripNumber: 2840 }),
+              comicId: 7,
+              comicName: 'Freefall',
+              source: 'freefall',
+            },
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Strip #2840')).toBeInTheDocument();
+  });
+
   it('marks a failure a later attempt recovered', () => {
     render(
       <TodaysErrors

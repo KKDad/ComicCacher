@@ -8,10 +8,12 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.context.request.RequestContextHolder;
 import org.stapledon.common.model.ComicImageNotFoundException;
 import org.stapledon.common.model.ComicNotFoundException;
 import org.stapledon.common.model.ComicOperationException;
 import org.stapledon.core.auth.model.AuthenticationException;
+import org.stapledon.infrastructure.security.RejectedCredentials;
 
 import graphql.ErrorClassification;
 import graphql.GraphQLError;
@@ -30,9 +32,12 @@ public class GraphQLExceptionHandlerConfig {
     private static final int MAX_MESSAGE_LENGTH = 100;
     private static final AuthenticationTrustResolver TRUST_RESOLVER = new AuthenticationTrustResolverImpl();
 
+    /**
+     * Logged at DEBUG only: whoever refused the credentials has logged why.
+     */
     @GraphQlExceptionHandler({AuthenticationException.class, BadCredentialsException.class, UsernameNotFoundException.class})
     public GraphQLError handleAuthenticationException(Exception ex, DataFetchingEnvironment env) {
-        log.warn("GraphQL authentication failed on field '{}': {}", env.getField().getName(), sanitize(ex.getMessage()));
+        log.debug("GraphQL authentication failed on field '{}': {}", env.getField().getName(), sanitize(ex.getMessage()));
         return GraphQLError.newError()
                 .errorType(ErrorClassification.errorClassification("UNAUTHORIZED"))
                 .message("Authentication failed. Please verify your credentials.")
@@ -48,7 +53,11 @@ public class GraphQLExceptionHandlerConfig {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         // isAuthenticated() alone is true for Spring's anonymous token
         if (!TRUST_RESOLVER.isAuthenticated(authentication)) {
-            log.warn("GraphQL unauthorized on field '{}': no valid authentication", env.getField().getName());
+            if (RejectedCredentials.areLogged(RequestContextHolder.getRequestAttributes())) {
+                log.debug("GraphQL unauthorized on field '{}': its token was rejected", env.getField().getName());
+            } else {
+                log.warn("GraphQL unauthorized on field '{}': no valid authentication", env.getField().getName());
+            }
             return GraphQLError.newError()
                     .errorType(ErrorClassification.errorClassification("UNAUTHORIZED"))
                     .message("Authentication required. Please sign in.")

@@ -50,8 +50,15 @@ public class StartDetectionService {
     public Optional<StartInfo> reportedStart(Comic comic) {
         return sources.find(comic.getSource())
                 .flatMap(source -> repository.find(source.id()).map(c -> c.getEntries().get(source.identifierFor(comic))))
-                .filter(entry -> entry.getStartDate() != null || entry.getStartStripNumber() != null)
-                .map(entry -> new StartInfo(entry.getStartDate(), entry.getStartStripNumber()));
+                .flatMap(StartDetectionService::startIn);
+    }
+
+    /**
+     * The start a catalog entry holds, if it holds one.
+     */
+    static Optional<StartInfo> startIn(Entry entry) {
+        return Optional.of(new StartInfo(entry.getStartDate(), entry.getStartStripNumber()))
+                .filter(start -> start.date() != null || start.stripNumber() != null);
     }
 
     /**

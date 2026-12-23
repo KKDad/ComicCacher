@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadRequest;
@@ -51,9 +52,10 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
             int stripNumber, StripText text, List<StripImageData> extraImages) {
 
         /**
-         * A null {@code text} becomes {@link StripText#NONE}.
+         * A null {@code text} becomes {@link StripText#NONE}. A strip without a date is refused: filing it under any other day would be wrong.
          */
         public IndexedStripData {
+            Optional.ofNullable(actualDate).orElseThrow(() -> new IllegalStateException("Strip #" + stripNumber + " has no readable date"));
             text = StripText.orNone(text);
         }
 
@@ -85,7 +87,7 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
         try {
             throttleService.await(getSource());
             IndexedStripData data = fetchLatestStrip(comic);
-            return buildSuccessResult(comic, data);
+            return buildResult(buildRequest(comic, data.actualDate()), data);
         } catch (Exception e) {
             return failureFor(buildRequest(comic, LocalDate.now(clock)), "latest strip for " + comic.getName(), e);
         }
@@ -96,44 +98,41 @@ public abstract class AbstractIndexedDownloaderStrategy extends AbstractComicDow
      */
     @Override
     public ComicDownloadResult downloadStrip(Comic comic, int stripNumber) {
+        // Its date is known only once it is downloaded, so a failure carries none
+        ComicDownloadRequest request = buildRequest(comic, null).toBuilder().stripNumber(stripNumber).build();
         try {
             throttleService.await(getSource());
             IndexedStripData data = fetchStrip(comic, stripNumber);
-            return buildSuccessResult(comic, data);
+            if (data.stripNumber() != stripNumber) {
+                throw new StripUnavailableException("The source answered with strip #" + data.stripNumber() + " when asked for #" + stripNumber);
+            }
+            return buildResult(request.toBuilder().date(data.actualDate()).build(), data);
         } catch (Exception e) {
-            return failureFor(buildRequest(comic, LocalDate.now(clock)), "strip #" + stripNumber + " for " + comic.getName(), e);
+            return failureFor(request, "strip #" + stripNumber + " for " + comic.getName(), e);
         }
     }
 
-    private ComicDownloadResult buildSuccessResult(Comic comic, IndexedStripData data) {
+    private ComicDownloadResult buildResult(ComicDownloadRequest request, IndexedStripData data) {
         // Validate image integrity using shared helper
         ImageValidationResult validation = validateImage(data.imageData(),
-                comic.getName(), "strip #" + data.stripNumber());
+                request.getComicName(), "strip #" + data.stripNumber());
         if (validation == null || !validation.isValid()) {
             String detail = validation != null ? validation.getErrorMessage() : "empty data";
-            ComicDownloadRequest request = buildRequest(comic, data.actualDate());
             return ComicDownloadResult.failure(request,
                     String.format("Invalid image for strip #%d: %s", data.stripNumber(), detail), FailureKind.UNAVAILABLE);
         }
 
-        ComicDownloadRequest request = buildRequest(comic, data.actualDate());
         return ComicDownloadResult.successWithMetadata(request, data.imageData(),
                 data.actualDate(), data.stripNumber(), data.text()).toBuilder().extraImages(data.extraImages()).build();
     }
 
-    /**
-     * Builds a download request from a comic and date.
-     */
-    protected ComicDownloadRequest buildRequest(Comic comic, LocalDate date) {
-        if (date == null) {
-            log.warn("actualDate is null for comic '{}', defaulting to today", comic.getName());
-        }
+    private ComicDownloadRequest buildRequest(Comic comic, LocalDate date) {
         return ComicDownloadRequest.builder()
                 .comicId(comic.getId())
                 .comicName(comic.getName())
                 .source(getSource())
                 .sourceIdentifier(comic.getSourceIdentifier())
-                .date(date != null ? date : LocalDate.now(clock))
+                .date(date)
                 .build();
     }
 

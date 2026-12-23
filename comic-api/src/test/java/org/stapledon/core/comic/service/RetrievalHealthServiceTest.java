@@ -287,6 +287,29 @@ class RetrievalHealthServiceTest {
     }
 
     @Test
+    void aFailedNumberedStripIsOneOfTodaysErrorsButNoDaysResult() {
+        when(downloaderFacade.isIndexedSource("freefall")).thenReturn(true);
+        comic(1, "Freefall", "freefall", null);
+        dates.put(1, List.of(TODAY));
+        ComicRetrievalRecord today = ComicRetrievalRecord.success(1, "Freefall", TODAY, "freefall", 10L, 10L);
+        ComicRetrievalRecord old = ComicRetrievalRecord.stripFailure(1, "Freefall", 2840, "freefall", ComicRetrievalStatus.UNKNOWN_ERROR, "No image", 10L, null)
+                .toBuilder().attemptedAt(OffsetDateTime.parse("2026-10-08T06:00:00Z")).build();
+        records.addAll(List.of(today, old));
+
+        RetrievalHealth health = service.getHealth(7, 20);
+
+        assertThat(health.todaysErrors()).singleElement().satisfies(error -> {
+            assertThat(error.record()).isEqualTo(old);
+            assertThat(error.recovered()).isFalse();
+        });
+        assertThat(dayOf(only(health), TODAY)).satisfies(day -> {
+            assertThat(day.record()).isEqualTo(today);
+            assertThat(day.outcome()).isEqualTo(DayOutcome.ON_DISK);
+        });
+        assertThat(only(health).latestError()).isNull();
+    }
+
+    @Test
     void missingStreakSkipsOffDaysAndStopsAtAStripOnDisk() {
         comic(1, "Weekdays", "gocomics", List.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY,
                 DayOfWeek.FRIDAY));

@@ -109,7 +109,7 @@ public class SourceCatalogService {
 
     /**
      * Configures a catalog comic with defaults: its catalog name and author, the source and identifier, the source's publication days (daily when
-     * it names none), and the start its catalog entry reports. Then queues its avatar
+     * it names none), and the start its catalog entry reports or its source is known to have. Then queues its avatar
      * (copied from the catalog thumbnail when that is cached) and, when no start is known, start detection.
      */
     public AddResult addFromCatalog(String sourceId, String identifier, boolean active, boolean enabled) {
@@ -134,14 +134,13 @@ public class SourceCatalogService {
         if (!source.publicationDays().isEmpty()) {
             builder.publicationDays(source.publicationDays());
         }
-        if (source.indexed()) {
-            builder.firstStripNumber(Objects.requireNonNullElse(entry.get().getStartStripNumber(), 1)).startSource(StartSource.DETECTED);
-        } else if (entry.get().getStartDate() != null) {
-            builder.sourceStartDate(entry.get().getStartDate()).startSource(StartSource.DETECTED);
-        }
+        // One that isn't known yet stays empty, for start detection to fill in
+        StartDetectionService.startIn(entry.get())
+                .or(source::knownStart)
+                .ifPresent(start -> builder.sourceStartDate(start.date()).firstStripNumber(start.stripNumber()).startSource(StartSource.DETECTED));
         Comic comic = builder.build();
 
-        List<Problem> problems = validator.validateNew(comic);
+        List<Problem> problems = validator.validateFromCatalog(comic);
         if (!problems.isEmpty()) {
             return new AddResult(null, problems);
         }

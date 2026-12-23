@@ -243,7 +243,7 @@ public class BatchJobResolver {
                 .findFirst();
 
         if (schedulerOpt.isEmpty()) {
-            return new TriggerBatchJobPayload(null, List.of(new UserError("Job not available (disabled in configuration)", "jobName", null)));
+            return new TriggerBatchJobPayload(null, List.of(notAvailable(jobName)));
         }
 
         if (isRunning(jobName)) {
@@ -273,6 +273,11 @@ public class BatchJobResolver {
         }
     }
 
+    private static UserError notAvailable(String jobName) {
+        String message = BatchJobBaseConfig.KNOWN_JOBS.contains(jobName) ? "Job not available (disabled in configuration)" : "There is no job named " + jobName;
+        return new UserError(message, "jobName", null);
+    }
+
     /**
      * True while a run of this job is in progress.
      */
@@ -291,7 +296,7 @@ public class BatchJobResolver {
                 .findFirst();
 
         if (schedulerOpt.isEmpty()) {
-            return new ToggleJobSchedulerPayload(null, List.of(new UserError("Job not available (disabled in configuration)", "jobName", null)));
+            return new ToggleJobSchedulerPayload(null, List.of(notAvailable(jobName)));
         }
 
         String username = SecurityContextHolder.getContext().getAuthentication().getName();

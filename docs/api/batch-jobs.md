@@ -328,6 +328,8 @@ mutation {
 
 ### toggleJobScheduler
 
+A job name that doesn't exist, and a job disabled in the configuration, each get their own message in `errors`, as in `triggerJob`.
+
 Pause or resume a batch job scheduler.
 
 ```graphql

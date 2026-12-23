@@ -102,21 +102,13 @@ class JwtAuthServiceTest {
     }
 
     @Test
-    void registerShouldSayThatAUsernameIsTaken() {
-        when(userService.existsByUsername("taken")).thenReturn(true);
+    void registerShouldPassOnWhatIsTaken() {
+        UserRegistrationDto registration = UserRegistrationDto.builder().username("taken").password("Password1").build();
+        when(userService.registerUser(registration)).thenThrow(new AccountRuleException("That username is taken. Choose another."));
 
-        assertThatExceptionOfType(AccountRuleException.class)
-                .isThrownBy(() -> authService.register(UserRegistrationDto.builder().username("taken").password("Password1").build()))
+        assertThatExceptionOfType(AccountRuleException.class).isThrownBy(() -> authService.register(registration))
                 .withMessageStartingWith("That username is taken");
-    }
-
-    @Test
-    void registerShouldSayThatAnEmailHasAnAccount() {
-        when(userService.isEmailTaken("taken@example.com", "newuser")).thenReturn(true);
-
-        assertThatExceptionOfType(AccountRuleException.class)
-                .isThrownBy(() -> authService.register(UserRegistrationDto.builder().username("newuser").password("Password1").email("taken@example.com").build()))
-                .withMessageStartingWith("That email address already has an account");
+        verifyNoInteractions(jwtTokenUtil, preferenceService);
     }
 
     @Test

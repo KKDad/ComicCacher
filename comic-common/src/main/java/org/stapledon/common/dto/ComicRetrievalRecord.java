@@ -2,6 +2,7 @@ package org.stapledon.common.dto;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 
 import lombok.Builder;
 import lombok.Data;
@@ -13,8 +14,8 @@ import lombok.Data;
 @Builder(toBuilder = true)
 public class ComicRetrievalRecord {
     /**
-     * Unique identifier for this record: "{comicId}_{yyyy-MM-dd}", or "{comicName}_{yyyy-MM-dd}" for records written before the
-     * comic id was kept. Treat it as opaque.
+     * Unique identifier for this record: "{comicId}_{yyyy-MM-dd}", "{comicId}_strip-{number}" for a failed numbered strip, or
+     * "{comicName}_{yyyy-MM-dd}" for records written before the comic id was kept. Treat it as opaque.
      */
     private final String id;
 
@@ -25,7 +26,15 @@ public class ComicRetrievalRecord {
 
     private final String comicName;
 
+    /**
+     * The strip's date. Null for a numbered strip that was asked for by number and failed: its date is only known from the strip.
+     */
     private final LocalDate comicDate;
+
+    /**
+     * The strip's number, for a numbered comic (null when it isn't known, and on records written before it was kept).
+     */
+    private final Integer stripNumber;
 
     private final String source;
 
@@ -91,6 +100,31 @@ public class ComicRetrievalRecord {
                 .errorMessage(errorMessage)
                 .retrievalDurationMs(retrievalDurationMs)
                 .httpStatusCode(httpStatusCode)
+                .build();
+    }
+
+    /**
+     * A record of a failed download: by number when the strip was asked for by number, otherwise by date.
+     */
+    public static ComicRetrievalRecord failure(ComicDownloadRequest request, ComicRetrievalStatus status, String errorMessage, long retrievalDurationMs,
+            Integer httpStatusCode) {
+        return Optional.ofNullable(request.getStripNumber())
+                .map(number -> stripFailure(request.getComicId(), request.getComicName(), number, request.getSource(), status, errorMessage,
+                        retrievalDurationMs, httpStatusCode))
+                .orElseGet(() -> failure(request.getComicId(), request.getComicName(), request.getDate(), request.getSource(), status, errorMessage,
+                        retrievalDurationMs, httpStatusCode));
+    }
+
+    /**
+     * A record of a numbered strip that was asked for by number and failed. It has no date, so it is never taken for a day's result.
+     */
+    public static ComicRetrievalRecord stripFailure(
+            Integer comicId, String comicName, int stripNumber,
+            String source, ComicRetrievalStatus status, String errorMessage,
+            long retrievalDurationMs, Integer httpStatusCode) {
+        return failure(comicId, comicName, null, source, status, errorMessage, retrievalDurationMs, httpStatusCode).toBuilder()
+                .id(comicId + "_strip-" + stripNumber)
+                .stripNumber(stripNumber)
                 .build();
     }
 

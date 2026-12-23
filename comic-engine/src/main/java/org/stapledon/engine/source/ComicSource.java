@@ -71,6 +71,11 @@ public interface ComicSource {
         return Optional.empty();
     }
 
+    /** Where every comic of this source starts, when that is fixed and needs no request. */
+    default Optional<StartInfo> knownStart() {
+        return Optional.empty();
+    }
+
     /** Reads a comic's first strip (date or number) from the source, when it can. */
     default Optional<StartDetector> startDetector() {
         return Optional.empty();

@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -85,13 +87,31 @@ class SourceCatalogServiceTest extends SourceServiceTestBase {
     }
 
     @Test
-    void addFromCatalogStartsNumberedComicsAtOne() {
+    void addFromCatalogStartsANumberedComicWhereItsSourceIsKnownToStart() {
         numbered.catalogEntries.add(new SourceCatalogEntry("freefall", "Freefall", null, null, null));
+        numbered.knownStart = StartInfo.ofStripNumber(79);
         refreshes.refresh("numbered");
 
         Comic comic = catalog.addFromCatalog("numbered", "freefall", true, true).comic();
 
-        assertThat(comic.getFirstStripNumber()).isEqualTo(1);
+        assertThat(comic.getFirstStripNumber()).isEqualTo(79);
+        assertThat(comic.getStartSource()).isEqualTo(StartSource.DETECTED);
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"NULL, NULL", "79, DETECTED"}, nullValues = "NULL")
+    void addFromCatalogDetectsANumberedStartThatIsntKnown(Integer found, StartSource source) {
+        numbered.catalogEntries.add(new SourceCatalogEntry("freefall", "Freefall", null, null, null));
+        if (found != null) {
+            numbered.starts.put("freefall", StartInfo.ofStripNumber(found));
+        }
+        refreshes.refresh("numbered");
+
+        Comic comic = catalog.addFromCatalog("numbered", "freefall", true, true).comic();
+
+        assertThat(comic.getStartSource()).isNull();
+        assertThat(stored.get(comic.getId()).getFirstStripNumber()).isEqualTo(found);
+        assertThat(stored.get(comic.getId()).getStartSource()).isEqualTo(source);
     }
 
     @Test

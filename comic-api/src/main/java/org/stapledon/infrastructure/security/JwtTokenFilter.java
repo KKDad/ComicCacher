@@ -41,11 +41,11 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         // PromotionTokenFilter runs first and may have authenticated the request already
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                parseJwt(request)
-                        .flatMap(jwt -> tokenVerifier.verify(jwt, TokenType.ACCESS))
-                        .ifPresent(user -> authenticate(user, request));
+                parseJwt(request).ifPresent(jwt -> tokenVerifier.verify(jwt, TokenType.ACCESS)
+                        .ifPresentOrElse(user -> authenticate(user, request), () -> RejectedCredentials.markLogged(request)));
             } catch (Exception e) {
                 log.error("Cannot set user authentication on {} {}", request.getMethod(), request.getRequestURI(), e);
+                RejectedCredentials.markLogged(request);
             }
         }
 

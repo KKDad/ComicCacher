@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -164,11 +166,13 @@ public class StripDownloadService {
         ComicDownloadResult result = downloaderFacade.downloadLatestStrip(comic);
 
         if (result.isSuccessful()) {
-            LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
+            if (result.getActualDate() == null) {
+                return Optional.of(withoutDate(comic, result));
+            }
 
-            Optional<LocalDate> freeDate = freeDate(comic, saveDate, result.getStripNumber());
+            Optional<LocalDate> freeDate = freeDate(comic, result);
             if (freeDate.isEmpty()) {
-                log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
+                log.debug("Comic '{}' for {} already cached", comic.getName(), result.getActualDate());
                 return Optional.empty();
             }
 
@@ -191,12 +195,14 @@ public class StripDownloadService {
         ComicDownloadResult result = downloaderFacade.downloadStrip(comic, stripNumber);
 
         if (result.isSuccessful()) {
-            LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
+            if (result.getActualDate() == null) {
+                return Optional.of(withoutDate(comic, result));
+            }
 
             // Another strip already has this date, so this number can't be stored. Say so, or the backfill would ask for it forever
-            Optional<LocalDate> freeDate = freeDate(comic, saveDate, stripNumber);
+            Optional<LocalDate> freeDate = freeDate(comic, result);
             if (freeDate.isEmpty()) {
-                log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
+                log.debug("Comic '{}' for {} already cached", comic.getName(), result.getActualDate());
                 return Optional.of(result.toBuilder().saveOutcome(SaveResult.Outcome.DUPLICATE_SKIPPED).build());
             }
 
@@ -207,23 +213,48 @@ public class StripDownloadService {
     }
 
     /**
+     * A numbered strip whose date isn't known fails: filed under today, an old strip would pass for today's.
+     */
+    private static ComicDownloadResult withoutDate(Comic comic, ComicDownloadResult strip) {
+        String problem = String.format("Strip #%d for %s has no date, so it can't be filed", strip.getStripNumber(), comic.getName());
+        log.warn(problem);
+        return ComicDownloadResult.failure(strip.getRequest(), problem);
+    }
+
+    /**
      * The date to store a numbered strip under: its own, or when that is taken and the source allows it, the nearest earlier free day. Empty when the
      * strip can't be stored or already is.
      */
-    private Optional<LocalDate> freeDate(Comic comic, LocalDate date, Integer stripNumber) {
+    private Optional<LocalDate> freeDate(Comic comic, ComicDownloadResult strip) {
         ComicIdentifier folder = currentFolder(comic);
-        if (!storageFacade.stripExists(folder, date)) {
-            return Optional.of(date);
+        LocalDate date = strip.getActualDate();
+        if (!downloaderFacade.movesTakenDates(comic.getSource())) {
+            return storageFacade.stripExists(folder, date) ? Optional.empty() : Optional.of(date);
         }
-        if (!downloaderFacade.movesTakenDates(comic.getSource()) || isStored(comic, stripNumber)) {
+        // Whatever its date: the source may have given it another one since it was stored
+        if (isStored(comic, strip.getStripNumber())) {
             return Optional.empty();
         }
-        LocalDate free = date.minusDays(1);
+        LocalDate free = date;
         while (storageFacade.stripExists(folder, free)) {
+            if (holdsImage(folder, free, strip.getImageData())) {
+                return Optional.empty();
+            }
             free = free.minusDays(1);
         }
-        log.debug("Strip #{} of '{}' goes to {}: {} is taken", stripNumber, comic.getName(), free, date);
+        if (!free.equals(date)) {
+            log.info("Strip #{} of '{}' goes to {}: {} is taken", strip.getStripNumber(), comic.getName(), free, date);
+        }
         return Optional.of(free);
+    }
+
+    /**
+     * Whether this very image is stored under the date: a strip can be on disk without its number, for example while its archive is copied from dev.
+     */
+    private boolean holdsImage(ComicIdentifier folder, LocalDate date, byte[] image) {
+        return storageFacade.getStrip(folder, date)
+                .filter(stored -> Arrays.equals(Base64.getDecoder().decode(stored.getImageData()), image))
+                .isPresent();
     }
 
     private boolean isStored(Comic comic, int stripNumber) {
@@ -344,9 +375,10 @@ public class StripDownloadService {
         }
 
         log.error("Failed to save comic {} for {} to storage: {}", comic.getName(), date, saveResult.getMessage());
-        retrievalStatusService.recordRetrievalResult(ComicRetrievalRecord.failure(
-                comic.getId(), comic.getName(), date, comic.getSource(), ComicRetrievalStatus.STORAGE_ERROR,
-                "Save failed: " + saveResult.getMessage(), 0, null));
+        ComicDownloadRequest failed = ComicDownloadRequest.builder().comicId(comic.getId()).comicName(comic.getName()).source(comic.getSource())
+                .date(date).stripNumber(result.getRequest().getStripNumber()).build();
+        retrievalStatusService.recordRetrievalResult(
+                ComicRetrievalRecord.failure(failed, ComicRetrievalStatus.STORAGE_ERROR, "Save failed: " + saveResult.getMessage(), 0, null));
         return Optional.empty();
     }
 

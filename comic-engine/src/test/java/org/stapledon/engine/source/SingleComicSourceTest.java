@@ -84,6 +84,7 @@ class SingleComicSourceTest {
         assertThat(source.catalog().orElseThrow().isBuiltIn()).isTrue();
         assertThat(source.catalog().orElseThrow().fetch()).containsExactly(comic);
         assertThat(source.startDetector().orElseThrow().detect(configured)).contains(start);
+        assertThat(source.knownStart()).contains(start);
         assertThat(source.detailsFetcher()).isEmpty();
     }
 }

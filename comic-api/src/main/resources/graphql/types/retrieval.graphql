@@ -24,9 +24,14 @@ type RetrievalRecord {
     comicName: String!
     
     """
-    Date for which the comic was retrieved.
+    Date for which the comic was retrieved. Null for a numbered strip that was asked for by number and failed.
     """
-    comicDate: Date!
+    comicDate: Date
+
+    """
+    The strip's number, for a numbered comic (null when it isn't known, and on records written before it was kept).
+    """
+    stripNumber: Int
     
     """
     Source provider (e.g., "gocomics", "comicskingdom").
@@ -286,7 +291,7 @@ type ComicRetrievalHealth {
     """
     Whether the comic has gone without a new strip on disk for long enough to report (comics.alerts.*). A dated comic is
     judged by how long its first missing strip has been due; a numbered comic that hasn't ended, by the age of its newest.
-    False for an inactive comic.
+    False for an inactive comic, and for one whose run has ended.
     """
     noNewStrips: Boolean!
 

@@ -27,7 +27,7 @@ public class JsonRetrievalStatusService implements RetrievalStatusService {
     public void recordRetrievalResult(ComicRetrievalRecord record) {
         repository.saveRecord(record);
         log.debug("Recorded retrieval result: {} for comic {} on {}",
-                record.getStatus(), record.getComicName(), record.getComicDate());
+                record.getStatus(), record.getComicName(), record.getComicDate() != null ? record.getComicDate() : "#" + record.getStripNumber());
     }
 
     @Override

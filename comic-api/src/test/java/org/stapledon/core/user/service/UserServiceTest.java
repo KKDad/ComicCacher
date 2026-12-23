@@ -13,21 +13,29 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mindrot.jbcrypt.BCrypt;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserConfig;
 import org.stapledon.api.dto.user.UserRegistrationDto;
+import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.infrastructure.config.ConfigurationFacade;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -99,15 +107,55 @@ class UserServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"reader, new@example.com", "Reader, new@example.com", "newcomer, reader@example.com"})
-    void aTakenUsernameOrEmailKeepsItsAccount(String username, String email) {
+    @CsvSource({
+        "reader, new@example.com, That username is taken. Choose another.",
+        "Reader, new@example.com, That username is taken. Choose another.",
+        "newcomer, reader@example.com, 'That email address already has an account. Sign in, or reset its password.'"
+    })
+    void aTakenUsernameOrEmailKeepsItsAccount(String username, String email, String problem) {
         when(configurationFacade.loadUserConfig()).thenReturn(stored);
         User before = stored.getUsers().get("reader");
 
-        assertThat(service.registerUser(UserRegistrationDto.builder().username(username).password("secret").email(email).build())).isEmpty();
+        assertThatThrownBy(() -> service.registerUser(UserRegistrationDto.builder().username(username).password("secret").email(email).build()))
+                .isInstanceOf(AccountRuleException.class).hasMessage(problem);
 
         assertThat(stored.getUsers()).containsOnly(Map.entry("reader", before));
         verify(configurationFacade, never()).saveUserConfig(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "newcomer, one@example.com, NEWCOMER, two@example.com, That username is taken",
+        "newcomer, one@example.com, latecomer, ONE@example.com, That email address already has an account"
+    })
+    void theSecondOfTwoRegistrationsAtOnceHearsWhatIsTaken(String username, String email, String otherUsername, String otherEmail, String problem)
+            throws Exception {
+        when(configurationFacade.loadUserConfig()).thenReturn(stored);
+        when(configurationFacade.saveUserConfig(stored)).thenReturn(true);
+        CyclicBarrier together = new CyclicBarrier(2);
+
+        List<Object> outcomes = new ArrayList<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+            List<Future<Object>> attempts = executor.invokeAll(List.of(
+                    () -> register(together, username, email),
+                    () -> register(together, otherUsername, otherEmail)));
+            for (Future<Object> attempt : attempts) {
+                outcomes.add(attempt.get());
+            }
+        }
+
+        assertThat(outcomes).filteredOn(User.class::isInstance).hasSize(1);
+        assertThat(outcomes).filteredOn(AccountRuleException.class::isInstance).singleElement()
+                .satisfies(refused -> assertThat((AccountRuleException) refused).hasMessageStartingWith(problem));
+    }
+
+    private Object register(CyclicBarrier together, String username, String email) throws Exception {
+        together.await(5, TimeUnit.SECONDS);
+        try {
+            return service.registerUser(UserRegistrationDto.builder().username(username).password("secret").email(email).build()).orElseThrow();
+        } catch (AccountRuleException e) {
+            return e;
+        }
     }
 
     @ParameterizedTest
@@ -128,7 +176,50 @@ class UserServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"reader, wrong", "ghost, old"})
+    @ValueSource(strings = {"Reader@Example.com", "reader@example.com", "READER@EXAMPLE.COM"})
+    void signsInWithAnEmailAddressWhateverItsCapitals(String email) {
+        when(configurationFacade.loadUserConfig()).thenReturn(stored);
+        when(configurationFacade.saveUserConfig(stored)).thenReturn(true);
+
+        assertThat(service.authenticateUser(email, "old")).get().satisfies(user -> {
+            assertThat(user.getUsername()).isEqualTo("reader");
+            assertThat(user.getLastLogin()).isNotNull();
+        });
+    }
+
+    @Test
+    void anEmailAddressOfTwoAccountsSignsInToNeither() {
+        stored.getUsers().put("other", User.builder().username("other").email("reader@example.com").passwordHash(BCrypt.hashpw("others", BCrypt.gensalt(4))).build());
+        when(configurationFacade.loadUserConfig()).thenReturn(stored);
+
+        assertThat(service.authenticateUser("reader@example.com", "old")).isEmpty();
+        assertThat(service.authenticateUser("reader@example.com", "others")).isEmpty();
+        verify(configurationFacade, never()).saveUserConfig(any());
+    }
+
+    @Test
+    void aUsernameThatIsAnotherAccountsEmailAddressStaysAUsername() {
+        stored.getUsers().put("reader@example.com",
+                User.builder().username("reader@example.com").passwordHash(BCrypt.hashpw("others", BCrypt.gensalt(4))).build());
+        when(configurationFacade.loadUserConfig()).thenReturn(stored);
+        when(configurationFacade.saveUserConfig(stored)).thenReturn(true);
+
+        assertThat(service.authenticateUser("reader@example.com", "old")).isEmpty();
+        assertThat(service.authenticateUser("reader@example.com", "others")).get().extracting(User::getUsername).isEqualTo("reader@example.com");
+    }
+
+    @Test
+    void aPasswordOver72BytesFromBeforeTheLimitStillSignsIn() {
+        String password = "Passw0rd" + "é".repeat(40);
+        stored.getUsers().get("reader").setPasswordHash(BCrypt.hashpw(password, BCrypt.gensalt(4)));
+        when(configurationFacade.loadUserConfig()).thenReturn(stored);
+        when(configurationFacade.saveUserConfig(stored)).thenReturn(true);
+
+        assertThat(service.authenticateUser("reader", password)).isPresent();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"reader, wrong", "ghost, old", "Reader, old", "reader@example.com, wrong", "ghost@example.com, old"})
     void wrongCredentialsDontSignIn(String username, String password) {
         when(configurationFacade.loadUserConfig()).thenReturn(stored);
 
@@ -167,7 +258,12 @@ class UserServiceTest {
         }
 
         assertThat(service.isEmailTaken(email, "reader")).isEqualTo(taken);
-        assertThat(service.updateUser(User.builder().username("reader").email(email).build()).isEmpty()).isEqualTo(taken);
+        User update = User.builder().username("reader").email(email).build();
+        if (taken) {
+            assertThatThrownBy(() -> service.updateUser(update)).isInstanceOf(AccountRuleException.class).hasMessage("That email address already has an account.");
+        } else {
+            assertThat(service.updateUser(update)).isPresent();
+        }
     }
 
     @Test

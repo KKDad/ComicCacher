@@ -6,6 +6,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.ServletWebRequest;
@@ -17,6 +18,7 @@ import org.stapledon.core.auth.model.AuthenticationException;
 
 import java.net.URI;
 import java.time.format.DateTimeParseException;
+import jakarta.servlet.ServletException;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
 
@@ -84,6 +86,25 @@ public class GlobalExceptionHandler {
 
         String detail = String.format("Invalid value for field '%s'. Expected type: %s", propertyName, requiredType);
         return problem(HttpStatus.BAD_REQUEST, detail, request);
+    }
+
+    /**
+     * What Spring MVC refuses before a controller runs: a missing parameter or header, a wrong method or content type, an unknown path. Its own words name
+     * what is wrong.
+     */
+    @ExceptionHandler(ServletException.class)
+    public ResponseEntity<ProblemDetail> handleServletException(ServletException ex, WebRequest request) {
+        if (!(ex instanceof ErrorResponse refusal) || !refusal.getStatusCode().is4xxClientError()) {
+            return handleAllExceptions(ex, request);
+        }
+        HttpStatus status = HttpStatus.valueOf(refusal.getStatusCode().value());
+        String detail = refusal.getBody().getDetail();
+        log.warn("{} refused with {}: {}", sanitizeAndTruncate(describe(request)), status.value(), sanitizeAndTruncate(detail));
+        return ResponseEntity.status(status).headers(refusal.getHeaders()).body(problem(status, detail, request).getBody());
+    }
+
+    private static String describe(WebRequest request) {
+        return request instanceof ServletWebRequest servlet ? servlet.getHttpMethod() + " " + servlet.getRequest().getRequestURI() : "Request";
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

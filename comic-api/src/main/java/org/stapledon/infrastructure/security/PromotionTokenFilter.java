@@ -59,6 +59,7 @@ public class PromotionTokenFilter extends OncePerRequestFilter {
             MDC.put(LogContext.USER, "promotion");
         } else {
             log.warn("Promotion token rejected on {} {}", request.getMethod(), request.getRequestURI());
+            RejectedCredentials.markLogged(request);
         }
         filterChain.doFilter(request, response);
     }

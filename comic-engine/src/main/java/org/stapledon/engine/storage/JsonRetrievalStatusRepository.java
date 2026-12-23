@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -105,8 +106,8 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
     }
 
     /**
-     * Saves the record, stamping {@code attemptedAt} when it has none, and replaces the record for the same comic and date. Matching by
-     * name and date as well as by id replaces records written before ids used the comic id. The saved record's {@code attempts} and
+     * Saves the record, stamping {@code attemptedAt} when it has none, and replaces the record for the same comic and date, or strip number.
+     * Matching by name and date as well as by id replaces records written before ids used the comic id. The saved record's {@code attempts} and
      * {@code firstFailure} carry on from the one it replaces.
      */
     @Override
@@ -123,8 +124,11 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
     }
 
     private static void merge(ComicRetrievalRecordStorage storage, ComicRetrievalRecord record) {
-        Predicate<ComicRetrievalRecord> sameStrip = r -> r.getId().equals(record.getId())
-                || Objects.equals(r.getComicName(), record.getComicName()) && Objects.equals(r.getComicDate(), record.getComicDate());
+        Predicate<ComicRetrievalRecord> sameDay = r -> record.getComicDate() != null && record.getComicDate().equals(r.getComicDate())
+                && Objects.equals(r.getComicName(), record.getComicName());
+        Predicate<ComicRetrievalRecord> sameNumber = r -> record.getStripNumber() != null && record.getStripNumber().equals(r.getStripNumber())
+                && Objects.equals(r.getComicId(), record.getComicId());
+        Predicate<ComicRetrievalRecord> sameStrip = sameDay.or(sameNumber).or(r -> r.getId().equals(record.getId()));
         Optional<ComicRetrievalRecord> previous = storage.getRecords().stream()
                 .filter(sameStrip)
                 .findFirst();
@@ -182,7 +186,8 @@ public class JsonRetrievalStatusRepository implements RetrievalStatusRepository 
                         || (record.getComicDate() != null && !record.getComicDate().isBefore(fromDate)))
                 .filter(record -> toDate == null
                         || (record.getComicDate() != null && !record.getComicDate().isAfter(toDate)))
-                .sorted((r1, r2) -> r2.getComicDate().compareTo(r1.getComicDate())) // Latest first
+                // Latest first, then the numbered strips without a date
+                .sorted(Comparator.comparing(ComicRetrievalRecord::getComicDate, Comparator.nullsLast(Comparator.reverseOrder())))
                 .limit(limit)
                 .collect(Collectors.toList());
     }

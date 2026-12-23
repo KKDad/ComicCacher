@@ -29,6 +29,13 @@ class AccountRulesTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"a, 65, true", "a, 66, false", "é, 32, true", "é, 33, false", "😀, 16, true", "😀, 17, false"})
+    void passwordIsLimitedInBytesNotCharacters(String filler, int count, boolean accepted) {
+        // "Passw0r" is 7 bytes
+        assertThat(AccountRules.passwordProblem("Passw0r" + filler.repeat(count)).isEmpty()).isEqualTo(accepted);
+    }
+
+    @ParameterizedTest
     @NullAndEmptySource
     void usernameEmailAndPasswordAreRequired(String value) {
         assertThat(AccountRules.usernameProblem(value)).isPresent();
@@ -37,7 +44,7 @@ class AccountRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "123456789012345678901234567890123456789012345678901"})
+    @ValueSource(strings = {"", " ", "   ", "\t", "\u00a0\u2003", "123456789012345678901234567890123456789012345678901"})
     void displayNameOutOfRangeIsRefused(String value) {
         assertThat(AccountRules.displayNameProblem(value)).isPresent();
     }
