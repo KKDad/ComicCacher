@@ -86,6 +86,17 @@ export function formatAbsoluteTime(dateStr: string): string {
   });
 }
 
+/** "Mar 18, 2026, 3:00 PM" — date + time with the year, for build times. */
+export function formatDateTime(dateStr: string): string {
+  return new Date(dateStr).toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 /** "in 2h 15m", "3m ago", "just now", "today", "1 day ago", "5 days ago". */
 export function formatRelativeTime(dateStr: string): string {
   const date = new Date(dateStr);

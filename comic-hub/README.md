@@ -152,4 +152,6 @@ Tokens are stored in **httpOnly cookies** (never accessible to JavaScript):
 
 Build and push the image with `utils/build.sh <dev|prod> --ui <version>` from the repo root, or build and deploy it with `utils/deploy.sh prod --ui <version>`. Podman builds need `BUILDAH_FORMAT=docker` to keep the `HEALTHCHECK`; `build.sh` sets it.
 
+`build.sh` also passes the build arguments `VERSION`, `GIT_COMMIT` and `GIT_BRANCH`, which the About dialog shows with the build time. Without them, as with `npm run dev`, it says "Local build".
+
 Exposes port 8080. Uses multi-stage Node 24 Alpine build with standalone output.
