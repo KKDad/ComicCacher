@@ -2,6 +2,7 @@ package org.stapledon.engine.batch;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -20,6 +21,7 @@ import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.engine.downloader.DownloaderFacade;
+import org.stapledon.engine.management.ComicIdFreedEvent;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripDownloadService;
 import org.stapledon.engine.storage.StripNumberIndexService;
@@ -348,6 +350,14 @@ public class ComicBackfillService {
                     comic.getName(), comic.getId(), date, forgotten);
         }
         return onDisk;
+    }
+
+    /**
+     * Forgets which strips a comic that is gone had on disk.
+     */
+    @EventListener
+    public void forgetComic(ComicIdFreedEvent event) {
+        knownCached.remove(event.comicId());
     }
 
     private synchronized void resetKnownCachedIfNewDay() {

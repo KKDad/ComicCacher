@@ -16,10 +16,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.util.GsonUtils;
+import org.stapledon.engine.management.ComicIdFreedEvent;
 
 @DisplayName("BackfillStateService")
 class BackfillStateServiceTest {
@@ -71,6 +73,23 @@ class BackfillStateServiceTest {
         BackfillStateService later = new BackfillStateService(cacheProperties, gson, config, clockAt(TODAY.plusDays(31)));
 
         assertThat(later.isGivenUp(comic, date)).isFalse();
+    }
+
+    @Test
+    @DisplayName("forgets a comic that is gone, also after a restart, and no other")
+    void forgetsAComicThatIsGone() {
+        LocalDate date = LocalDate.of(2025, 6, 29);
+        for (Comic comic : List.of(comic(1, "Gone"), comic(2, "Kept"))) {
+            service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+            service.recordUnavailable(comic, date, BackfillStateService.OUTCOME_UNAVAILABLE);
+        }
+        service.flush();
+
+        service.forgetComic(new ComicIdFreedEvent(1));
+
+        BackfillStateService restarted = new BackfillStateService(cacheProperties, gson, config, clock);
+        assertThat(restarted.isGivenUp(comic(1, "New"), date)).isFalse();
+        assertThat(restarted.isGivenUp(comic(2, "Kept"), date)).isTrue();
     }
 
     @Test

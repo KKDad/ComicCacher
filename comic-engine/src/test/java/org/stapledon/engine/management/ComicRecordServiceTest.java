@@ -20,6 +20,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +50,7 @@ class ComicRecordServiceTest {
     @Mock
     private ComicConfigurationService configFacade;
 
+    private final List<Object> events = new ArrayList<>();
     private ComicRecordService service;
     private Comic testComic;
 
@@ -58,7 +60,7 @@ class ComicRecordServiceTest {
         when(configFacade.loadComicConfig()).thenReturn(TestComics.config(testComic));
         // Report an avatar for the test comic so refreshComicList() doesn't flag avatarAvailable as stale
         when(storageFacade.avatarExists(ComicIdentifier.from(testComic))).thenReturn(true);
-        service = new ComicRecordService(storageFacade, configFacade, NO_CACHE);
+        service = new ComicRecordService(storageFacade, configFacade, NO_CACHE, events::add);
     }
 
     @Test
@@ -100,7 +102,7 @@ class ComicRecordServiceTest {
         when(configFacade.loadComicConfig()).thenReturn(comicConfig);
 
         // Create a new instance with our test data
-        ComicRecordService testService = new ComicRecordService(storageFacade, configFacade, NO_CACHE);
+        ComicRecordService testService = new ComicRecordService(storageFacade, configFacade, NO_CACHE, _ -> { });
 
         // Act
         List<Comic> comics = testService.getAllComics();
@@ -147,7 +149,7 @@ class ComicRecordServiceTest {
         when(configFacade.loadComicConfig()).thenReturn(comicConfig);
 
         // Create an instance with our null-name comic
-        ComicRecordService nullNameService = new ComicRecordService(storageFacade, configFacade, NO_CACHE);
+        ComicRecordService nullNameService = new ComicRecordService(storageFacade, configFacade, NO_CACHE, _ -> { });
 
         // Act and Assert - this shouldn't throw an NPE
         assertThat(nullNameService.getAllComics().size()).isEqualTo(1);
@@ -182,6 +184,7 @@ class ComicRecordServiceTest {
     void createComicAssignsTheNextId() {
         Comic first = service.createComic(Comic.builder().name("New One").build()).orElseThrow();
         Comic second = service.createComic(Comic.builder().name("New Two").build()).orElseThrow();
+        assertThat(events).containsExactly(new ComicIdFreedEvent(first.getId()), new ComicIdFreedEvent(second.getId()));
 
         assertThat(first.getId()).isEqualTo(2);
         assertThat(second.getId()).isEqualTo(3);
@@ -248,6 +251,7 @@ class ComicRecordServiceTest {
         }
 
         assertThat(service.deleteComic(1)).isEqualTo(expected);
+        assertThat(events).isEqualTo(expected ? List.of(new ComicIdFreedEvent(1)) : List.of());
 
         assertThat(service.getComic(1).isPresent()).isEqualTo(stillListed);
         assertThat(configFacade.loadComicConfig().getItems().containsKey(1)).isEqualTo(stillListed);
@@ -282,7 +286,7 @@ class ComicRecordServiceTest {
         ConcurrentMapCacheManager cacheManager = new ConcurrentMapCacheManager("comicMetadata");
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         beans.addBean("cacheManager", cacheManager);
-        ComicRecordService cached = new ComicRecordService(storageFacade, configFacade, beans.getBeanProvider(CacheManager.class));
+        ComicRecordService cached = new ComicRecordService(storageFacade, configFacade, beans.getBeanProvider(CacheManager.class), _ -> { });
 
         cacheManager.getCache("comicMetadata").put("allComics", List.of());
         cached.updateComic(1, _ -> testComic.toBuilder().active(false).build());

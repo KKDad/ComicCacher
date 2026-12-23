@@ -308,7 +308,7 @@ mutation {
 
 ### deleteComic
 
-Delete a comic and its cached strips. This action is irreversible.
+Delete a comic and its cached strips. This action is irreversible. The comic also leaves everyone's favorites and reading positions, and the backfill forgets what it learned about it, because a new comic can get the same id.
 
 ```graphql
 mutation {

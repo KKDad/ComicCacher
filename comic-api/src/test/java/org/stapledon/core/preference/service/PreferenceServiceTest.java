@@ -1,6 +1,7 @@
 package org.stapledon.core.preference.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.stapledon.api.dto.preference.PreferenceConfig;
 import org.stapledon.api.dto.preference.UserPreference;
+import org.stapledon.engine.management.ComicIdFreedEvent;
 import org.stapledon.infrastructure.config.ConfigurationFacade;
 
 import java.io.IOException;
@@ -88,6 +90,36 @@ class PreferenceServiceTest {
         assertThat(reader.getFavoriteComics()).containsExactly(2, 3);
         assertThat(reader.getLastReadDates()).containsOnly(Map.entry(1, READ_ON), Map.entry(2, READ_ON));
         assertThat(reader.getDisplaySettings()).containsOnly(Map.entry("theme", "dark"));
+    }
+
+    @Test
+    void aComicThatIsGoneIsDroppedForEveryoneInOneSave() {
+        stored.getPreferences().put("other", UserPreference.builder().username("other").favoriteComics(new ArrayList<>(List.of(1))).build());
+        when(configurationFacade.loadPreferenceConfig()).thenReturn(stored);
+        when(configurationFacade.savePreferenceConfig(stored)).thenReturn(true);
+
+        service.forgetComic(new ComicIdFreedEvent(1));
+
+        assertThat(stored.getPreferences().get("reader").getFavoriteComics()).containsExactly(2);
+        assertThat(stored.getPreferences().get("reader").getLastReadDates()).isEmpty();
+        assertThat(stored.getPreferences().get("other").getFavoriteComics()).isEmpty();
+        verify(configurationFacade).savePreferenceConfig(stored);
+    }
+
+    @Test
+    void nothingIsSavedForAComicNobodyKept() {
+        when(configurationFacade.loadPreferenceConfig()).thenReturn(stored);
+
+        service.forgetComic(new ComicIdFreedEvent(99));
+
+        verify(configurationFacade, never()).savePreferenceConfig(any());
+    }
+
+    @Test
+    void anUnreadableFileDoesntFailTheDelete() {
+        when(configurationFacade.loadPreferenceConfig()).thenThrow(new UncheckedIOException(new IOException("NFS is away")));
+
+        assertThatCode(() -> service.forgetComic(new ComicIdFreedEvent(1))).doesNotThrowAnyException();
     }
 
     @Test

@@ -45,7 +45,7 @@ class ComicAvatarServiceTest {
         when(configFacade.loadComicConfig()).thenReturn(TestComics.config(testComic));
         // Report an avatar for the test comic so refreshComicList() doesn't flag avatarAvailable as stale
         when(storageFacade.avatarExists(ComicIdentifier.from(testComic))).thenReturn(true);
-        comics = new ComicRecordService(storageFacade, configFacade, NO_CACHE);
+        comics = new ComicRecordService(storageFacade, configFacade, NO_CACHE, _ -> { });
         service = new ComicAvatarService(comics, storageFacade, downloaderFacade);
     }
 

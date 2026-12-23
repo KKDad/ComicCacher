@@ -5,6 +5,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -43,6 +44,7 @@ public class ComicRecordService {
     private final ComicStorageFacade storageFacade;
     private final ComicConfigurationService configFacade;
     private final ObjectProvider<CacheManager> cacheManager;
+    private final ApplicationEventPublisher events;
 
     // One per comic: held for reading while something writes into its folder, for writing while the folder is moved or removed.
     // Taken before configLock, never while holding it
@@ -73,10 +75,12 @@ public class ComicRecordService {
      */
     private final Map<Integer, Comic> comics = new ConcurrentHashMap<>();
 
-    public ComicRecordService(ComicStorageFacade storageFacade, ComicConfigurationService configFacade, ObjectProvider<CacheManager> cacheManager) {
+    public ComicRecordService(ComicStorageFacade storageFacade, ComicConfigurationService configFacade, ObjectProvider<CacheManager> cacheManager,
+            ApplicationEventPublisher events) {
         this.storageFacade = storageFacade;
         this.configFacade = configFacade;
         this.cacheManager = cacheManager;
+        this.events = events;
 
         // Load comics from configuration
         refreshComicList();
@@ -117,6 +121,8 @@ public class ComicRecordService {
             if (comics.containsKey(toCreate.getId())) {
                 return Optional.empty();
             }
+            // Again, though deleting published it too: a run that was under way then may have recorded more since
+            events.publishEvent(new ComicIdFreedEvent(toCreate.getId()));
             return Optional.of(persist(toCreate));
         }
     }
@@ -170,7 +176,7 @@ public class ComicRecordService {
     }
 
     /**
-     * Deletes a comic and its strips.
+     * Deletes a comic and its strips, and has what else is kept under its id dropped ({@link ComicIdFreedEvent}).
      * Returns false when the comic doesn't exist, or when its strips or its entry in comics.json couldn't be removed; it is then still listed.
      * <p>
      * The strips go first: if they can't be removed nothing has changed, and if comics.json can't be written the comic stays listed without strips, so
@@ -198,6 +204,7 @@ public class ComicRecordService {
             lock.unlock();
         }
         evictComicList();
+        events.publishEvent(new ComicIdFreedEvent(comicId));
         return true;
     }
 

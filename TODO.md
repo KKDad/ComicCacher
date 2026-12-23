@@ -35,12 +35,6 @@
 - First step: try it on a sample of comics and check the per-strip cost and the transcript quality. Design the job only if both are good
 - Priority: High
 
-## Remove a deleted comic from everyone's favorites and reading positions
-
-- Deleting a comic leaves its id in `preferences.json`. A new comic gets the highest id plus one, so after the newest comic is deleted, the next one added takes its id and its place in people's favorites
-- Remove the id from every user's preferences on delete, or never reuse an id
-- Priority: Medium
-
 # Add support for multiple images in a single day
 - Design to be fleshed out when item picked up.
 - Needed to add supprot for comics like:

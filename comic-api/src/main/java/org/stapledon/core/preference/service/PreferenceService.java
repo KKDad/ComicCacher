@@ -1,8 +1,10 @@
 package org.stapledon.core.preference.service;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.stapledon.api.dto.preference.PreferenceConfig;
 import org.stapledon.api.dto.preference.UserPreference;
+import org.stapledon.engine.management.ComicIdFreedEvent;
 import org.stapledon.infrastructure.config.ConfigurationFacade;
 
 import java.time.LocalDate;
@@ -77,6 +79,29 @@ public class PreferenceService {
      */
     public Optional<UserPreference> updateDisplaySettings(String username, HashMap<String, Object> settings) {
         return change(username, preference -> preference.setDisplaySettings(settings));
+    }
+
+    /**
+     * Drops a comic that is gone from everyone's favorites and reading positions. A failure is logged only: the comic is deleted either way.
+     */
+    @EventListener
+    public synchronized void forgetComic(ComicIdFreedEvent event) {
+        int comicId = event.comicId();
+        try {
+            long users = preferences().getPreferences().values().stream()
+                    .filter(preference -> preference.getFavoriteComics().remove(Integer.valueOf(comicId)) | preference.getLastReadDates().remove(comicId) != null)
+                    .count();
+            if (users == 0) {
+                return;
+            }
+            if (configurationFacade.savePreferenceConfig(preferences())) {
+                log.info("Removed comic {} from the preferences of {} user(s)", comicId, users);
+            } else {
+                log.warn("Comic {} removed from the preferences of {} user(s), but not saved: it is back at the next restart", comicId, users);
+            }
+        } catch (Exception e) {
+            log.error("Failed to remove comic {} from the preferences", comicId, e);
+        }
     }
 
     private synchronized Optional<UserPreference> change(String username, Consumer<UserPreference> change) {
