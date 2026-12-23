@@ -1,6 +1,6 @@
 # Comic Metrics Coding Standards
 
-Cache and storage metrics. Tracks comic access counts, and storage use. Persists event-driven to JSON in the comics cache directory. Defers to [@~/comic-api/CLAUDE.md](../comic-api/CLAUDE.md) for cross-cutting Java standards.
+Cache and storage metrics. Tracks comic access counts, and storage use. Persists event-driven to JSON in the comics cache directory. The shared Java standards are in [java.md](../.claude/rules/java.md), which loads with any `.java` file.
 
 ## Module Layout
 
@@ -21,7 +21,6 @@ Cache and storage metrics. Tracks comic access counts, and storage use. Persists
 
 ## Standards
 
-- DTOs use Lombok (`@Builder`, `@Getter`, `@Setter`, etc.) when mutable or persisted with Gson. Records are fine for immutable values (see the Modern Java rules in comic-api/CLAUDE.md).
 - Counters and aggregates are in-memory primitives or `LongAdder`/`AtomicLong` — never raw `int`/`long` for shared state.
 - Read paths must be safe under concurrent updates from collectors.
 - All on-disk metric files use Gson via `GsonUtils` and the project's standard adapters.
