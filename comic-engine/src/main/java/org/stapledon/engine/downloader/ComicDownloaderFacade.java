@@ -160,6 +160,22 @@ public class ComicDownloaderFacade implements DownloaderFacade {
         return downloaderStrategies.get(source) instanceof IndexedComicDownloaderStrategy indexed && indexed.runEnded();
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean movesTakenDates(String source) {
+        return downloaderStrategies.get(source) instanceof IndexedComicDownloaderStrategy indexed && indexed.movesTakenDates();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Optional<Integer> latestStripNumber(String source) {
+        return downloaderStrategies.get(source) instanceof IndexedComicDownloaderStrategy indexed ? indexed.latestStripNumber() : Optional.empty();
+    }
+
     private ComicDownloadRequest buildRequestFromComic(Comic comic) {
         return ComicDownloadRequest.builder()
                 .comicId(comic.getId())

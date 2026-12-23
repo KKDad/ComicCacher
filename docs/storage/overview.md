@@ -14,6 +14,7 @@ ComicCacher uses a flat-file JSON storage model on an NFS-mounted filesystem. Th
   scheduler-state.json                      # Scheduler pause/resume state
   backfill-state.json                       # Comic backfill: given-up dates, learned history horizons, daily attempt counts
   source-catalog.json                       # Every source's list of comics, for the Sources page (SourceCatalogJob)
+  theoatmeal-comics.json                    # The Oatmeal's comics by name, in the order they are numbered
   access-metrics.json                       # Per-comic access counts
   metrics-history/{yyyy-MM-dd}.json         # Daily combined-metrics snapshots (MetricsArchiveJob)
   tmp/                                      # Disposable files: excluded from storage metrics, safe to delete
@@ -82,6 +83,7 @@ What happens to the changes kept in memory once the file can be read again:
 | `access-metrics.json` | The file's counts are added to the ones in memory |
 | `downloaded-strips.json` | Added to the file's numbers, and saved with the next download |
 | `image-hashes.json` | Added to the file's hashes. Meanwhile the hashes are rebuilt from the images, in memory |
+| `theoatmeal-comics.json` | Nothing is kept in memory: The Oatmeal's downloads fail until the file is read |
 | `backfill-state.json`, `source-catalog.json` | Dropped for the file's content: the backfill learns them again, and the next refresh reads the catalog again |
 | `available-dates.json` | Doesn't wait: a complete scan of the images replaces the file. If the scan fails too, nothing is cached or written |
 

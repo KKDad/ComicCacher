@@ -15,6 +15,7 @@ Where ComicCacher can download comics from. An admin turns comics on from the **
 | [Questionable Content](https://www.questionablecontent.net) | 1 | Number |
 | [Saturday Morning Breakfast Cereal](https://www.smbc-comics.com) | 1 | Date |
 | [Schlock Mercenary](https://www.schlockmercenary.com) | 1 | Number |
+| [The Oatmeal](https://theoatmeal.com) | 1 | Number |
 | [Wilde Life](https://www.wildelifecomic.com) | 1 | Number |
 | [xkcd](https://xkcd.com) | 1 | Number |
 

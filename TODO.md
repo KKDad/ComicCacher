@@ -24,10 +24,6 @@
 - First step: try it on a sample of comics and check the per-strip cost and the transcript quality. Design the job only if both are good
 - Priority: High
 
-## Add The Oatmeal
-- https://theoatmeal.com. The site shows no publication dates, and one comic can be 47 images, which a strip can now have
-- Priority: High  
-
 ## Review the interfaces with one implementation
 
 - 13 interfaces have a single implementation. Our rule is concrete classes until a second one exists, but some of these may get one, so decide each case rather than removing them all

@@ -112,7 +112,7 @@ Two jobs fetch missing strips: `ComicBackfillJob` fills recent days and older ga
 | `HISTORY` | `HistoryBackfillStrategy` | Every other source | Recent days, then older gaps a few at a time, learning how far back the source goes |
 | `ARCHIVE` | `ArchiveBackfillStrategy` | Comics whose full archive is wanted | Every strip back to the comic's first, then never again |
 
-`ComicSource.backfillMode()` gives a source's usual mode. A comic uses `ARCHIVE` instead when its source can serve a full archive (`ComicSource.archiveAvailable()`, true for sources that carry one comic) and it is wanted: the comic's **Full archive** switch on the Sources page (`fullArchive` in `comics.json`), or until an admin has used that, `batch.comic-backfill.sources.<id>.full-archive`. It is on for Freefall, Kevin and Kell, Penny Arcade, Questionable Content and xkcd.
+`ComicSource.backfillMode()` gives a source's usual mode. A comic uses `ARCHIVE` instead when its source can serve a full archive (`ComicSource.archiveAvailable()`, true for sources that carry one comic) and it is wanted: the comic's **Full archive** switch on the Sources page (`fullArchive` in `comics.json`), or until an admin has used that, `batch.comic-backfill.sources.<id>.full-archive`. It is on for Freefall, Kevin and Kell, Penny Arcade, Questionable Content, The Oatmeal and xkcd.
 
 ```mermaid
 flowchart LR

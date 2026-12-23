@@ -3,6 +3,8 @@ package org.stapledon.engine.downloader;
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicDownloadResult;
 
+import java.util.Optional;
+
 /**
  * Strategy interface for downloading strip-number-based (indexed) comics.
  * Implementations handle sources where strips are identified by sequential numbers
@@ -28,5 +30,20 @@ public interface IndexedComicDownloaderStrategy extends ComicDownloaderStrategy 
      */
     default boolean runEnded() {
         return false;
+    }
+
+    /**
+     * Whether a strip whose date is taken by another one is stored under the nearest earlier free day, for a source whose dates are only approximate.
+     * Otherwise it isn't stored.
+     */
+    default boolean movesTakenDates() {
+        return false;
+    }
+
+    /**
+     * The newest strip's number, for a source that can tell it for much less than downloading the strip; empty when it can't.
+     */
+    default Optional<Integer> latestStripNumber() {
+        return Optional.empty();
     }
 }

@@ -115,6 +115,10 @@ classDiagram
         +downloadAvatarImage(...) byte[]
     }
 
+    class TheOatmealDownloaderStrategy {
+        +movesTakenDates() boolean
+        +latestStripNumber() Optional~Integer~
+    }
     class SchlockMercenaryDownloaderStrategy {
         +fetchLatestStrip(comic) IndexedStripData
         +fetchStrip(comic, stripNumber) IndexedStripData
@@ -141,6 +145,7 @@ classDiagram
     AbstractIndexedDownloaderStrategy <|-- WildeLifeDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- GirlsWithSlingshotsDownloaderStrategy
     AbstractIndexedDownloaderStrategy <|-- SchlockMercenaryDownloaderStrategy
+    AbstractIndexedDownloaderStrategy <|-- TheOatmealDownloaderStrategy
 ```
 
 ## Two Comic Models
@@ -159,7 +164,7 @@ Date-based comics publish one strip per calendar date. The download request carr
 Strip-number-based comics are addressed by a sequential integer. The actual publication date is discovered from the source's response after fetching. Backfill walks a strip-number range.
 
 **Interface:** `IndexedComicDownloaderStrategy`
-**Sources:** Freefall, Questionable Content, xkcd, Wilde Life, Girls with Slingshots, Schlock Mercenary
+**Sources:** Freefall, Questionable Content, xkcd, Wilde Life, Girls with Slingshots, Schlock Mercenary, The Oatmeal
 
 Key differences from daily comics:
 
@@ -170,6 +175,11 @@ Key differences from daily comics:
 | Backfill iteration | Date range | Strip-number range |
 | Download method | `downloadStrip(request)` | `downloadLatestStrip(comic)` / `downloadStrip(comic, stripNumber)` |
 | Result metadata | Date from request, plus any strip text | Date and strip number from page, plus any strip text |
+
+Two optional methods cover sources that are less regular:
+
+- `movesTakenDates()`: a strip whose date already has another strip is stored under the nearest earlier free day. By default it isn't stored
+- `latestStripNumber()`: the newest number, when it is much cheaper to learn than the strip is to download. The daily download then skips a strip it has
 
 ## Base Classes
 
@@ -218,6 +228,7 @@ An indexed strategy passes the images after the first as `IndexedStripData.extra
 | Questionable Content | — | — |
 | Schlock Mercenary | From the page | — |
 | SMBC | — | The image's title |
+| The Oatmeal | — | Each image's `alt` |
 | Wilde Life | — | The image's title |
 | xkcd | The JSON's `transcript`, which only older strips fill | The JSON's `alt` |
 
@@ -321,6 +332,7 @@ Additional facade methods for indexed comics:
 | `girlswithslingshots` | `GirlsWithSlingshotsDownloaderStrategy` | Indexed | Jsoup | `img#cc-comic` on the strip's page |
 | `ctrlaltdel` | `CtrlAltDelDownloaderStrategy` | Daily | Jsoup | The page's `/comic-image/` image |
 | `schlockmercenary` | `SchlockMercenaryDownloaderStrategy` | Indexed | Jsoup | The images in the date page's strip block, stacked |
+| `theoatmeal` | `TheOatmealDownloaderStrategy` | Indexed | Jsoup | The `/theoatmeal-img/comics/` images on the comic's page |
 
 ### FreefallDownloaderStrategy Details
 
@@ -409,6 +421,13 @@ Both sites run on the ComicControl CMS, and `ComicControlPages` reads their page
 - **Images:** a day is one to four images (mostly Sundays), stacked top to bottom into one PNG by `VerticalImageStack`.
 - **Transcript:** the page's `.transcript` paragraphs, one per line.
 - **Avatar:** the 180×180 touch icon named by the home page.
+
+### TheOatmealDownloaderStrategy Details
+
+- **Numbering:** the site has neither numbers nor dates. Its list (`/c2index/page:{n}`, 15 pages in December 2026, newest first) is numbered from the oldest, 1, and the names are kept in [`theoatmeal-comics.json`](../storage/operational-state.md#8-theoatmeal-comicsjson). New comics are added at the end, so one taken off the site leaves the other numbers alone. A daily check reads the list only up to a comic it knows, usually one page.
+- **Images:** every `/theoatmeal-img/comics/` image on `/comics/{name}`, 1 to 47 in the comics sampled, stored as a strip of several images. An interactive comic without any is `UNAVAILABLE`.
+- **Date:** the first image's `Last-Modified`. Comics uploaded together share it, so `movesTakenDates()` is on. Some were uploaded again later (`america` is stamped 2021), and appear later in the reader than they were published.
+- **Avatar:** the 180×180 touch icon.
 
 ### XkcdDownloaderStrategy Details
 

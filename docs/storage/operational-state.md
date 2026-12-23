@@ -1,6 +1,6 @@
 # Operational State Files
 
-Six JSON files and the daily metrics snapshots track runtime state, job history and metrics. All are located in the cache root directory (`comics.cache.location`).
+Seven JSON files and the daily metrics snapshots track runtime state, job history and metrics. All are located in the cache root directory (`comics.cache.location`).
 
 ## File Inventory
 
@@ -11,6 +11,7 @@ Six JSON files and the daily metrics snapshots track runtime state, job history 
 | `scheduler-state.json` | Scheduler pause/resume state | `comic-engine` | `SchedulerStateService` | Yes |
 | `backfill-state.json` | What the comic backfill learned: given-up dates and strips, history horizons, complete archives, daily attempt counts | `comic-engine` | `BackfillStateService` | Yes |
 | `source-catalog.json` | Every source's list of comics, for the Sources page | `comic-engine` | `SourceCatalogRepository` | Yes |
+| `theoatmeal-comics.json` | The Oatmeal's comics by name, in the order they are numbered | `comic-engine` | `TheOatmealDownloaderStrategy` | Yes |
 | `access-metrics.json` | Per-comic access statistics | `comic-metrics` | `AccessMetricsRepository` | Yes |
 | `metrics-history/{yyyy-MM-dd}.json` | Daily snapshot of combined metrics | `comic-metrics` | `MetricsArchiver` | Yes |
 
@@ -422,6 +423,18 @@ Every source's catalog as `SourceCatalogJob` last read it. Created by the first 
 | `detailsCheckedAt` / `detailsExpireAt` | `OffsetDateTime` | When they were last read from the comic's page, and when to read them again (30–90 days, random). Null `detailsExpireAt` means due, for a source whose catalog doesn't carry them |
 | `startDate` / `startStripNumber` | `LocalDate` / `Integer` | Where the source says the comic starts |
 | `removedAt` | `OffsetDateTime` | When the source stopped listing the comic. Entries are never deleted |
+
+---
+
+## 8. theoatmeal-comics.json
+
+The names of The Oatmeal's comics, as in `https://theoatmeal.com/comics/{name}`, in the order they are numbered: the first is strip 1. Written by `TheOatmealDownloaderStrategy` when the site lists a new comic. Names are only added at the end, because `downloaded-strips.json` refers to them by number.
+
+```json
+["tapeworm", "caffeine", "tyrannosaur_crack"]
+```
+
+**Don't delete it** while the comic has strips: the list is numbered again from the site, and if a comic has been taken off since, every later number changes.
 
 ---
 
