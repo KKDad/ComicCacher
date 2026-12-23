@@ -1,4 +1,4 @@
-package org.stapledon.infrastructure.security;
+package org.stapledon.core.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,14 +8,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.stapledon.AbstractIntegrationTest;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
-import org.stapledon.infrastructure.config.UserConfigWriter;
+import org.stapledon.infrastructure.security.TokenType;
+import org.stapledon.infrastructure.security.TokenVerifier;
 
 /**
- * Integration test to verify UserConfigWriter in integration tests.
+ * Integration test to verify UserService in integration tests.
  */
-class UserConfigWriterIT extends AbstractIntegrationTest {
+class UserServiceIT extends AbstractIntegrationTest {
 
-    @Autowired private UserConfigWriter userConfigWriter;
+    @Autowired private UserService userService;
     @Autowired private TokenVerifier tokenVerifier;
 
     @Test
@@ -33,7 +34,7 @@ class UserConfigWriterIT extends AbstractIntegrationTest {
                 .build();
 
         // Register user and get result
-        User newUser = userConfigWriter.registerUser(registrationDto)
+        User newUser = userService.registerUser(registrationDto)
                 .orElse(null);
 
         // Verify user was created
@@ -41,7 +42,7 @@ class UserConfigWriterIT extends AbstractIntegrationTest {
         assertThat(newUser.getUsername()).isEqualTo(username);
 
         // Retrieve user by username
-        User retrievedUser = userConfigWriter.getUser(username)
+        User retrievedUser = userService.getUser(username)
                 .orElse(null);
 
         // Verify user can be retrieved
@@ -59,11 +60,11 @@ class UserConfigWriterIT extends AbstractIntegrationTest {
     void reusedUsernameTest() {
         String username = "reused_user_" + System.currentTimeMillis();
         UserRegistrationDto registration = UserRegistrationDto.builder().username(username).password("test_password").build();
-        String token = jwtTokenUtil.generateToken(userConfigWriter.registerUser(registration).orElseThrow());
+        String token = jwtTokenUtil.generateToken(userService.registerUser(registration).orElseThrow());
         assertThat(tokenVerifier.verify(token, TokenType.ACCESS)).isPresent();
 
-        userConfigWriter.deleteUser(username);
-        userConfigWriter.registerUser(registration);
+        userService.deleteUser(username);
+        userService.registerUser(registration);
 
         assertThat(tokenVerifier.verify(token, TokenType.ACCESS)).isEmpty();
     }

@@ -1,35 +1,105 @@
 package org.stapledon.core.preference.service;
 
+import org.springframework.stereotype.Service;
+import org.stapledon.api.dto.preference.PreferenceConfig;
 import org.stapledon.api.dto.preference.UserPreference;
+import org.stapledon.infrastructure.config.ConfigurationFacade;
 
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Optional;
+import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
+import lombok.ToString;
+import lombok.extern.slf4j.Slf4j;
 
-public interface PreferenceService {
+/**
+ * Each user's favorites, reading positions and display settings, kept in memory and in {@code preferences.json} through {@link ConfigurationFacade}.
+ * Every method holds the lock until its change is saved, so no two changes overlap.
+ */
+@Slf4j
+@ToString(onlyExplicitlyIncluded = true)
+@Service
+@RequiredArgsConstructor
+public class PreferenceService {
 
-    /**
-     * Get user preferences by username.
-     */
-    Optional<UserPreference> getPreference(String username);
+    private final ConfigurationFacade configurationFacade;
 
-    /**
-     * Add a comic to user's favorites.
-     */
-    Optional<UserPreference> addFavorite(String username, int comicId);
-
-    /**
-     * Remove a comic from user's favorites.
-     */
-    Optional<UserPreference> removeFavorite(String username, int comicId);
-
-    /**
-     * Update last read date for a comic.
-     */
-    Optional<UserPreference> updateLastRead(String username, int comicId, LocalDate date);
+    private PreferenceConfig preferenceConfig;
 
     /**
-     * Update display settings for a user.
+     * A user's preferences, created empty for a new user. Empty when they can't be read.
      */
-    Optional<UserPreference> updateDisplaySettings(String username, HashMap<String, Object> settings);
+    public synchronized Optional<UserPreference> getPreference(String username) {
+        try {
+            Optional<UserPreference> stored = Optional.ofNullable(preferences().getPreferences().get(username));
+            if (stored.isPresent()) {
+                return stored;
+            }
+            UserPreference created = UserPreference.builder().username(username).build();
+            preferences().getPreferences().put(username, created);
+            save(username);
+            return Optional.of(created);
+        } catch (Exception e) {
+            log.error("Failed to get the preferences of {}", username, e);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Adds a comic to a user's favorites.
+     */
+    public synchronized Optional<UserPreference> addFavorite(String username, int comicId) {
+        Optional<UserPreference> preference = getPreference(username);
+        preference.filter(found -> !found.getFavoriteComics().contains(comicId)).ifPresent(found -> {
+            found.getFavoriteComics().add(comicId);
+            save(username);
+        });
+        return preference;
+    }
+
+    /**
+     * Removes a comic from a user's favorites.
+     */
+    public Optional<UserPreference> removeFavorite(String username, int comicId) {
+        return change(username, preference -> preference.getFavoriteComics().remove(Integer.valueOf(comicId)));
+    }
+
+    /**
+     * Records the last strip of a comic a user read.
+     */
+    public Optional<UserPreference> updateLastRead(String username, int comicId, LocalDate date) {
+        return change(username, preference -> preference.getLastReadDates().put(comicId, date));
+    }
+
+    /**
+     * Replaces a user's display settings.
+     */
+    public Optional<UserPreference> updateDisplaySettings(String username, HashMap<String, Object> settings) {
+        return change(username, preference -> preference.setDisplaySettings(settings));
+    }
+
+    private synchronized Optional<UserPreference> change(String username, Consumer<UserPreference> change) {
+        Optional<UserPreference> preference = getPreference(username);
+        preference.ifPresent(found -> {
+            change.accept(found);
+            save(username);
+        });
+        return preference;
+    }
+
+    // Under the lock
+    private void save(String username) {
+        if (!configurationFacade.savePreferenceConfig(preferences())) {
+            log.warn("Preferences of {} not saved: the change is lost at the next restart", username);
+        }
+    }
+
+    // Under the lock. A read failure propagates: keeping an empty config here would let the next save wipe every user's preferences
+    private PreferenceConfig preferences() {
+        if (preferenceConfig == null) {
+            preferenceConfig = configurationFacade.loadPreferenceConfig();
+        }
+        return preferenceConfig;
+    }
 }

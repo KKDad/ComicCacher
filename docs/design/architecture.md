@@ -73,8 +73,8 @@ REST + GraphQL API layer. Depends on all three backend modules.
 |------|-------------|
 | GraphQL Resolvers | `AuthResolver`, `BatchJobResolver`, `ComicMutationResolver`, `ComicResolver`, `DevTokenResolver` (dev only), `HealthResolver`, `MetricsResolver`, `PreferenceResolver`, `RetrievalResolver`, `SourceResolver`, `UserResolver` (plus dataloaders and type resolvers in `api/resolver/`) |
 | REST Controllers | `ComicController` (strip and avatar images), `SourceCatalogController` (catalog thumbnails), `PromotionController` (dev to prod strip copy) |
-| Services | `JsonRetrievalStatusService`, `AuthService` / `JwtAuthService`, `UserService` / `JsonUserService`, `PreferenceService` / `JsonPreferenceService`, `HealthService` / `SystemHealthService`, `RetrievalHealthService`, `MailService` / `GmailMailService` |
-| Persistence | `UserConfigWriter` and `PreferenceConfigWriter` (under `infrastructure/config/`); they and the comics read and write through `ApplicationConfigurationFacade` |
+| Services | `JsonRetrievalStatusService`, `AuthService` / `JwtAuthService`, `UserService`, `PreferenceService`, `HealthService` / `SystemHealthService`, `RetrievalHealthService`, `MailService` / `GmailMailService` |
+| Persistence | `UserService`, `PreferenceService` and the comics read and write through `ApplicationConfigurationFacade` |
 | Security | JWT-based authentication via `JwtAuthService`, `TokenVerifier` and `JwtTokenFilter`; `PromotionTokenFilter` guards the promotion endpoints |
 
 ### comic-hub

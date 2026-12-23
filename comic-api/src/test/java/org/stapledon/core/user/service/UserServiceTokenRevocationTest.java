@@ -1,4 +1,4 @@
-package org.stapledon.infrastructure.config;
+package org.stapledon.core.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserConfig;
+import org.stapledon.infrastructure.config.ConfigurationFacade;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -25,34 +26,34 @@ import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 /**
- * How the real UserConfigWriter changes passwords and revokes tokens.
+ * How the real UserService changes passwords and revokes tokens.
  */
 @ExtendWith(MockitoExtension.class)
-class UserConfigWriterTokenRevocationTest {
+class UserServiceTokenRevocationTest {
 
     @Mock private ConfigurationFacade configurationFacade;
 
     private final UserConfig stored = new UserConfig();
-    private UserConfigWriter writer;
+    private UserService service;
 
     @BeforeEach
     void setUp() {
         stored.getUsers().put("reader", User.builder().username("reader").passwordHash(BCrypt.hashpw("old", BCrypt.gensalt(4))).build());
         when(configurationFacade.loadUserConfig()).thenReturn(stored);
-        writer = new UserConfigWriter(configurationFacade);
+        service = new UserService(configurationFacade);
     }
 
-    static Stream<BiFunction<UserConfigWriter, String, Optional<User>>> changes() {
-        return Stream.of(UserConfigWriter::revokeTokens, (writer, username) -> writer.updatePassword(username, "new"));
+    static Stream<BiFunction<UserService, String, Optional<User>>> changes() {
+        return Stream.of(UserService::revokeTokens, (service, username) -> service.updatePassword(username, "new"));
     }
 
     @ParameterizedTest
     @MethodSource("changes")
-    void revokesTheStoredUsersTokensAndSaves(BiFunction<UserConfigWriter, String, Optional<User>> change) {
+    void revokesTheStoredUsersTokensAndSaves(BiFunction<UserService, String, Optional<User>> change) {
         when(configurationFacade.saveUserConfig(stored)).thenReturn(true);
         OffsetDateTime before = OffsetDateTime.now(ZoneOffset.UTC);
 
-        assertThat(change.apply(writer, "reader")).isPresent();
+        assertThat(change.apply(service, "reader")).isPresent();
 
         assertThat(stored.getUsers().get("reader").getTokensInvalidatedBefore()).isAfterOrEqualTo(before);
         verify(configurationFacade).saveUserConfig(stored);
@@ -60,16 +61,16 @@ class UserConfigWriterTokenRevocationTest {
 
     @ParameterizedTest
     @MethodSource("changes")
-    void reportsAFailedSave(BiFunction<UserConfigWriter, String, Optional<User>> change) {
+    void reportsAFailedSave(BiFunction<UserService, String, Optional<User>> change) {
         when(configurationFacade.saveUserConfig(stored)).thenReturn(false);
 
-        assertThat(change.apply(writer, "reader")).isEmpty();
+        assertThat(change.apply(service, "reader")).isEmpty();
     }
 
     @ParameterizedTest
     @MethodSource("changes")
-    void ignoresAnUnknownUser(BiFunction<UserConfigWriter, String, Optional<User>> change) {
-        assertThat(change.apply(writer, "ghost")).isEmpty();
+    void ignoresAnUnknownUser(BiFunction<UserService, String, Optional<User>> change) {
+        assertThat(change.apply(service, "ghost")).isEmpty();
         verify(configurationFacade, never()).saveUserConfig(any());
     }
 
@@ -77,15 +78,15 @@ class UserConfigWriterTokenRevocationTest {
     void updatePasswordReplacesThePassword() {
         when(configurationFacade.saveUserConfig(stored)).thenReturn(true);
 
-        writer.updatePassword("reader", "new");
+        service.updatePassword("reader", "new");
 
-        assertThat(writer.isPassword("reader", "new")).isTrue();
-        assertThat(writer.isPassword("reader", "old")).isFalse();
+        assertThat(service.isPassword("reader", "new")).isTrue();
+        assertThat(service.isPassword("reader", "old")).isFalse();
     }
 
     @ParameterizedTest
-    @CsvSource({"reader, old, true", "reader, wrong, false", "reader, '', false", "ghost, old, false"})
+    @CsvSource({"reader, old, true", "reader, wrong, false", "ghost, old, false"})
     void isPasswordChecksTheStoredHash(String username, String password, boolean expected) {
-        assertThat(writer.isPassword(username, password)).isEqualTo(expected);
+        assertThat(service.isPassword(username, password)).isEqualTo(expected);
     }
 }

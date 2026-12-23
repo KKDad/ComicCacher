@@ -41,13 +41,6 @@
 - Remove the id from every user's preferences on delete, or never reuse an id
 - Priority: Medium
 
-## Merge the pass-through user and preference classes
-
-- `JsonUserService` mostly passes calls on to `UserConfigWriter`, and preferences have the same layers. One class for each would do. Decide this along with their interfaces (see the next entry)
-- `UserConfigWriterTest` and `PreferenceConfigWriterTest` test a subclass that has its own copy of the logic, so they cover little of the real code. Rewrite them against the real classes
-- Priority: Low
-
-
 # Add support for multiple images in a single day
 - Design to be fleshed out when item picked up.
 - Needed to add supprot for comics like:
@@ -56,10 +49,10 @@
 
 ## Review the interfaces with one implementation
 
-- 15 interfaces have a single implementation. Our rule is concrete classes until a second one exists, but some of these may get one, so decide each case rather than removing them all
+- 13 interfaces have a single implementation. Our rule is concrete classes until a second one exists, but some of these may get one, so decide each case rather than removing them all
 - **Needed for now:** `ComicConfigurationService` and `RetrievalStatusService`. comic-engine uses them, but comic-api implements them, and comic-engine can't depend on comic-api
 - **Interface and implementation in different modules, but both within reach of every caller:** `AnalysisService`, `ComicStorageFacade`, `DuplicateValidationService`, `RetrievalStatusRepository`, `ValidationService`
-- **Both in the same module:** `AuthService`, `ConfigurationFacade`, `DownloaderFacade`, `HealthService`, `InspectorService`, `MailService`, `PreferenceService`, `UserService`
+- **Both in the same module:** `AuthService`, `ConfigurationFacade`, `DownloaderFacade`, `HealthService`, `InspectorService`, `MailService`
 - For each: keep it if a second implementation is planned, and say which here. Otherwise use the class directly
 - `DailyComicDownloaderStrategy` and `IndexedComicDownloaderStrategy` stay: they tell the two kinds of source apart
 - Priority: Low
