@@ -222,10 +222,10 @@ export type LogoutMutationVariables = Exact<{ [key: string]: never; }>;
 
 export type LogoutMutation = { logout: boolean };
 
-export type GetMeQueryVariables = Exact<{ [key: string]: never; }>;
+export type GetCurrentUserQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetMeQuery = { me: { username: string, email: string | null, displayName: string | null, created: string | null, lastLogin: string | null, roles: Array<string> } | null };
+export type GetCurrentUserQuery = { me: { username: string, email: string | null, displayName: string | null, created: string | null, lastLogin: string | null, roles: Array<string> } | null };
 
 export type GetBatchSchedulersQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -644,8 +644,8 @@ export const useLogoutMutation = <
 
 useLogoutMutation.fetcher = (variables?: LogoutMutationVariables, options?: RequestInit['headers']) => fetcher<LogoutMutation, LogoutMutationVariables>(LogoutDocument, variables, options);
 
-export const GetMeDocument = new TypedDocumentString(`
-    query GetMe {
+export const GetCurrentUserDocument = new TypedDocumentString(`
+    query GetCurrentUser {
   me {
     username
     email
@@ -657,47 +657,47 @@ export const GetMeDocument = new TypedDocumentString(`
 }
     `);
 
-export const useGetMeQuery = <
-      TData = GetMeQuery,
+export const useGetCurrentUserQuery = <
+      TData = GetCurrentUserQuery,
       TError = unknown
     >(
-      variables?: GetMeQueryVariables,
-      options?: Omit<UseQueryOptions<GetMeQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetMeQuery, TError, TData>['queryKey'] }
+      variables?: GetCurrentUserQueryVariables,
+      options?: Omit<UseQueryOptions<GetCurrentUserQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<GetCurrentUserQuery, TError, TData>['queryKey'] }
     ) => {
     
-    return useQuery<GetMeQuery, TError, TData>(
+    return useQuery<GetCurrentUserQuery, TError, TData>(
       {
-    queryKey: variables === undefined ? ['GetMe'] : ['GetMe', variables],
-    queryFn: fetcher<GetMeQuery, GetMeQueryVariables>(GetMeDocument, variables),
+    queryKey: variables === undefined ? ['GetCurrentUser'] : ['GetCurrentUser', variables],
+    queryFn: fetcher<GetCurrentUserQuery, GetCurrentUserQueryVariables>(GetCurrentUserDocument, variables),
     ...options
   }
     )};
 
-useGetMeQuery.getKey = (variables?: GetMeQueryVariables) => variables === undefined ? ['GetMe'] : ['GetMe', variables];
+useGetCurrentUserQuery.getKey = (variables?: GetCurrentUserQueryVariables) => variables === undefined ? ['GetCurrentUser'] : ['GetCurrentUser', variables];
 
-export const useInfiniteGetMeQuery = <
-      TData = InfiniteData<GetMeQuery>,
+export const useInfiniteGetCurrentUserQuery = <
+      TData = InfiniteData<GetCurrentUserQuery>,
       TError = unknown
     >(
-      variables: GetMeQueryVariables,
-      options: Omit<UseInfiniteQueryOptions<GetMeQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<GetMeQuery, TError, TData>['queryKey'] }
+      variables: GetCurrentUserQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<GetCurrentUserQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<GetCurrentUserQuery, TError, TData>['queryKey'] }
     ) => {
     
-    return useInfiniteQuery<GetMeQuery, TError, TData>(
+    return useInfiniteQuery<GetCurrentUserQuery, TError, TData>(
       (() => {
     const { queryKey: optionsQueryKey, ...restOptions } = options;
     return {
-      queryKey: optionsQueryKey ?? variables === undefined ? ['GetMe.infinite'] : ['GetMe.infinite', variables],
-      queryFn: (metaData) => fetcher<GetMeQuery, GetMeQueryVariables>(GetMeDocument, {...variables, ...(metaData.pageParam ?? {})})(),
+      queryKey: optionsQueryKey ?? variables === undefined ? ['GetCurrentUser.infinite'] : ['GetCurrentUser.infinite', variables],
+      queryFn: (metaData) => fetcher<GetCurrentUserQuery, GetCurrentUserQueryVariables>(GetCurrentUserDocument, {...variables, ...(metaData.pageParam ?? {})})(),
       ...restOptions
     }
   })()
     )};
 
-useInfiniteGetMeQuery.getKey = (variables?: GetMeQueryVariables) => variables === undefined ? ['GetMe.infinite'] : ['GetMe.infinite', variables];
+useInfiniteGetCurrentUserQuery.getKey = (variables?: GetCurrentUserQueryVariables) => variables === undefined ? ['GetCurrentUser.infinite'] : ['GetCurrentUser.infinite', variables];
 
 
-useGetMeQuery.fetcher = (variables?: GetMeQueryVariables, options?: RequestInit['headers']) => fetcher<GetMeQuery, GetMeQueryVariables>(GetMeDocument, variables, options);
+useGetCurrentUserQuery.fetcher = (variables?: GetCurrentUserQueryVariables, options?: RequestInit['headers']) => fetcher<GetCurrentUserQuery, GetCurrentUserQueryVariables>(GetCurrentUserDocument, variables, options);
 
 export const GetBatchSchedulersDocument = new TypedDocumentString(`
     query GetBatchSchedulers {

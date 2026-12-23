@@ -16,16 +16,16 @@ import { StripText, stripAlt } from '@/components/reader/strip-text';
 import { formatFullDate } from '@/lib/date-utils';
 import { useUser } from '@/contexts/user-context';
 import { isAdmin } from '@/lib/roles';
-import type { GridComic } from '@/hooks/use-grid-reader';
+import type { DailyComic } from '@/hooks/use-daily-reader';
 
-interface GridStripCardProps {
-  comic: GridComic;
+interface DailyStripCardProps {
+  comic: DailyComic;
   date: string;
   onImageClick: () => void;
   onRandom?: (comicId: number) => void;
 }
 
-export function GridStripCard({ comic, date, onImageClick, onRandom }: GridStripCardProps) {
+export function DailyStripCard({ comic, date, onImageClick, onRandom }: DailyStripCardProps) {
   const user = useUser();
   const admin = user ? isAdmin(user.roles) : false;
 

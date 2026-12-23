@@ -1,16 +1,16 @@
 'use client';
 
 import { ReaderBar } from '@/components/reader/reader-bar';
-import type { useGridReader } from '@/hooks/use-grid-reader';
+import type { useDailyReader } from '@/hooks/use-daily-reader';
 
-interface GridReaderBarProps {
-  reader: ReturnType<typeof useGridReader>;
+interface DailyReaderBarProps {
+  reader: ReturnType<typeof useDailyReader>;
   /** Phones: icon-only Previous and Next, and no keyboard shortcuts to show. */
   compact?: boolean;
 }
 
 /** The reader bar as the Daily Reader uses it: it steps by days. */
-export function GridReaderBar({ reader, compact = false }: GridReaderBarProps) {
+export function DailyReaderBar({ reader, compact = false }: DailyReaderBarProps) {
   return (
     <ReaderBar
       unit="day"

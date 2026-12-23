@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentUser } from '@/lib/auth/session';
 import { isOperator } from '@/lib/roles';
 
 /**
@@ -8,7 +8,7 @@ import { isOperator } from '@/lib/roles';
  * query fails. The API rejects their queries for readers as well.
  */
 export default async function OperationsLayout({ children }: { children: React.ReactNode }) {
-  const user = await getSession();
+  const user = await getCurrentUser();
   if (!user || !isOperator(user.roles)) {
     notFound();
   }

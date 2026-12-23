@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentUser } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
 import { cookies, headers } from 'next/headers';
 import { useGetUserPreferencesQuery } from '@/generated/graphql';
@@ -7,7 +7,7 @@ import { mockCookieStore } from '@/test/mock-cookies';
 import { createMockUser, render, screen } from '@/test/test-utils';
 
 vi.mock('@/lib/auth/session', () => ({
-  getSession: vi.fn(),
+  getCurrentUser: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -70,7 +70,7 @@ describe('DashboardLayout', () => {
   }
 
   it('hydrates the preferences query', async () => {
-    vi.mocked(getSession).mockResolvedValue(createMockUser());
+    vi.mocked(getCurrentUser).mockResolvedValue(createMockUser());
 
     expect(await renderLayout()).toEqual(preferences);
   });
@@ -79,7 +79,7 @@ describe('DashboardLayout', () => {
     ['the API answers with an error', () => Promise.resolve(new Response('down', { status: 500 }))],
     ['the API is unreachable', () => Promise.reject(new Error('ECONNREFUSED'))],
   ])('renders without hydrating preferences when %s', async (_name, respond) => {
-    vi.mocked(getSession).mockResolvedValue(createMockUser());
+    vi.mocked(getCurrentUser).mockResolvedValue(createMockUser());
     vi.mocked(global.fetch).mockImplementation(respond);
 
     expect(await renderLayout()).toBeUndefined();
@@ -89,7 +89,7 @@ describe('DashboardLayout', () => {
 
   it('does not ask for preferences without a token', async () => {
     mockCookieStore({});
-    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
     requestHeaders();
 
     const { default: Layout } = await import('./layout');
@@ -101,7 +101,7 @@ describe('DashboardLayout', () => {
 
   it('passes session user to UserProvider and renders children', async () => {
     const mockUser = createMockUser();
-    vi.mocked(getSession).mockResolvedValue(mockUser);
+    vi.mocked(getCurrentUser).mockResolvedValue(mockUser);
 
     // Dynamic import to get fresh module
     const { default: DashboardLayout } = await import('./layout');
@@ -114,7 +114,7 @@ describe('DashboardLayout', () => {
   });
 
   it('redirects to /login with the requested page when session returns null', async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
     requestHeaders({ 'x-pathname': '/comics?q=dog' });
 
     const { default: DashboardLayout } = await import('./layout');
@@ -124,7 +124,7 @@ describe('DashboardLayout', () => {
   });
 
   it('redirects to plain /login without a requested path', async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
+    vi.mocked(getCurrentUser).mockResolvedValue(null);
     requestHeaders();
 
     const { default: DashboardLayout } = await import('./layout');

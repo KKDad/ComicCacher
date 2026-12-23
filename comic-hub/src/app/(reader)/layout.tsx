@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { HydrationBoundary } from '@tanstack/react-query';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentUser } from '@/lib/auth/session';
 import { PATHNAME_HEADER } from '@/lib/auth/constants';
 import { loginPath } from '@/lib/safe-redirect';
 import { prefetchPreferences } from '@/lib/server-queries';
@@ -13,7 +13,7 @@ export default async function ReaderLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [user, preferences] = await Promise.all([getSession(), prefetchPreferences()]);
+  const [user, preferences] = await Promise.all([getCurrentUser(), prefetchPreferences()]);
 
   if (!user) {
     redirect(loginPath((await headers()).get(PATHNAME_HEADER)));

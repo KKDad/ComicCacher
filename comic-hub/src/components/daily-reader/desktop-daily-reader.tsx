@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { GridHeader } from './grid-header';
-import { GridReaderBar } from './grid-reader-bar';
-import { GridStripCard } from './grid-strip-card';
+import { DailyReaderHeader } from './daily-reader-header';
+import { DailyReaderBar } from './daily-reader-bar';
+import { DailyStripCard } from './daily-strip-card';
 import { Lightbox } from './lightbox';
 import { TodayEmptyState } from './today-empty-state';
 import { StripSkeleton } from '@/components/reader/strip-skeleton';
 import { useLightbox } from '@/hooks/use-lightbox';
 import { useReaderKeys } from '@/hooks/use-reader-keys';
-import { hasStripImage, toLightboxItems, type useGridReader } from '@/hooks/use-grid-reader';
+import { hasStripImage, toLightboxItems, type useDailyReader } from '@/hooks/use-daily-reader';
 import { useGoBack } from '@/lib/navigation-history';
 import { READER_BAR_CLEARANCE } from '@/components/reader/reader-bar';
 
@@ -19,11 +19,11 @@ const CARD_PADDING = 80; // avatar row + transcript toggle + card margins
 const FALLBACK_ASPECT = 3;
 const MAX_CONTENT_WIDTH = 768;
 
-interface DesktopGridReaderProps {
-  reader: ReturnType<typeof useGridReader>;
+interface DesktopDailyReaderProps {
+  reader: ReturnType<typeof useDailyReader>;
 }
 
-export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
+export function DesktopDailyReader({ reader }: DesktopDailyReaderProps) {
   const { date, comics, isLoading, goToNextDate, goToPreviousDate, goToToday, goToOldest, goToRandom, goToRandomOfComic } =
     reader;
   const goBack = useGoBack('/');
@@ -75,7 +75,7 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
 
   return (
     <div ref={scrollContainerRef} className="h-dvh overflow-y-auto bg-canvas">
-      <GridHeader
+      <DailyReaderHeader
         comics={comics}
         onJumpToComic={(id) => virtualizer.scrollToIndex(comics.findIndex((c) => c.id === id), { align: 'start' })}
       />
@@ -114,7 +114,7 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
                     }}
                     className="py-2"
                   >
-                    <GridStripCard
+                    <DailyStripCard
                       comic={comic}
                       date={date}
                       onImageClick={() => lightbox.open(viewable.indexOf(comic))}
@@ -128,7 +128,7 @@ export function DesktopGridReader({ reader }: DesktopGridReaderProps) {
         </div>
       </main>
 
-      <GridReaderBar reader={reader} />
+      <DailyReaderBar reader={reader} />
 
       {lightbox.isOpen && (
         <Lightbox

@@ -36,7 +36,7 @@ export function useLightbox(itemCount: number): UseLightboxReturn {
   }, []);
 
   // Keyboard navigation when open — captures and stops propagation
-  // so the grid reader's date-shifting handlers don't fire
+  // so the Daily Reader's date-shifting handlers don't fire
   useEffect(() => {
     if (!isOpen) return;
 
@@ -60,7 +60,7 @@ export function useLightbox(itemCount: number): UseLightboxReturn {
       }
     };
 
-    // Use capture phase to intercept before grid reader's bubble-phase listener
+    // Use capture phase to intercept before the Daily Reader's bubble-phase listener
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen, close, next, previous]);

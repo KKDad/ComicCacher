@@ -1,9 +1,9 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DesktopGridReader } from './desktop-grid-reader';
-import { MobileGridReader } from './mobile-grid-reader';
+import { DesktopDailyReader } from './desktop-daily-reader';
+import { MobileDailyReader } from './mobile-daily-reader';
 import { useSwipe } from '@/hooks/use-swipe';
-import type { GridComic, useGridReader } from '@/hooks/use-grid-reader';
+import type { DailyComic, useDailyReader } from '@/hooks/use-daily-reader';
 
 const virtual = vi.hoisted(() => ({ scrollToIndex: vi.fn() }));
 vi.mock('@tanstack/react-virtual', () => ({
@@ -24,7 +24,7 @@ vi.mock('@/generated/graphql', () => ({
 
 const mockGoBack = vi.hoisted(() => vi.fn());
 
-function comic(id: number, name: string, available = true): GridComic {
+function comic(id: number, name: string, available = true): DailyComic {
   return {
     id,
     name,
@@ -43,7 +43,7 @@ function comic(id: number, name: string, available = true): GridComic {
   };
 }
 
-function createReader(): ReturnType<typeof useGridReader> {
+function createReader(): ReturnType<typeof useDailyReader> {
   return {
     date: '2026-03-28',
     comics: [comic(1, 'Garfield'), comic(2, 'Missing', false), comic(3, 'Zits')],
@@ -64,8 +64,8 @@ function createReader(): ReturnType<typeof useGridReader> {
 }
 
 describe.each([
-  ['desktop', DesktopGridReader],
-  ['phone', MobileGridReader],
+  ['desktop', DesktopDailyReader],
+  ['phone', MobileDailyReader],
 ])('the %s Daily Reader', (_, Reader) => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -109,7 +109,7 @@ describe('Daily Reader on the desktop', () => {
     ['r', 'goToRandom'],
   ] as const)('answers %s with %s', (key, action) => {
     const reader = createReader();
-    render(<DesktopGridReader reader={reader} />);
+    render(<DesktopDailyReader reader={reader} />);
 
     fireEvent.keyDown(window, { key });
 
@@ -118,7 +118,7 @@ describe('Daily Reader on the desktop', () => {
 
   it('leaves the date alone while the full-screen view is open', async () => {
     const reader = createReader();
-    render(<DesktopGridReader reader={reader} />);
+    render(<DesktopDailyReader reader={reader} />);
     await userEvent.click(screen.getByRole('button', { name: 'View Garfield fullscreen' }));
 
     for (const key of ['Home', 'End', 'r']) fireEvent.keyDown(window, { key });
@@ -129,13 +129,13 @@ describe('Daily Reader on the desktop', () => {
   });
 
   it('goes back on Escape', () => {
-    render(<DesktopGridReader reader={createReader()} />);
+    render(<DesktopDailyReader reader={createReader()} />);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(mockGoBack).toHaveBeenCalledOnce();
   });
 
   it('scrolls to the comic picked from the Comics menu', async () => {
-    render(<DesktopGridReader reader={createReader()} />);
+    render(<DesktopDailyReader reader={createReader()} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Comics' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Zits' }));
@@ -152,7 +152,7 @@ describe('Daily Reader on a phone', () => {
 
   it('goes back a day on a swipe right and forward on a swipe left', () => {
     const reader = createReader();
-    render(<MobileGridReader reader={reader} />);
+    render(<MobileDailyReader reader={reader} />);
     const swipes = vi.mocked(useSwipe).mock.calls[0][0];
 
     swipes.onSwipeRight!();
@@ -162,7 +162,7 @@ describe('Daily Reader on a phone', () => {
   });
 
   it('scrolls to the comic picked from the Comics menu', async () => {
-    render(<MobileGridReader reader={createReader()} />);
+    render(<MobileDailyReader reader={createReader()} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Comics' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Zits' }));

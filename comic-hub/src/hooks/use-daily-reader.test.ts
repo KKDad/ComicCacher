@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { useGridReader } from './use-grid-reader';
+import { useDailyReader } from './use-daily-reader';
 import { useInfiniteGetComicsForDateQuery, useGetUserPreferencesQuery } from '@/generated/graphql';
 import { mockInfiniteQueryResult } from '@/test/mock-query';
 import { usePreferencesStore } from '@/stores/preferences-store';
@@ -80,7 +80,7 @@ const mockPrefsData = {
   },
 };
 
-describe('useGridReader', () => {
+describe('useDailyReader', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     search.value = 'date=2026-03-29';
@@ -93,12 +93,12 @@ describe('useGridReader', () => {
   });
 
   it('reads date from search params', () => {
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     expect(result.current.date).toBe('2026-03-29');
   });
 
   it('returns all comics sorted by name when navMode is all', () => {
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     expect(result.current.comics).toHaveLength(2);
     expect(result.current.comics[0].name).toBe('Dilbert');
     expect(result.current.comics[1].name).toBe('Garfield');
@@ -108,20 +108,20 @@ describe('useGridReader', () => {
     vi.mocked(usePreferencesStore).mockImplementation((selector) =>
       selector({ settings: { readerNavMode: 'favorites' } } as PreferencesState),
     );
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     expect(result.current.comics).toHaveLength(1);
     expect(result.current.comics[0].name).toBe('Garfield');
   });
 
   it('returns empty comics when data is loading', () => {
     mockPages(undefined);
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     expect(result.current.comics).toHaveLength(0);
     expect(result.current.isLoading).toBe(true);
   });
 
   it('exposes navigation functions', () => {
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     expect(result.current.goToDate).toBeInstanceOf(Function);
     expect(result.current.goToNextDate).toBeInstanceOf(Function);
     expect(result.current.goToPreviousDate).toBeInstanceOf(Function);
@@ -129,20 +129,20 @@ describe('useGridReader', () => {
   });
 
   it('goes to the earliest oldest date of the comics shown', () => {
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     result.current.goToOldest();
     expect(mockReplace).toHaveBeenCalledWith('/read?date=2019-01-01', { scroll: false });
   });
 
   it('stays put when no comics are loaded', () => {
     mockPages(undefined);
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     result.current.goToOldest();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it('maps strip data correctly', () => {
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     const garfield = result.current.comics.find((c) => c.name === 'Garfield');
     expect(garfield?.strip?.available).toBe(true);
     expect(garfield?.strip?.imageUrl).toBe('/strip/1/2026-03-29');
@@ -158,7 +158,7 @@ describe('useGridReader', () => {
       },
     };
     mockPages([dataWithNullStrip]);
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
     expect(result.current.comics[0].strip).toBeNull();
   });
 
@@ -168,7 +168,7 @@ describe('useGridReader', () => {
       comics: { edges: [{ node: { id, name, avatarUrl: null, oldest: null, newest: null, strip: null } }] },
     });
     mockPages([page(1, 'Garfield')], { hasNextPage: true, fetchNextPage });
-    const { result, rerender } = renderHook(() => useGridReader());
+    const { result, rerender } = renderHook(() => useDailyReader());
     expect(fetchNextPage).toHaveBeenCalled();
     expect(result.current.isLoading).toBe(true);
 
@@ -187,7 +187,7 @@ describe('useGridReader', () => {
     });
 
     it('stops at today', () => {
-      const { result } = renderHook(() => useGridReader());
+      const { result } = renderHook(() => useDailyReader());
 
       expect(result.current.canGoNext).toBe(false);
       result.current.goToNextDate();
@@ -196,7 +196,7 @@ describe('useGridReader', () => {
 
     it('shows today for a future date in the URL', () => {
       search.value = 'date=2027-01-01';
-      const { result } = renderHook(() => useGridReader());
+      const { result } = renderHook(() => useDailyReader());
 
       expect(result.current.date).toBe('2026-03-29');
       result.current.goToDate('2027-01-01');
@@ -205,7 +205,7 @@ describe('useGridReader', () => {
 
     it('stops at the first strip', () => {
       search.value = 'date=2019-01-01';
-      const { result } = renderHook(() => useGridReader());
+      const { result } = renderHook(() => useDailyReader());
 
       expect(result.current.canGoPrevious).toBe(false);
       result.current.goToPreviousDate();
@@ -214,7 +214,7 @@ describe('useGridReader', () => {
   });
 
   it('picks a random day from one of the comics shown', () => {
-    const { result } = renderHook(() => useGridReader());
+    const { result } = renderHook(() => useDailyReader());
 
     result.current.goToRandom();
 

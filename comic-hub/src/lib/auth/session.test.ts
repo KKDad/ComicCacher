@@ -1,4 +1,4 @@
-import { getSession } from './session';
+import { getCurrentUser } from './session';
 import { mockCookieStore } from '@/test/mock-cookies';
 
 vi.mock('next/headers', () => ({
@@ -13,7 +13,7 @@ const mockUser = {
   roles: ['USER'],
 };
 
-describe('getSession', () => {
+describe('getCurrentUser', () => {
   beforeEach(() => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ data: { me: mockUser } })),
@@ -26,14 +26,14 @@ describe('getSession', () => {
 
   it('returns null when no JWT cookie', async () => {
     mockCookieStore({});
-    const result = await getSession();
+    const result = await getCurrentUser();
     expect(result).toBeNull();
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('fetches user with Bearer token', async () => {
     mockCookieStore({ 'comic-hub-jwt': 'test-jwt' });
-    await getSession();
+    await getCurrentUser();
     expect(global.fetch).toHaveBeenCalled();
     const [, fetchOptions] = vi.mocked(global.fetch).mock.calls[0];
     expect((fetchOptions!.headers as Record<string, string>).Authorization).toBe('Bearer test-jwt');
@@ -41,14 +41,14 @@ describe('getSession', () => {
 
   it('returns user on success', async () => {
     mockCookieStore({ 'comic-hub-jwt': 'test-jwt' });
-    const result = await getSession();
+    const result = await getCurrentUser();
     expect(result).toEqual(mockUser);
   });
 
   it('returns null on non-ok response', async () => {
     mockCookieStore({ 'comic-hub-jwt': 'test-jwt' });
     vi.mocked(global.fetch).mockResolvedValue(new Response('Error', { status: 500 }));
-    const result = await getSession();
+    const result = await getCurrentUser();
     expect(result).toBeNull();
   });
 
@@ -57,7 +57,7 @@ describe('getSession', () => {
     vi.mocked(global.fetch).mockResolvedValue(
       new Response(JSON.stringify({ data: { me: null } })),
     );
-    const result = await getSession();
+    const result = await getCurrentUser();
     expect(result).toBeNull();
   });
 
@@ -66,14 +66,14 @@ describe('getSession', () => {
     vi.mocked(global.fetch).mockResolvedValue(
       new Response(JSON.stringify({ errors: [{ message: 'Unauthorized' }] })),
     );
-    const result = await getSession();
+    const result = await getCurrentUser();
     expect(result).toBeNull();
   });
 
   it('returns null on fetch error', async () => {
     mockCookieStore({ 'comic-hub-jwt': 'test-jwt' });
     vi.mocked(global.fetch).mockRejectedValue(new Error('Network error'));
-    const result = await getSession();
+    const result = await getCurrentUser();
     expect(result).toBeNull();
   });
 });
