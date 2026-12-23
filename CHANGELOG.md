@@ -6,6 +6,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.4] - 2026-12-22
+### Added
+- Six comic sources, all added from the Sources page:
+  - Cyanide & Happiness (explosm.net), daily from 2005-01-26 (#565)
+  - Saturday Morning Breakfast Cereal (smbc-comics.com), daily from 2002-09-05 (#566)
+  - Wilde Life (wildelifecomic.com), numbered, as it has changed its publication days several times (#567)
+  - Girls with Slingshots' original run (girlswithslingshots.com), numbered strips 1-2008 (2004-2015). The site's later repeats aren't downloaded (#568)
+  - Ctrl+Alt+Del (cad-comic.com), Monday, Wednesday and Friday from 2002-10-23. Patrons get strips months early, so each is downloaded once it's free, up to 190 days later (#569)
+  - Schlock Mercenary (schlockmercenary.com), numbered strips 1-7348, one for each day of its run to 2020 (#570)
+- Retrieval Status lists **No new strips** at the top: comics with nothing new on disk, whatever the downloads reported. A dated comic is listed once a strip has been due for `comics.alerts.overdue-days` (3), a numbered one once its newest strip is `comics.alerts.numbered-overdue-days` (14) old. Nothing is sent anywhere. The `retrievalHealth` query has the same flag as `noNewStrips` (#577)
+- Comics Hub sends a Content-Security-Policy, so only its own scripts run. Every page is now rendered on request, including the sign-in pages (#576)
+
+### Changed
+- The API applies the sign-up form's rules for usernames, passwords, email addresses and display names, so a direct call can no longer create or change an account that breaks them. Existing accounts sign in as before (#575)
+- GoComics is backfilled 14 days back, down from 730: that is all it serves without a subscription (#575)
+- Opening Retrieval Status no longer scrolls down to the selected row of the results grid (#577)
+- Internal: classes and methods are renamed to say what they are, mainly `ComicItem` to `Comic`, `downloadComic*` to `downloadStrip*` and Comics Hub's grid reader to the daily reader. No API, configuration or stored file changes (#573, #574)
+
+### Fixed
+- Renaming a comic no longer hides its strips: its folder moves with it, and saving its strips waits until the move is done. A comic with no source identifier keeps the one its old name gave. A comic renamed before this release has two folders, which need merging by hand before it can be renamed back (#578)
+- A numbered comic's backfill passes over strips that can't be saved, instead of stopping at them for good (#571)
+- Adding a favourite or saving a reading position for a comic that doesn't exist, or is hidden, returns `COMIC_NOT_FOUND` (#575)
+- A comic with no strips no longer fails a whole list that asks for first or last strips (#575)
+- Asking for a password reset without mail configured no longer logs an error, and a bad date or id in a request logs one line instead of a stack trace (#575)
+- Comics Hub: the Retrieval Status and header search boxes no longer lose letters while you type, and comic and library page titles end with "· Comics Hub" (#575)
+
 ## [2.7.3] - 2026-12-22
 ### Added
 - Retrieval records count the attempts at each strip and keep the first failure across retries (`attempts` and `firstFailure` on `RetrievalRecord`). The Retrieval Status page shows them in a comic's detail panel, and a strip stays marked as recovered after a retry succeeds
