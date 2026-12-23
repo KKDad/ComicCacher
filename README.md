@@ -5,6 +5,9 @@
 <p align="center">
   <a href="https://github.com/KKDad/ComicCacher/actions/workflows/gradle.yml"><img src="https://github.com/KKDad/ComicCacher/actions/workflows/gradle.yml/badge.svg" alt="Backend CI"></a>
   <a href="https://github.com/KKDad/ComicCacher/actions/workflows/comic-hub.yml"><img src="https://github.com/KKDad/ComicCacher/actions/workflows/comic-hub.yml/badge.svg" alt="Frontend CI"></a>
+  <img src="https://img.shields.io/badge/Java-25-orange" alt="Java 25">
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F" alt="Spring Boot 4.2">
+  <img src="https://img.shields.io/badge/Next.js-16-black" alt="Next.js 16">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
 </p>
 
@@ -43,6 +46,9 @@ ComicCacher is a self-hosted comic strip reader. It downloads your favorite stri
 - [Architecture](docs/design/architecture.md): a Spring Boot API and a Next.js web app
 - [All documentation](docs/README.md): API, design and storage
 
+## The story
+
+This project started in **2013** as a quick C#/.NET 3.0 script to grab a few comics. Since then it has been rewritten and rearchitected more than once: first in Java and Spring, then as Spring Boot 4 with a GraphQL API, and most recently with a Next.js 16 front end. After 500+ commits it has been serving up daily laughs for over a decade.
 This is a personal project, running in one form or another since 2013. Bug reports, ideas and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Notice
