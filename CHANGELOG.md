@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Comics Hub: **About Comics Hub** in the account menu shows the version, build time and commit of both the UI and the API, with a button to copy them for a bug report
 
+### Fixed
+- Running Comics Hub locally no longer creates `comic-hub/AGENTS.md`, which stopped a prod deploy (#584)
+
 ## [2.7.4] - 2026-12-22
 ### Added
 - Six comic sources, all added from the Sources page:
