@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
-import org.stapledon.infrastructure.config.UserConfigWriter;
+import org.stapledon.core.user.service.UserService;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
 
 import java.util.List;
@@ -26,7 +26,7 @@ public class StapledonAccountGivens {
 
     private final AtomicInteger counter = new AtomicInteger(1000);
 
-    @Autowired private UserConfigWriter userConfigWriter;
+    @Autowired private UserService userService;
     // Injected, never static: each Spring context signs tokens with its own secret
     @Autowired private JwtTokenUtil jwtTokenUtil;
 
@@ -50,10 +50,10 @@ public class StapledonAccountGivens {
     }
 
     public GivenAccountContext givenUser(AccountInfoParameters parameters) {
-        if (userConfigWriter.existsByUsername(parameters.username)) {
-            userConfigWriter.updatePassword(parameters.getUsername(), parameters.getPassword());
+        if (userService.existsByUsername(parameters.username)) {
+            userService.updatePassword(parameters.getUsername(), parameters.getPassword());
         } else {
-            userConfigWriter.registerUser(UserRegistrationDto.builder()
+            userService.registerUser(UserRegistrationDto.builder()
                     .username(parameters.getUsername())
                     .password(parameters.getPassword())
                     .email(parameters.getEmail())
@@ -67,7 +67,7 @@ public class StapledonAccountGivens {
                 .lastName(parameters.getLastName())
                 .email(parameters.getEmail())
                 .tokenUtil(jwtTokenUtil)
-                .userConfigWriter(userConfigWriter);
+                .userService(userService);
     }
 
     @Setter
@@ -101,10 +101,10 @@ public class StapledonAccountGivens {
         @ToString.Exclude
         private JwtTokenUtil tokenUtil;
         @ToString.Exclude
-        private UserConfigWriter userConfigWriter;
+        private UserService userService;
 
-        public GivenAccountContext userConfigWriter(UserConfigWriter userConfigWriter) {
-            this.userConfigWriter = userConfigWriter;
+        public GivenAccountContext userService(UserService userService) {
+            this.userService = userService;
             return this;
         }
 
@@ -151,7 +151,7 @@ public class StapledonAccountGivens {
                     .filter(name -> !name.isBlank())
                     .collect(Collectors.joining(" "));
 
-            User stored = userConfigWriter.updateUser(User.builder()
+            User stored = userService.updateUser(User.builder()
                     .username(this.username)
                     .email(this.email)
                     .displayName(displayName.isEmpty() ? "Anonymous" : displayName)

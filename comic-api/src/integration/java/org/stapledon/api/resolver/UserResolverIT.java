@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.graphql.test.tester.HttpGraphQlTester;
 import org.stapledon.AbstractHttpGraphQlIntegrationTest;
 import org.stapledon.api.dto.user.User;
-import org.stapledon.infrastructure.config.UserConfigWriter;
+import org.stapledon.core.user.service.UserService;
 import org.stapledon.infrastructure.config.properties.JwtProperties;
 import org.stapledon.infrastructure.security.JwtTokenUtil;
 
@@ -76,7 +76,7 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
     private JwtProperties jwtProperties;
 
     @Autowired
-    private UserConfigWriter userConfigWriter;
+    private UserService userService;
 
     // =========================================================================
     // Query Tests
@@ -95,7 +95,7 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
         givens.givenUser();
         JwtTokenUtil issuesExpired = new JwtTokenUtil(JwtProperties.builder().secret(jwtProperties.getSecret()).expiration(-60_000).build());
 
-        assertUnauthenticated(issuesExpired.generateToken(userConfigWriter.getUser(TEST_USER).orElseThrow()));
+        assertUnauthenticated(issuesExpired.generateToken(userService.getUser(TEST_USER).orElseThrow()));
     }
 
     @Test
@@ -112,7 +112,7 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
     @Test
     void me_withARefreshOrPasswordResetToken_returnsUnauthenticatedError() {
         givens.givenUser();
-        User user = userConfigWriter.getUser(TEST_USER).orElseThrow();
+        User user = userService.getUser(TEST_USER).orElseThrow();
 
         assertUnauthenticated(jwtTokenUtil.generateRefreshToken(user));
         assertUnauthenticated(jwtTokenUtil.generatePasswordResetToken(TEST_USER));
@@ -121,7 +121,7 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
     @Test
     void me_afterTheAccountIsDeleted_returnsUnauthenticatedError() {
         String jwtToken = authenticateUser();
-        userConfigWriter.deleteUser(TEST_USER);
+        userService.deleteUser(TEST_USER);
 
         assertUnauthenticated(jwtToken);
     }
@@ -132,12 +132,12 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
         as(jwtToken).document(MUTATION_DELETE_ACCOUNT).execute()
                 .errors().satisfy(failedWith("FORBIDDEN", "FORBIDDEN"));
 
-        userConfigWriter.updateUser(User.builder().username(TEST_USER).roles(List.of("ADMIN")).build());
+        userService.updateUser(User.builder().username(TEST_USER).roles(List.of("ADMIN")).build());
         as(jwtToken).document(MUTATION_DELETE_ACCOUNT).execute()
                 .errors().verify()
                 .path("deleteAccount.success").entity(Boolean.class).isEqualTo(false);
 
-        userConfigWriter.updateUser(User.builder().username(TEST_USER).roles(List.of("USER")).build());
+        userService.updateUser(User.builder().username(TEST_USER).roles(List.of("USER")).build());
         as(jwtToken).document(MUTATION_DELETE_ACCOUNT).execute()
                 .errors().satisfy(failedWith("FORBIDDEN", "FORBIDDEN"));
     }
@@ -198,7 +198,7 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .path("updatePassword.success").entity(Boolean.class).isEqualTo(true)
                 .path("updatePassword.errors").entityList(Object.class).hasSize(0);
 
-        assertThat(userConfigWriter.authenticateUser(TEST_USER, "Another_password1")).isPresent();
+        assertThat(userService.authenticateUser(TEST_USER, "Another_password1")).isPresent();
         assertUnauthenticated(jwtToken);
     }
 
@@ -216,7 +216,7 @@ class UserResolverIT extends AbstractHttpGraphQlIntegrationTest {
                 .path("updatePassword.errors[0].code").entity(String.class).isEqualTo("INVALID_CREDENTIALS")
                 .path("updatePassword.errors[0].field").entity(String.class).isEqualTo("currentPassword");
 
-        assertThat(userConfigWriter.authenticateUser(TEST_USER, USER_PASSWORD)).isPresent();
+        assertThat(userService.authenticateUser(TEST_USER, USER_PASSWORD)).isPresent();
         as(jwtToken).document(QUERY_ME).execute().errors().verify();
     }
 

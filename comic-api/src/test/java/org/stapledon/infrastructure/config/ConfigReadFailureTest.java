@@ -10,6 +10,7 @@ import org.stapledon.api.dto.user.User;
 import org.stapledon.api.dto.user.UserRegistrationDto;
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.util.GsonUtils;
+import org.stapledon.core.user.service.UserService;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
@@ -30,7 +31,7 @@ class ConfigReadFailureTest {
 
     private final Gson gson = GsonUtils.createGsonBuilder().create();
     private ApplicationConfigurationFacade facade;
-    private UserConfigWriter userConfigWriter;
+    private UserService userService;
 
     @BeforeEach
     void setUp() {
@@ -41,7 +42,7 @@ class ConfigReadFailureTest {
                 .preferencesConfig("preferences.json")
                 .build();
         facade = new ApplicationConfigurationFacade(gson, properties, tempDir.toString());
-        userConfigWriter = new UserConfigWriter(facade);
+        userService = new UserService(facade);
     }
 
     @Test
@@ -61,14 +62,14 @@ class ConfigReadFailureTest {
         // Unparseable content stands in for a partial NFS read
         Files.writeString(users, "{\"users\": {\"alice\": ");
 
-        Optional<User> registered = userConfigWriter.registerUser(UserRegistrationDto.builder().username("bob").password("secret").build());
+        Optional<User> registered = userService.registerUser(UserRegistrationDto.builder().username("bob").password("secret").build());
 
         assertThat(registered).isEmpty();
         assertThat(Files.readString(users)).isEqualTo("{\"users\": {\"alice\": ");
 
         // Once the file reads again, nothing was lost and the writer did not cache an empty config
         Files.writeString(users, existing);
-        assertThat(userConfigWriter.registerUser(UserRegistrationDto.builder().username("bob").password("secret").build())).isPresent();
+        assertThat(userService.registerUser(UserRegistrationDto.builder().username("bob").password("secret").build())).isPresent();
         assertThat(facade.loadUserConfig().getUsers()).containsKeys("alice", "bob");
     }
 
@@ -102,7 +103,7 @@ class ConfigReadFailureTest {
 
     @Test
     void saveWritesAtomicallyAndLeavesNoTempFiles() throws Exception {
-        assertThat(userConfigWriter.registerUser(UserRegistrationDto.builder().username("carol").password("pw").build())).isPresent();
+        assertThat(userService.registerUser(UserRegistrationDto.builder().username("carol").password("pw").build())).isPresent();
 
         try (var files = Files.list(tempDir)) {
             assertThat(files.map(p -> p.getFileName().toString())).containsExactly("users.json");
