@@ -124,7 +124,7 @@ public class StripDownloadService {
         }
 
         // Check if comic already exists on disk
-        if (storageFacade.stripExists(ComicIdentifier.from(comic), date)) {
+        if (storageFacade.stripExists(currentFolder(comic), date)) {
             log.debug("Comic '{}' for {} already cached", comic.getName(), date);
             return Optional.empty();
         }
@@ -160,7 +160,7 @@ public class StripDownloadService {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
 
             // Check if this date already exists
-            if (storageFacade.stripExists(ComicIdentifier.from(comic), saveDate)) {
+            if (storageFacade.stripExists(currentFolder(comic), saveDate)) {
                 log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
                 return Optional.empty();
             }
@@ -187,7 +187,7 @@ public class StripDownloadService {
             LocalDate saveDate = result.getActualDate() != null ? result.getActualDate() : LocalDate.now(clock);
 
             // Another strip already has this date, so this number can't be stored. Say so, or the backfill would ask for it forever
-            if (storageFacade.stripExists(ComicIdentifier.from(comic), saveDate)) {
+            if (storageFacade.stripExists(currentFolder(comic), saveDate)) {
                 log.debug("Comic '{}' for {} already cached", comic.getName(), saveDate);
                 return Optional.of(result.toBuilder().saveOutcome(SaveResult.Outcome.DUPLICATE_SKIPPED).build());
             }
@@ -196,6 +196,11 @@ public class StripDownloadService {
         }
 
         return Optional.of(result);
+    }
+
+    // The one a long run holds may have been renamed since it started
+    private ComicIdentifier currentFolder(Comic comic) {
+        return ComicIdentifier.from(comics.getComic(comic.getId()).orElse(comic));
     }
 
     private boolean isEligibleForDownload(Comic comic, LocalDate date, DayOfWeek dayOfWeek, String sourceFilter, boolean hasSourceFilter) {
@@ -283,19 +288,20 @@ public class StripDownloadService {
      * STORAGE_ERROR.
      */
     private Optional<SaveResult.Outcome> saveDownloadedStrip(Comic comic, LocalDate date, ComicDownloadResult result) {
-        Optional<Comic> current = comics.getComic(comic.getId());
-        if (current.isEmpty()) {
-            // Saving would bring back the directory of a deleted comic, and fill the caches of an id that may be used again
-            log.info("Comic '{}' was deleted while its strip for {} downloaded; not saving it", comic.getName(), date);
-            return Optional.empty();
-        }
         ComicSaveData saveData = ComicSaveData.builder()
                 .imageData(result.getImageData())
                 .text(result.getText())
                 .stripNumber(result.getStripNumber())
                 .build();
 
-        SaveResult saveResult = storageFacade.saveStrip(ComicIdentifier.from(current.get()), date, saveData);
+        // Waits out a rename, and then saves under the new name
+        Optional<SaveResult> written = comics.writeToFolder(comic.getId(), current -> storageFacade.saveStrip(ComicIdentifier.from(current), date, saveData));
+        if (written.isEmpty()) {
+            // Saving would bring back the directory of a deleted comic, and fill the caches of an id that may be used again
+            log.info("Comic '{}' was deleted while its strip for {} downloaded; not saving it", comic.getName(), date);
+            return Optional.empty();
+        }
+        SaveResult saveResult = written.get();
         if (saveResult.wasSaved()) {
             recordSavedStrip(comic.getId(), date, result.getStripNumber());
         }

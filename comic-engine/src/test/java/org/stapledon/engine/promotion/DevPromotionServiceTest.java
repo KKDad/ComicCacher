@@ -43,7 +43,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import com.google.gson.Gson;
@@ -125,6 +127,11 @@ class DevPromotionServiceTest {
         return new DevPromotionService(comicRecords, storageFacade, downloaderFacade, retrievalStatusService, gson, clock, HttpClient.newHttpClient(), url, token, 7);
     }
 
+    private void givenWritesReach(Comic comic) {
+        when(comicRecords.writeToFolder(eq(comic.getId()), any()))
+                .thenAnswer(inv -> Optional.of(inv.<Function<Comic, SaveResult>>getArgument(1).apply(comic)));
+    }
+
     private static Comic comic(int id, String name, String source, String identifier) {
         return Comic.builder().id(id).name(name).source(source).sourceIdentifier(identifier).build();
     }
@@ -151,6 +158,7 @@ class DevPromotionServiceTest {
         // Dev numbers the comic 3; here it's 42
         Comic garfield = comic(42, "Garfield", "gocomics", "garfield");
         when(comicRecords.getAllComics()).thenReturn(List.of(garfield));
+        givenWritesReach(garfield);
         manifest = new PromotionManifest(YESTERDAY, TODAY,
                 List.of(new PromotionManifest.ComicManifest("gocomics", "garfield", "Garfield", List.of(YESTERDAY, TODAY))));
         when(storageFacade.stripExists(any(), eq(YESTERDAY))).thenReturn(true);
@@ -232,6 +240,7 @@ class DevPromotionServiceTest {
     void failedStripAndDuplicate_areCountedAndTheRunGoesOn() {
         Comic a = comic(1, "A", "gocomics", "a");
         when(comicRecords.getAllComics()).thenReturn(List.of(a));
+        givenWritesReach(a);
         manifest = new PromotionManifest(YESTERDAY, TODAY,
                 List.of(new PromotionManifest.ComicManifest("gocomics", "a", "A", List.of(YESTERDAY, TODAY))));
         stripStatus.put("gocomics/a/" + YESTERDAY, 404);

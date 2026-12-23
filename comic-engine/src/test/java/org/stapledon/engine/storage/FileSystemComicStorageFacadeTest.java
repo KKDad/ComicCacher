@@ -13,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -26,11 +28,13 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.stapledon.common.config.CacheProperties;
 import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicSaveData;
 import org.stapledon.common.dto.DuplicateValidationResult;
+import org.stapledon.common.dto.FolderMoveResult;
 import org.stapledon.common.dto.ImageFormat;
 import org.stapledon.common.dto.ImageMetadata;
 import org.stapledon.common.dto.ImageValidationResult;
@@ -479,5 +483,48 @@ class FileSystemComicStorageFacadeTest {
     void avatarExists_checksTheFileWithoutReadingIt() {
         assertThat(storageFacade.avatarExists(COMIC_IDENTIFIER)).isTrue();
         assertThat(storageFacade.avatarExists(new ComicIdentifier(7, "NoSuchComic"))).isFalse();
+    }
+
+    private Path folderWithAStrip(String name) throws IOException {
+        Path folder = Files.createDirectories(cacheRoot.toPath().resolve(name).resolve("2024"));
+        Files.writeString(folder.resolve("2024-01-15.png"), name);
+        return folder.getParent();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Old Name, New Name, NewName", "old name, Old Name, OldName"})
+    void moveComicFolderTakesTheStripsAlong(String from, String to, String expected) throws IOException {
+        folderWithAStrip(from.replace(" ", ""));
+
+        FolderMoveResult result = storageFacade.moveComicFolder(new ComicIdentifier(1, from), new ComicIdentifier(1, to));
+
+        assertThat(result).isEqualTo(FolderMoveResult.MOVED);
+        assertThat(cacheRoot.toPath().resolve(expected).resolve("2024/2024-01-15.png")).exists();
+        try (Stream<Path> folders = Files.list(cacheRoot.toPath())) {
+            assertThat(folders.map(path -> path.getFileName().toString())).contains(expected).doesNotContain(from.replace(" ", ""));
+        }
+        verify(comicIndexService).invalidateCache(1);
+        verify(stripNumberIndexService).invalidateCache(1);
+        verify(duplicateHashCacheService).invalidateCache(1);
+    }
+
+    @Test
+    void moveComicFolderLeavesBothFoldersWhenTheNewNameIsTaken() throws IOException {
+        Path old = folderWithAStrip("OldName");
+        Path taken = folderWithAStrip("NewName");
+
+        FolderMoveResult result = storageFacade.moveComicFolder(new ComicIdentifier(1, "Old Name"), new ComicIdentifier(1, "New Name"));
+
+        assertThat(result).isEqualTo(FolderMoveResult.TARGET_TAKEN);
+        assertThat(old.resolve("2024/2024-01-15.png")).hasContent("OldName");
+        assertThat(taken.resolve("2024/2024-01-15.png")).hasContent("NewName");
+    }
+
+    @Test
+    void moveComicFolderHasNothingToMoveForAComicWithoutOne() {
+        FolderMoveResult result = storageFacade.moveComicFolder(new ComicIdentifier(1, "Old Name"), new ComicIdentifier(1, "New Name"));
+
+        assertThat(result).isEqualTo(FolderMoveResult.NO_FOLDER);
+        assertThat(cacheRoot.toPath().resolve("NewName")).doesNotExist();
     }
 }

@@ -1,6 +1,7 @@
 package org.stapledon.engine.management;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -10,6 +11,8 @@ import static org.stapledon.engine.management.TestComics.NO_CACHE;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -22,10 +25,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.stapledon.common.dto.Comic;
 import org.stapledon.common.dto.ComicConfig;
 import org.stapledon.common.dto.ComicIdentifier;
+import org.stapledon.common.dto.FolderMoveResult;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.common.service.ComicConfigurationService;
 import org.stapledon.common.service.ComicStorageFacade;
@@ -330,5 +340,91 @@ class ComicRecordServiceTest {
         assertThat(service.getComic(1).orElseThrow().isAvatarAvailable()).isFalse();
         verify(configFacade).saveComicConfig(any());
         verify(storageFacade, never()).getAvatar(any(ComicIdentifier.class));
+    }
+
+    private ComicIdentifier renamed() {
+        return new ComicIdentifier(testComic.getId(), "New Name");
+    }
+
+    private Optional<Comic> rename() {
+        return service.editComic(testComic.getId(), current -> current.toBuilder().name("New Name").build());
+    }
+
+    @Test
+    void editComicMovesTheFolderOfARenamedComic() {
+        when(storageFacade.moveComicFolder(ComicIdentifier.from(testComic), renamed())).thenReturn(FolderMoveResult.MOVED);
+        when(configFacade.saveComicConfig(any())).thenReturn(true);
+
+        assertThat(rename()).map(Comic::getName).hasValue("New Name");
+
+        assertThat(service.getComic(testComic.getId())).map(Comic::getName).hasValue("New Name");
+    }
+
+    @Test
+    void editComicLeavesTheFolderWhenItsNameStays() {
+        service.editComic(testComic.getId(), current -> current.toBuilder().author("Someone").build());
+
+        verify(storageFacade, never()).moveComicFolder(any(), any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = FolderMoveResult.class, names = {"FAILED", "TARGET_TAKEN"})
+    void editComicChangesNothingWhenTheFolderCannotMove(FolderMoveResult result) {
+        when(storageFacade.moveComicFolder(any(), any())).thenReturn(result);
+
+        assertThatThrownBy(this::rename).isInstanceOf(ComicRecordService.FolderMoveException.class);
+
+        assertThat(service.getComic(testComic.getId())).hasValue(testComic);
+        verify(configFacade, never()).saveComicConfig(any());
+    }
+
+    @Test
+    void editComicMovesTheFolderBackWhenTheRenameCannotBeSaved() {
+        when(storageFacade.moveComicFolder(any(), any())).thenReturn(FolderMoveResult.MOVED);
+        when(configFacade.saveComicConfig(any())).thenReturn(false);
+
+        assertThatThrownBy(this::rename).isInstanceOf(ComicRecordService.FolderMoveException.class);
+
+        verify(storageFacade).moveComicFolder(renamed(), ComicIdentifier.from(testComic));
+        assertThat(service.getComic(testComic.getId())).hasValue(testComic);
+    }
+
+    @Test
+    void renameWaitsForAWriteInProgressAndLaterWritesSeeTheNewName() throws Exception {
+        when(storageFacade.moveComicFolder(any(), any())).thenReturn(FolderMoveResult.MOVED);
+        when(configFacade.saveComicConfig(any())).thenReturn(true);
+        CountDownLatch writing = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            Future<Optional<String>> write = threads.submit(() -> service.writeToFolder(testComic.getId(), current -> {
+                writing.countDown();
+                awaitUninterrupted(finish);
+                return current.getName();
+            }));
+            assertThat(writing.await(5, TimeUnit.SECONDS)).isTrue();
+            Future<Optional<Comic>> renaming = threads.submit(this::rename);
+
+            assertThatThrownBy(() -> renaming.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            verify(storageFacade, never()).moveComicFolder(any(), any());
+
+            finish.countDown();
+            assertThat(write.get(5, TimeUnit.SECONDS)).hasValue(testComic.getName());
+            renaming.get(5, TimeUnit.SECONDS);
+        }
+        assertThat(service.writeToFolder(testComic.getId(), Comic::getName)).hasValue("New Name");
+    }
+
+    @Test
+    void writeToFolderSkipsAComicThatIsGone() {
+        assertThat(service.writeToFolder(99, Comic::getName)).isEmpty();
+    }
+
+    private static void awaitUninterrupted(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(5, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

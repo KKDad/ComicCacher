@@ -324,4 +324,16 @@ class ComicIndexServiceTest {
     private static void permissions(Path path, String permissions) throws IOException {
         Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(permissions));
     }
+
+    @Test
+    void anAskUnderTheOldNameAfterARenameDoesNotHideTheStrips() throws IOException {
+        LocalDate strip = LocalDate.of(2023, 1, 1);
+        setupIndex(1, "OldName", List.of(strip));
+        Files.move(tempDir.resolve("OldName"), tempDir.resolve("NewName"));
+        indexService.invalidateCache(1);
+
+        assertThat(indexService.getAvailableDates(1, "OldName")).isEmpty();
+
+        assertThat(indexService.getAvailableDates(1, "NewName")).containsExactly(strip);
+    }
 }

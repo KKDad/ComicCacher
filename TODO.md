@@ -35,13 +35,6 @@
 - First step: try it on a sample of comics and check the per-strip cost and the transcript quality. Design the job only if both are good
 - Priority: High
 
-## Renaming a comic hides its strips
-
-- A comic's folder is named after it, so a renamed comic looks in a new, empty folder. Its strips stay in the old one, and renaming it back brings them back
-- Either move the folder as part of the rename, with downloads of that comic held off while it moves, or store the folder name on the comic so a rename never affects it. The second needs no move, but existing comics need the field filled in
-- Until then, don't rename a comic that has strips
-- Priority: Medium
-
 ## Remove a deleted comic from everyone's favorites and reading positions
 
 - Deleting a comic leaves its id in `preferences.json`. A new comic gets the highest id plus one, so after the newest comic is deleted, the next one added takes its id and its place in people's favorites
