@@ -7,3 +7,4 @@ export type SourceSettings = SourceSummary['settings'];
 export type SourceCatalog = NonNullable<GetSourceCatalogQuery['source']>;
 export type CatalogEntry = SourceCatalog['catalog']['edges'][number]['node'];
 export type SourceComic = SourceComicFieldsFragment;
+export type ComicArchive = NonNullable<SourceComic['archive']>;

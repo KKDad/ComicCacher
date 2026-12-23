@@ -16,6 +16,12 @@ fragment SourceComicFields on Comic {
   startPending
   reportedStartDate
   reportedStartStripNumber
+  archive {
+    status
+    completedAt
+    stripsLeft
+    stripsGivenUp
+  }
 }
 
 query GetSources {
@@ -30,6 +36,14 @@ query GetSources {
     lastRefreshed
     lastRefreshError
     refreshing
+    fullArchives {
+      id
+      archive {
+        status
+        stripsLeft
+        stripsGivenUp
+      }
+    }
     settings {
       userAgent
       throttleMinDelayMs
@@ -141,6 +155,26 @@ mutation FetchComicAvatar($id: Int!) {
 mutation DetectComicStart($id: Int!) {
   detectComicStart(id: $id) {
     queued
+    errors {
+      message
+    }
+  }
+}
+
+mutation SetComicFullArchive($comicId: Int!, $enabled: Boolean!) {
+  setComicFullArchive(comicId: $comicId, enabled: $enabled) {
+    comic {
+      ...SourceComicFields
+    }
+    errors {
+      message
+    }
+  }
+}
+
+mutation RetryGivenUpStrips($comicId: Int!) {
+  retryGivenUpStrips(comicId: $comicId) {
+    strips
     errors {
       message
     }

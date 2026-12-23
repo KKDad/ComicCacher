@@ -52,6 +52,8 @@ public class Comic implements Comparable<Comic> {
     Integer lastStripNumber; // Highest downloaded strip number (for indexed comics)
 
     LocalDate sourceStartDate; // First strip date the source has (daily comics); backfill never scans before it
+    Boolean fullArchive; // Whether its whole archive is fetched, where the source can serve it (null = the source's setting)
+
     StartSource startSource; // Where sourceStartDate / firstStripNumber came from (null = unknown)
 
     @Override

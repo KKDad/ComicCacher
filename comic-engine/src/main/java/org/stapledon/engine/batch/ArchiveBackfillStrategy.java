@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import org.stapledon.common.dto.Comic;
 import org.stapledon.engine.batch.BackfillState.ArchiveState;
@@ -77,6 +78,23 @@ class ArchiveBackfillStrategy implements BackfillStrategy {
         };
     }
 
+    /**
+     * How many strips a comic's archive still lacks, going by the index of stored strips; empty while its first or newest strip isn't known. Never calls a
+     * source and changes nothing.
+     */
+    Optional<Integer> stripsLeft(Comic comic) {
+        return open(comic, BackfillScan.localOnly()).map(archive -> {
+            int from = backfillState.completedArchive(comic)
+                    .filter(done -> archive.first() >= archive.position(done.getStart()))
+                    .map(done -> archive.position(done.getThrough()) + 1)
+                    .orElse(archive.first());
+            return (int) IntStream.rangeClosed(from, archive.newest())
+                    .filter(archive::isUnindexed)
+                    .filter(position -> !backfillState.isArchiveGivenUp(archive.task(position)))
+                    .count();
+        });
+    }
+
     private List<BackfillTask> missing(Archive archive, int budget) {
         Comic comic = archive.comic();
         Optional<ArchiveState> completed = backfillState.completedArchive(comic);
@@ -131,7 +149,13 @@ class ArchiveBackfillStrategy implements BackfillStrategy {
 
         int newest();
 
-        boolean isMissing(int position);
+        /** True when a strip is due at this position and the index of stored strips lacks it. */
+        boolean isUnindexed(int position);
+
+        /** True when the strip is missing even if the index is out of date. */
+        default boolean isMissing(int position) {
+            return isUnindexed(position);
+        }
 
         BackfillTask task(int position);
 
@@ -149,7 +173,7 @@ class ArchiveBackfillStrategy implements BackfillStrategy {
         }
 
         @Override
-        public boolean isMissing(int position) {
+        public boolean isUnindexed(int position) {
             return !stored.contains(position);
         }
 
@@ -201,9 +225,14 @@ class ArchiveBackfillStrategy implements BackfillStrategy {
         }
 
         @Override
-        public boolean isMissing(int position) {
+        public boolean isUnindexed(int position) {
             LocalDate date = LocalDate.ofEpochDay(position);
-            return MissingDates.publishesOn(comic, date) && !stored.contains(date) && !storedStrips.isStored(comic, date, false, scan);
+            return MissingDates.publishesOn(comic, date) && !stored.contains(date);
+        }
+
+        @Override
+        public boolean isMissing(int position) {
+            return isUnindexed(position) && !storedStrips.isStored(comic, LocalDate.ofEpochDay(position), false, scan);
         }
 
         @Override

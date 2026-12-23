@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { SourceSettingsList } from './source-settings';
+import { describeArchives } from '@/lib/archive-text';
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/date-utils';
 import type { SourceSummary } from '@/types/sources';
 
@@ -22,13 +23,16 @@ interface SourceCardProps {
   source: SourceSummary;
   canChange: boolean;
   onRefresh: (sourceId: string) => void;
-  onBackfill: (sourceId: string) => void;
+  /** `archive` when the source has full archives left to fetch, which is another job. */
+  onBackfill: (sourceId: string, archive: boolean) => void;
 }
 
 /** One comic source: how many of its comics are configured, its catalog, and its settings. */
 export function SourceCard({ source, canChange, onRefresh, onBackfill }: SourceCardProps) {
   const [showSettings, setShowSettings] = useState(false);
   const [confirmBackfill, setConfirmBackfill] = useState(false);
+  const archives = source.fullArchives.flatMap((comic) => comic.archive ?? []);
+  const archiveText = describeArchives(archives);
 
   return (
     <Card>
@@ -64,6 +68,7 @@ export function SourceCard({ source, canChange, onRefresh, onBackfill }: SourceC
               )}
             </p>
           )}
+          {archiveText && <p className="text-muted-foreground">{archiveText}</p>}
           {source.lastRefreshError && !source.refreshing && (
             <p className="mt-1 flex items-start gap-1 text-destructive">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -102,7 +107,7 @@ export function SourceCard({ source, canChange, onRefresh, onBackfill }: SourceC
           </button>
           {showSettings && (
             <div className="mt-2">
-              <SourceSettingsList settings={source.settings} />
+              <SourceSettingsList settings={source.settings} fullArchive={archives.length > 0} />
             </div>
           )}
         </div>
@@ -122,7 +127,7 @@ export function SourceCard({ source, canChange, onRefresh, onBackfill }: SourceC
             </Button>
             <Button
               onClick={() => {
-                onBackfill(source.id);
+                onBackfill(source.id, archives.some((archive) => archive.status === 'IN_PROGRESS'));
                 setConfirmBackfill(false);
               }}
             >

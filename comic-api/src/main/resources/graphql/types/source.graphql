@@ -96,6 +96,9 @@ type Source {
 
     """Configured comics from this source that its catalog doesn't list."""
     orphans: [Comic!]!
+
+    """Configured comics from this source whose full archive is wanted."""
+    fullArchives: [Comic!]!
 }
 
 """
@@ -186,6 +189,37 @@ extend type Comic {
 
     """The first strip number the source reports, for numbered comics."""
     reportedStartStripNumber: Int
+
+    """Where the comic's full archive stands. Null when its source can't serve one."""
+    archive: ComicArchive
+}
+
+"""
+Whether a comic's full archive is fetched, and done.
+"""
+enum ArchiveStatus {
+    """Not wanted."""
+    OFF
+    """Strips are left to fetch."""
+    IN_PROGRESS
+    """Every strip is stored or given up. It is never fetched again."""
+    COMPLETE
+}
+
+"""
+How much of a comic's full archive is stored, back to its first strip.
+"""
+type ComicArchive {
+    status: ArchiveStatus!
+
+    """When the archive was first complete; null unless it is."""
+    completedAt: DateTime
+
+    """Strips still to fetch; null when the archive isn't wanted, or the comic's first or newest strip isn't known yet."""
+    stripsLeft: Int
+
+    """Strips that couldn't be fetched and aren't tried again, unless retryGivenUpStrips asks for them."""
+    stripsGivenUp: Int!
 }
 
 """
@@ -206,6 +240,16 @@ Payload for work queued on a comic (avatar download, start detection).
 type QueueComicTaskPayload {
     """Whether the work was queued (false when the queue is full or the source can't do it)."""
     queued: Boolean!
+    comic: Comic
+    errors: [UserError!]!
+}
+
+"""
+Payload for retryGivenUpStrips.
+"""
+type RetryGivenUpStripsPayload {
+    """How many strips will be tried again."""
+    strips: Int!
     comic: Comic
     errors: [UserError!]!
 }
@@ -246,6 +290,16 @@ extend type Mutation {
     Queue a download of a comic's avatar.
     """
     fetchComicAvatar(id: Int!): QueueComicTaskPayload! @hasRole(role: "ADMIN")
+
+    """
+    Switch fetching a comic's full archive on or off. Off keeps the strips already stored.
+    """
+    setComicFullArchive(comicId: Int!, enabled: Boolean!): UpdateComicPayload! @hasRole(role: "ADMIN")
+
+    """
+    Try the strips again that were given up while the comic's full archive was fetched.
+    """
+    retryGivenUpStrips(comicId: Int!): RetryGivenUpStripsPayload! @hasRole(role: "ADMIN")
 
     """
     Queue reading where a comic starts from its source.

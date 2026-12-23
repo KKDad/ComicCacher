@@ -7,7 +7,7 @@ function seconds(ms: number): string {
 }
 
 /** A source's request and backfill settings, read-only: they come from application.properties. */
-export function SourceSettingsList({ settings }: { settings: SourceSettings }) {
+export function SourceSettingsList({ settings, fullArchive }: { settings: SourceSettings; fullArchive: boolean }) {
   const rows: [string, string][] = [
     ['Delay between requests', settings.throttleMaxDelayMs === 0 ? 'None' : `${seconds(settings.throttleMinDelayMs)} – ${seconds(settings.throttleMaxDelayMs)}`],
     [
@@ -17,7 +17,7 @@ export function SourceSettingsList({ settings }: { settings: SourceSettings }) {
         : `Up to ${settings.retryMaxAttempts} attempts, backing off ${seconds(settings.retryInitialBackoffMs)} – ${seconds(settings.retryMaxBackoffMs)}`,
     ],
     ['Backfill', settings.backfillEnabled ? 'On' : 'Off'],
-    ['Backfill reaches back', `${settings.backfillMaxDaysBack} days`],
+    ['Backfill reaches back', fullArchive ? 'To the first strip' : `${settings.backfillMaxDaysBack} days`],
     ['Backfill per run', `${settings.backfillMaxPerRun} strips${settings.backfillMaxPerDay > 0 ? `, ${settings.backfillMaxPerDay} a day` : ''}`],
     ['Recent days checked first', `${settings.backfillRecentDays}`],
     ['Prefer colour strips', settings.backfillPreferColor ? 'Yes' : 'No'],

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Comics Hub: **About Comics Hub** in the account menu shows the version, build time and commit of both the UI and the API, with a button to copy them for a bug report
 - A strip can be several images, shown one under the other in every reader (#588)
 - The full archives of Freefall, Kevin and Kell, Penny Arcade, Questionable Content and xkcd are downloaded within a few days by a new hourly **Archive Backfill** job, and never looked at again. It used to take months (#589)
+- The Sources page has a **Full archive** switch for each comic whose site carries only that comic, shows how many strips are left, and can retry the strips it skipped (#590)
 
 ### Changed
 - After GoComics refuses requests, the backfill leaves it alone for the rest of the day instead of trying again two hours later (#589)

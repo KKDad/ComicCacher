@@ -28,6 +28,9 @@ public final class MutationPayloads {
     public record DeleteComicPayload(boolean success, List<UserError> errors) {
     }
 
+    public record RetryGivenUpStripsPayload(int strips, Comic comic, List<UserError> errors) {
+    }
+
     // User payloads
     public record UpdateProfilePayload(User user, List<UserError> errors) {
     }

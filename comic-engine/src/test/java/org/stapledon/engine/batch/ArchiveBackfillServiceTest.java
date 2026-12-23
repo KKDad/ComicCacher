@@ -28,6 +28,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,7 +44,9 @@ import org.stapledon.common.dto.ComicDownloadResult;
 import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.service.ComicStorageFacade;
 import org.stapledon.common.util.GsonUtils;
+import org.stapledon.engine.batch.ArchiveBackfillService.ArchiveProgress;
 import org.stapledon.engine.batch.ArchiveBackfillService.ArchiveRunResult;
+import org.stapledon.engine.batch.ArchiveBackfillService.ArchiveStatus;
 import org.stapledon.engine.downloader.DownloaderFacade;
 import org.stapledon.engine.management.ComicRecordService;
 import org.stapledon.engine.management.StripDownloadService;
@@ -68,8 +71,6 @@ class ArchiveBackfillServiceTest {
     private Path tempDir;
 
     @Mock
-    private ComicRecordService comicRecords;
-    @Mock
     private ComicStorageFacade storageFacade;
     @Mock
     private DownloaderFacade downloaderFacade;
@@ -80,9 +81,13 @@ class ArchiveBackfillServiceTest {
 
     private final Set<Integer> storedNumbers = ConcurrentHashMap.newKeySet();
     private final Set<LocalDate> storedDates = ConcurrentHashMap.newKeySet();
+    private final List<Comic> comics = new ArrayList<>();
     private boolean numbersReadable = true;
 
     // The storage as it is, answering any call: which of these a test needs depends on how far the scan gets
+    private final ComicRecordService comicRecords = mock(ComicRecordService.class, call -> call.getMethod().getReturnType() == Optional.class
+            ? comics.stream().filter(comic -> comic.getId() == call.<Integer>getArgument(0)).findFirst()
+            : List.copyOf(comics));
     private final ComicIndexService dateIndex = mock(ComicIndexService.class, _ -> List.copyOf(new TreeSet<>(storedDates)));
     private final StripNumberIndexService stripNumbers = mock(StripNumberIndexService.class,
             call -> call.getMethod().getReturnType() == boolean.class ? numbersReadable : storedNumbers);
@@ -210,9 +215,8 @@ class ArchiveBackfillServiceTest {
 
     @Test
     void oneSourceStoppingDoesNotHoldUpAnother() {
-        Comic numbered = numbered(20);
-        Comic daily = daily(TODAY.minusDays(10));
-        when(comicRecords.getAllComics()).thenReturn(List.of(numbered, daily));
+        numbered(20);
+        daily(TODAY.minusDays(10));
         when(stripDownloads.downloadStripByNumber(any(), anyInt())).thenReturn(Optional.of(failure(FailureKind.RATE_LIMITED)));
         dailySourceHasEverything();
 
@@ -249,7 +253,6 @@ class ArchiveBackfillServiceTest {
         Comic numbered = numbered(5);
         numbered.setFirstStripNumber(null);
         Comic daily = daily(null);
-        when(comicRecords.getAllComics()).thenReturn(List.of(numbered, daily));
 
         assertThat(service.hasMissingStrips()).isFalse();
         assertThat(state.completedArchive(daily)).isEmpty();
@@ -263,6 +266,66 @@ class ArchiveBackfillServiceTest {
 
         assertThat(service.run(null, null)).isEqualTo(new ArchiveRunResult(0, 0));
         verify(stripDownloads, never()).downloadStripByNumber(any(), anyInt());
+    }
+
+    @Test
+    void anAdminsChoiceBeatsTheSourcesSetting() {
+        comic(1, NUMBERED).setFullArchive(false);
+
+        assertThat(service.hasMissingStrips()).isFalse();
+        assertThat(service.run(null, null)).isEqualTo(new ArchiveRunResult(0, 0));
+    }
+
+    @Test
+    void stopsAtOnceWhenTheArchiveIsSwitchedOff() {
+        Comic comic = numbered(20);
+        when(stripDownloads.downloadStripByNumber(any(), anyInt())).thenAnswer(invocation -> {
+            comic.setFullArchive(false);
+            storedNumbers.add(invocation.getArgument(1));
+            return Optional.of(success());
+        });
+
+        assertThat(service.run(null, null)).isEqualTo(new ArchiveRunResult(1, 1));
+    }
+
+    @Test
+    void reportsHowFarTheArchiveIsAndTriesGivenUpStripsAgainWhenAsked() {
+        Comic comic = numbered(6);
+        assertThat(service.progress(comic)).hasValueSatisfying(progress -> {
+            assertThat(progress.status()).isEqualTo(ArchiveStatus.IN_PROGRESS);
+            assertThat(progress.stripsLeft()).isEqualTo(6);
+        });
+
+        numberedSourceHasAllBut(4);
+        service.run(null, null);
+        service.run(null, null);
+        assertThat(service.progress(comic)).hasValueSatisfying(progress -> {
+            assertThat(progress.status()).isEqualTo(ArchiveStatus.COMPLETE);
+            assertThat(progress.completedAt()).isNotNull();
+            assertThat(progress.stripsLeft()).isZero();
+            assertThat(progress.stripsGivenUp()).isEqualTo(1);
+        });
+
+        numberedSourceHasAllBut(0);
+        assertThat(state.retryArchiveGivenUp(comic)).isEqualTo(1);
+        assertThat(state.retryArchiveGivenUp(comic)).isZero();
+        assertThat(service.run(null, null)).isEqualTo(new ArchiveRunResult(1, 1));
+        assertThat(service.progress(comic)).hasValueSatisfying(progress -> {
+            assertThat(progress.status()).isEqualTo(ArchiveStatus.COMPLETE);
+            assertThat(progress.stripsGivenUp()).isZero();
+        });
+    }
+
+    @Test
+    void reportsAnArchiveThatIsOffWaitingOrNotPossible() {
+        Comic comic = daily(null);
+        assertThat(service.progress(comic)).contains(new ArchiveProgress(ArchiveStatus.IN_PROGRESS, null, null, 0));
+
+        comic.setFullArchive(false);
+        assertThat(service.progress(comic)).contains(new ArchiveProgress(ArchiveStatus.OFF, null, null, 0));
+
+        comic.setSource("gocomics");
+        assertThat(service.progress(comic)).isEmpty();
     }
 
     private void startOn(LocalDate today, int maxPerRun) {
@@ -303,7 +366,7 @@ class ArchiveBackfillServiceTest {
         ComicSource archiveSource = mock(ComicSource.class);
         when(archiveSource.archiveAvailable()).thenReturn(true);
         when(sources.find(eq(source))).thenReturn(Optional.of(archiveSource));
-        when(comicRecords.getAllComics()).thenReturn(List.of(comic));
+        comics.add(comic);
         return comic;
     }
 

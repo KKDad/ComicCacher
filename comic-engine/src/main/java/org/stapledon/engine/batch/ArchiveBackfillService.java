@@ -4,10 +4,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -56,6 +58,49 @@ public class ArchiveBackfillService {
     }
 
     /**
+     * Where a comic's full archive stands. {@code stripsLeft} is null while the comic's first or newest strip isn't known.
+     */
+    public record ArchiveProgress(ArchiveStatus status, OffsetDateTime completedAt, Integer stripsLeft, int stripsGivenUp) {
+    }
+
+    /**
+     * Whether a comic's full archive is fetched, and done.
+     */
+    public enum ArchiveStatus {
+        /** Not wanted. */
+        OFF,
+        /** Strips are left to fetch. */
+        IN_PROGRESS,
+        /** Every strip is stored or given up. */
+        COMPLETE
+    }
+
+    /**
+     * Whether the comic's full archive is fetched.
+     */
+    public boolean isWanted(Comic comic) {
+        return candidates.modeOf(comic) == BackfillMode.ARCHIVE;
+    }
+
+    /**
+     * Where the comic's full archive stands, from what is stored; empty when its source can't serve one.
+     */
+    public Optional<ArchiveProgress> progress(Comic comic) {
+        if (!candidates.isArchiveAvailable(comic)) {
+            return Optional.empty();
+        }
+        int givenUp = backfillState.archiveGivenUpCount(comic);
+        if (!isWanted(comic)) {
+            return Optional.of(new ArchiveProgress(ArchiveStatus.OFF, null, null, givenUp));
+        }
+        Integer left = archiveStrategy.stripsLeft(comic).orElse(null);
+        return backfillState.completedArchive(comic)
+                .filter(_ -> left != null && left == 0)
+                .map(archive -> new ArchiveProgress(ArchiveStatus.COMPLETE, archive.getCompletedAt(), left, givenUp))
+                .or(() -> Optional.of(new ArchiveProgress(ArchiveStatus.IN_PROGRESS, null, left, givenUp)));
+    }
+
+    /**
      * True when a run would have anything to fetch. Never calls a source. Records an archive that turns out to have everything as complete.
      */
     public boolean hasMissingStrips() {
@@ -99,7 +144,7 @@ public class ArchiveBackfillService {
             if (Thread.currentThread().isInterrupted()) {
                 return;
             }
-            if (run.isStopped(task)) {
+            if (run.isStopped(task) || !candidates.isArchiveStillWanted(task.comic().getId())) {
                 continue;
             }
             attempted.incrementAndGet();
@@ -130,7 +175,7 @@ public class ArchiveBackfillService {
     private Map<String, List<Comic>> archivesBySource(String sourceFilter, Integer comicId) {
         Map<String, List<Comic>> archives = new LinkedHashMap<>();
         candidates.bySource(sourceFilter, comicId).forEach((source, comics) -> {
-            List<Comic> wanted = comics.stream().filter(comic -> candidates.modeOf(comic) == BackfillMode.ARCHIVE).toList();
+            List<Comic> wanted = comics.stream().filter(this::isWanted).toList();
             if (!wanted.isEmpty()) {
                 archives.put(source, wanted);
             }

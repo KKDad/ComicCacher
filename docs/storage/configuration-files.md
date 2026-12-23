@@ -60,6 +60,7 @@ The authoritative registry of all known comics and their metadata. Keyed by comi
 | `firstStripNumber` | `Integer` | `null` | First strip number, for numbered comics |
 | `lastStripNumber` | `Integer` | `null` | Highest downloaded strip number, for numbered comics |
 | `sourceStartDate` | `LocalDate` | `null` | First strip date the source has; backfill never scans before it |
+| `fullArchive` | `Boolean` | `null` | Whether its [full archive](../design/batch-jobs.md#archivebackfilljob) is fetched, where the source can serve one (the Sources page's Full archive switch); null follows the source's `full-archive` setting |
 | `startSource` | `StartSource` | `null` | Where the start came from: `DETECTED` or `MANUAL` |
 
 New comics get the next free id (the highest id plus one) when they are created through the API.

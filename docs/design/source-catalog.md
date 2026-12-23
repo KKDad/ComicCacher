@@ -5,7 +5,7 @@ The **Sources** page in Comics Hub lists each place comics come from (GoComics, 
 - the source's settings, read-only;
 - a catalog of every comic the source offers.
 
-Each catalog row has two switches. **Downloading** is the comic's `active` flag: the daily download and backfill fetch its strips. **Visible** is its `enabled` flag: readers can see it. Switching either on for a comic that isn't configured yet adds it to `comics.json` with defaults.
+Each catalog row has two switches, and a third, [Full archive](#full-archives), where the source can serve one. **Downloading** is the comic's `active` flag: the daily download and backfill fetch its strips. **Visible** is its `enabled` flag: readers can see it. Switching either on for a comic that isn't configured yet adds it to `comics.json` with defaults.
 
 ## ComicSource
 
@@ -106,6 +106,14 @@ A comic's start is where its archive begins at the source:
 
   It is recorded on the catalog entry, and saved on the comic unless an admin set the start. The Start date dialog then shows **The source says …**, with a button to use it.
 - **Correction:** a stored strip older than `sourceStartDate`, or with a lower number than `firstStripNumber`, proves the value wrong, so it is moved back. The date is checked on every comic write (`ComicRecordService.persist`), the number when a strip is saved (`StripDownloadService`). This applies even to a value an admin set. The correction logs `Start date for … corrected` at WARN, plus an `AUDIT` line.
+
+## Full archives
+
+A comic whose source can serve every strip (a source with one comic) has a third switch, **Full archive**, and shows how many strips are left. `ArchiveBackfillJob` fetches them, once (see [ArchiveBackfillJob](batch-jobs.md#archivebackfilljob)).
+
+- Until an admin uses the switch, the source's `batch.comic-backfill.sources.<id>.full-archive` applies.
+- Switching it off stops new requests at once and keeps the strips already stored. The comic goes back to its source's usual backfill.
+- Strips that couldn't be fetched twice are skipped for good. **Retry N skipped**, in the row's menu, asks for them again.
 
 ## Visibility
 
