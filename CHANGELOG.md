@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.7.4] - Unreleased
+## [2.7.4] - 2026-12-23
 ### Added
 - Six comic sources, all added from the Sources page:
   - Cyanide & Happiness (explosm.net), daily from 2005-01-26 (#565)
