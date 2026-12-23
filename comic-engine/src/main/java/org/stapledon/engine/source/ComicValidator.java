@@ -43,12 +43,20 @@ public class ComicValidator {
      * Problems with a comic about to be created.
      */
     public List<Problem> validateNew(Comic comic) {
-        List<Problem> problems = validate(comic, null);
+        List<Problem> problems = validateFromCatalog(comic);
         Optional<ComicSource> source = sources.find(comic.getSource());
         if (source.isPresent() && source.get().indexed() && comic.getFirstStripNumber() == null) {
             problems.add(new Problem("firstStripNumber", source.get().displayName() + " comics are numbered: set the first strip number"));
         }
         return problems;
+    }
+
+    /**
+     * Problems with a comic about to be added from its source's catalog. Unlike one an admin describes, it needs no first strip number: start detection
+     * finds it.
+     */
+    public List<Problem> validateFromCatalog(Comic comic) {
+        return validate(comic, null);
     }
 
     /**

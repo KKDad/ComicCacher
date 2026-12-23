@@ -13,6 +13,7 @@ import org.stapledon.api.dto.payload.MutationPayloads.UpdatePasswordPayload;
 import org.stapledon.api.dto.payload.MutationPayloads.UpdateProfilePayload;
 import org.stapledon.api.dto.payload.UserError;
 import org.stapledon.api.dto.user.User;
+import org.stapledon.api.exception.AccountRuleException;
 import org.stapledon.core.auth.model.AuthenticationException;
 import org.stapledon.core.preference.service.PreferenceService;
 import org.stapledon.core.user.service.AccountRules;
@@ -81,10 +82,6 @@ public class UserResolver {
             return new UpdateProfilePayload(currentUser, problems);
         }
 
-        if (input.email() != null && !input.email().equalsIgnoreCase(currentUser.getEmail()) && userService.isEmailTaken(input.email(), currentUser.getUsername())) {
-            return new UpdateProfilePayload(currentUser, List.of(invalid("That email address already has an account.", "email")));
-        }
-
         // Update fields if provided
         User updatedUser = User.builder()
                 .username(currentUser.getUsername())
@@ -95,9 +92,13 @@ public class UserResolver {
                 .roles(currentUser.getRoles())
                 .build();
 
-        User result = userService.updateUser(updatedUser)
-                .orElseThrow(() -> new AuthenticationException("Failed to update profile"));
-        return new UpdateProfilePayload(result, List.of());
+        try {
+            User result = userService.updateUser(updatedUser)
+                    .orElseThrow(() -> new AuthenticationException("Failed to update profile"));
+            return new UpdateProfilePayload(result, List.of());
+        } catch (AccountRuleException e) {
+            return new UpdateProfilePayload(currentUser, List.of(invalid(e.getMessage(), "email")));
+        }
     }
 
     /**

@@ -33,8 +33,8 @@ public interface IndexedComicDownloaderStrategy extends ComicDownloaderStrategy 
     }
 
     /**
-     * Whether a strip whose date is taken by another one is stored under the nearest earlier free day, for a source whose dates are only approximate.
-     * Otherwise it isn't stored.
+     * Whether a strip whose date is taken by another one is stored under the nearest earlier free day, for a source that can give two strips one date.
+     * Otherwise it isn't stored. Needs numbers that stay with their strip, as they tell a stored strip from a new one.
      */
     default boolean movesTakenDates() {
         return false;

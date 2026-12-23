@@ -375,7 +375,7 @@ export type GetCombinedMetricsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type GetCombinedMetricsQuery = { combinedMetrics: { lastUpdated: string | null, storage: { totalBytes: number | null, comicCount: number | null, comics: Array<{ comicId: number | null, source: string | null, comicName: string, totalBytes: number, imageCount: number }> | null } | null, access: { totalAccesses: number | null, comics: Array<{ comicId: number | null, source: string | null, comicName: string, accessCount: number, averageAccessTimeMs: number | null, lastAccessed: string | null }> | null } | null } | null };
 
-export type RetrievalRecordFieldsFragment = { id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null, attempts: number | null, firstFailure: { status: RetrievalStatusEnum, attemptedAt: string | null } | null };
+export type RetrievalRecordFieldsFragment = { id: string, comicDate: string | null, stripNumber: number | null, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null, attempts: number | null, firstFailure: { status: RetrievalStatusEnum, attemptedAt: string | null } | null };
 
 export type GetRetrievalHealthQueryVariables = Exact<{
   days?: number | null | undefined;
@@ -383,7 +383,7 @@ export type GetRetrievalHealthQueryVariables = Exact<{
 }>;
 
 
-export type GetRetrievalHealthQuery = { retrievalHealth: { targetDate: string, lastRun: { executionId: number, jobName: string, status: BatchStatusEnum, startTime: string, durationMs: number | null } | null, sources: Array<{ source: string, success: number, unavailable: number, rateLimited: number, failed: number }>, todaysErrors: Array<{ recovered: boolean, record: { comicId: number | null, comicName: string, source: string | null, id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null, attempts: number | null, firstFailure: { status: RetrievalStatusEnum, attemptedAt: string | null } | null } }>, comics: Array<{ comicId: number, comicName: string, source: string | null, enabled: boolean, active: boolean, indexed: boolean, publicationDays: Array<DayOfWeek> | null, newest: string | null, expectedLatest: string | null, stale: boolean, noNewStrips: boolean, missingStreak: number, latestError: { id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null, attempts: number | null, firstFailure: { status: RetrievalStatusEnum, attemptedAt: string | null } | null } | null, days: Array<{ date: string, outcome: DayOutcome, recovered: boolean, retryPending: boolean, record: { id: string, comicDate: string, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null, attempts: number | null, firstFailure: { status: RetrievalStatusEnum, attemptedAt: string | null } | null } | null }> }> } };
+export type GetRetrievalHealthQuery = { retrievalHealth: { targetDate: string, lastRun: { executionId: number, jobName: string, status: BatchStatusEnum, startTime: string, durationMs: number | null } | null, sources: Array<{ source: string, success: number, unavailable: number, rateLimited: number, failed: number }>, todaysErrors: Array<{ recovered: boolean, record: { comicId: number | null, comicName: string, source: string | null, id: string, comicDate: string | null, stripNumber: number | null, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null, attempts: number | null, firstFailure: { status: RetrievalStatusEnum, attemptedAt: string | null } | null } }>, comics: Array<{ comicId: number, comicName: string, source: string | null, enabled: boolean, active: boolean, indexed: boolean, publicationDays: Array<DayOfWeek> | null, newest: string | null, expectedLatest: string | null, stale: boolean, noNewStrips: boolean, missingStreak: number, latestError: { id: string, comicDate: string | null, stripNumber: number | null, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null, attempts: number | null, firstFailure: { status: RetrievalStatusEnum, attemptedAt: string | null } | null } | null, days: Array<{ date: string, outcome: DayOutcome, recovered: boolean, retryPending: boolean, record: { id: string, comicDate: string | null, stripNumber: number | null, status: RetrievalStatusEnum, errorMessage: string | null, httpStatusCode: number | null, retrievalDurationMs: number | null, imageSize: number | null, attemptedAt: string | null, attempts: number | null, firstFailure: { status: RetrievalStatusEnum, attemptedAt: string | null } | null } | null }> }> } };
 
 export type RetryComicRetrievalMutationVariables = Exact<{
   comicId: number;
@@ -491,6 +491,7 @@ export const RetrievalRecordFieldsFragmentDoc = new TypedDocumentString(`
     fragment RetrievalRecordFields on RetrievalRecord {
   id
   comicDate
+  stripNumber
   status
   errorMessage
   httpStatusCode
@@ -1781,6 +1782,7 @@ export const GetRetrievalHealthDocument = new TypedDocumentString(`
     fragment RetrievalRecordFields on RetrievalRecord {
   id
   comicDate
+  stripNumber
   status
   errorMessage
   httpStatusCode

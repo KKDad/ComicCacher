@@ -68,7 +68,10 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      */
     @Override
     public ComicDownloadResult downloadStrip(Comic comic, int stripNumber) {
-        return downloadIndexed(comic, String.format("strip #%d for %s", stripNumber, comic.getName()), indexed -> indexed.downloadStrip(comic, stripNumber));
+        // The date of a strip that couldn't be downloaded isn't known, so its failure is recorded by number: a date would make it some day's result
+        ComicDownloadRequest request = buildRequestFromComic(comic).toBuilder().date(null).stripNumber(stripNumber).build();
+        return downloadIndexed(comic, request, String.format("strip #%d for %s", stripNumber, comic.getName()),
+                result -> result.isSuccessful() ? result.getRequest() : request, indexed -> indexed.downloadStrip(comic, stripNumber));
     }
 
     /**
@@ -96,16 +99,17 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      */
     @Override
     public ComicDownloadResult downloadLatestStrip(Comic comic) {
-        return downloadIndexed(comic, "latest strip for " + comic.getName(), indexed -> indexed.downloadLatestStrip(comic));
+        // The result's own request carries the strip's date
+        return downloadIndexed(comic, buildRequestFromComic(comic), "latest strip for " + comic.getName(), ComicDownloadResult::getRequest,
+                indexed -> indexed.downloadLatestStrip(comic));
     }
 
-    private ComicDownloadResult downloadIndexed(Comic comic, String what, Function<IndexedComicDownloaderStrategy, ComicDownloadResult> download) {
-        ComicDownloadRequest request = buildRequestFromComic(comic);
+    private ComicDownloadResult downloadIndexed(Comic comic, ComicDownloadRequest request, String what,
+            Function<ComicDownloadResult, ComicDownloadRequest> recordedAs, Function<IndexedComicDownloaderStrategy, ComicDownloadResult> download) {
         if (!(downloaderStrategies.get(comic.getSource()) instanceof IndexedComicDownloaderStrategy indexed)) {
             return reject(request, String.format("No indexed downloader strategy for source: %s", comic.getSource()));
         }
-        // The result's own request carries the strip's date
-        return attempt(request, what, ComicDownloadResult::getRequest, () -> download.apply(indexed));
+        return attempt(request, what, recordedAs, () -> download.apply(indexed));
     }
 
     /**
@@ -235,7 +239,7 @@ public class ComicDownloaderFacade implements DownloaderFacade {
      */
     private void recordResult(ComicDownloadRequest request, ComicDownloadResult result, Instant startTime) {
         if (result.isSuccessful()) {
-            recordSuccess(request, startTime, result.getImageData().length);
+            recordSuccess(request, result, startTime);
             return;
         }
         ComicRetrievalStatus status = switch (result.getFailureKind()) {
@@ -247,7 +251,7 @@ public class ComicDownloaderFacade implements DownloaderFacade {
         recordFailure(request, status, result.getErrorMessage(), startTime, result.getHttpStatus());
     }
 
-    private void recordSuccess(ComicDownloadRequest request, Instant startTime, long imageSize) {
+    private void recordSuccess(ComicDownloadRequest request, ComicDownloadResult result, Instant startTime) {
         long durationMs = Duration.between(startTime, Instant.now()).toMillis();
 
         ComicRetrievalRecord record = ComicRetrievalRecord.success(
@@ -256,7 +260,7 @@ public class ComicDownloaderFacade implements DownloaderFacade {
                 request.getDate(),
                 request.getSource(),
                 durationMs,
-                imageSize);
+                (long) result.getImageData().length).toBuilder().stripNumber(result.getStripNumber()).build();
 
         retrievalStatusService.recordRetrievalResult(record);
     }
@@ -270,16 +274,6 @@ public class ComicDownloaderFacade implements DownloaderFacade {
 
         long durationMs = Duration.between(startTime, Instant.now()).toMillis();
 
-        ComicRetrievalRecord record = ComicRetrievalRecord.failure(
-                request.getComicId(),
-                request.getComicName(),
-                request.getDate(),
-                request.getSource(),
-                status,
-                errorMessage,
-                durationMs,
-                httpStatusCode);
-
-        retrievalStatusService.recordRetrievalResult(record);
+        retrievalStatusService.recordRetrievalResult(ComicRetrievalRecord.failure(request, status, errorMessage, durationMs, httpStatusCode));
     }
 }

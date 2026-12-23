@@ -180,7 +180,7 @@ Key differences from daily comics:
 
 Two optional methods cover sources that are less regular:
 
-- `movesTakenDates()`: a strip whose date already has another strip is stored under the nearest earlier free day. By default it isn't stored
+- `movesTakenDates()`: a strip whose date already has another strip is stored under the nearest earlier free day. By default it isn't stored. It is on for every source that can give two strips one date: Freefall, xkcd, Questionable Content, Girls with Slingshots and The Oatmeal. Schlock Mercenary and Wilde Life work their numbers out from the dates, so no two strips share one. A strip is not saved twice: it is skipped when its number is stored, or when the strip on the taken date is the same image (one copied from dev has no number until its whole archive is here)
 - `latestStripNumber()`: the newest number, when it is much cheaper to learn than the strip is to download. The daily download then skips a strip it has
 
 ## Base Classes
@@ -253,10 +253,11 @@ Template method for strip-number-based downloads:
 1. Calls `fetchLatestStrip(comic)` or `fetchStrip(comic, stripNumber)` (abstract).
 2. Concrete strategies return an `IndexedStripData` record containing:
    - `byte[] imageData` — the raw image bytes
-   - `LocalDate actualDate` — the date parsed from the page
+   - `LocalDate actualDate` — the date parsed from the page. Required: a strip without one is an error, never dated today
    - `int stripNumber` — the strip number
    - `StripText text` — the strip's transcript and alt text (`StripText.NONE` for none)
-3. Validates the image and builds a `ComicDownloadResult` with the discovered metadata. A fetch that finds the strip but nothing to download (an interactive xkcd) throws `StripUnavailableException`, reported as `UNAVAILABLE` like a 404. Failures get the same [`FailureKind`](#failure-kinds) values as daily downloads; a 429 backs the source off once and is not retried.
+3. A strip with another number than the one asked for is `UNAVAILABLE`.
+4. Validates the image and builds a `ComicDownloadResult` with the discovered metadata. A fetch that finds the strip but nothing to download (an interactive xkcd) throws `StripUnavailableException`, reported as `UNAVAILABLE` like a 404. Failures get the same [`FailureKind`](#failure-kinds) values as daily downloads; a 429 backs the source off once and is not retried.
 
 Subclasses only implement `fetchLatestStrip()`, `fetchStrip()`, and `downloadAvatarImage()`.
 
@@ -343,7 +344,9 @@ Freefall is the first indexed comic source. Notable implementation details:
 - **URL scheme:** `https://freefall.purrsia.com/ff{folder}/fc{NNNNN}.htm` (color) or `fv{NNNNN}.htm` (grayscale), where `folder = ((stripNumber - 1) / 100 + 1) * 100`.
 - **Image URL:** the `<img>` whose `src` contains the strip number, resolved against the page's location (`absUrl`), so it keeps the scheme and host the page was served from. Image downloads don't follow redirects to another scheme; a 3xx names its `Location` in the error.
 - **Color preference:** Reads from `BackfillConfigurationService` to determine whether to fetch color (`fc`) or grayscale (`fv`) strips. Falls back to the alternate format on HTTP error.
-- **Date discovery:** Parsed from the `<title>` tag (`"Freefall NNNN Month DD, YYYY"`) or from HTML comment nodes for older strips.
+- **Date discovery:** Parsed from the `<title>` tag (`"Freefall NNNN Month DD, YYYY"`) or from HTML comment nodes for older strips. Some titles lack the comma. A date that can't be read (#3018: "Setember 13, 2017") is taken halfway between the dates of the strips before and after, which costs two more pages; if they don't tell, the strip fails. The newest strip has no later one, so it fails until there is.
+- **Two on one date:** a few strips carry the date of the one before them (#4325 and #4326), so `movesTakenDates()` is on.
+- **Wrong numbers:** the page of #2840 is titled as #2841, so the title's number counts only for the latest strip.
 - **Transcript extraction:** Parses text after a `"TRANSCRIPT"` heading in the page, if present.
 
 ### KevinAndKellDownloaderStrategy Details
@@ -356,8 +359,8 @@ Freefall is the first indexed comic source. Notable implementation details:
 ### QuestionableContentDownloaderStrategy Details
 
 - **Pages:** the front page for the latest strip, `/view.php?comic={n}` for strip `n`. `img#strip` gives the image (`/comics/{n}.png`, sometimes `.jpg`), and the file name the strip number.
-- **Date:** no page carries one, so it is the image's `Last-Modified` time in `batch.timezone`. A response without the header is an error, never dated today. A strip the site uploads again gets the later date; if that day already has a strip, it isn't stored.
-- **First strip:** #79. Strips #1–78 were uploaded together and all carry 2004-01-30.
+- **Date:** no page carries one, so it is the image's `Last-Modified` time in `batch.timezone`. A response without the header is an error, never dated today. A strip the site uploads again gets the later date. Several can be uploaded on one day, so `movesTakenDates()` is on.
+- **First strip:** #79, set when the comic is added. Strips #1–78 were uploaded together and all carry 2004-01-30.
 - **Avatar:** the site's 180×180 touch icon.
 
 ### PennyArcadeDownloaderStrategy Details
@@ -434,7 +437,7 @@ Both sites run on the ComicControl CMS, and `ComicControlPages` reads their page
 ### XkcdDownloaderStrategy Details
 
 - **API:** `https://xkcd.com/info.0.json` for the latest strip, `https://xkcd.com/{n}/info.0.json` for strip `n`. Each gives `num`, `year`/`month`/`day`, `img`, `safe_title`, `alt` and `transcript`.
-- **Date:** built from the JSON's `year`, `month` and `day`.
+- **Date:** built from the JSON's `year`, `month` and `day`. The first strips share 2006-01-01, so `movesTakenDates()` is on.
 - **Text:** the hover caption (`alt`) is the strip's alt text, and `transcript` its transcript where the JSON has one (only older strips do). Strips saved before alt text existed had `alt` in the transcript; `ImageMetadataBackfillJob` moves it.
 - **Gaps:** strip 404 doesn't exist (the API answers HTTP 404, so `UNAVAILABLE`). Interactive strips (#1608, #1663, …) give the bare image directory as `img`, so they throw `StripUnavailableException`.
 - **Avatar:** the logo on the home page (`img[alt*=logo]`); its file name is a content hash, so it isn't hard-coded.

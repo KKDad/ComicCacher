@@ -100,7 +100,7 @@ Records individual comic retrieval attempts with outcomes. Used for troubleshoot
 
 **Purging:** `RetrievalRecordPurgeJob` at 6:45 AM with configurable retention (`batch.record-purge.days-to-keep`, default 30), by `attemptedAt`, so a backfill of an old strip keeps its record for the full window. Records written before `attemptedAt` was kept are purged by `comicDate`.
 
-**Keys:** one record per comic and date; a new attempt replaces the last, carrying `attempts` and `firstFailure` over to the new record. A `STORAGE_ERROR` replacing a `SUCCESS` doesn't add to `attempts`: the failed save belongs to the download just recorded. Saving a record also replaces an older one keyed by the comic's name. See [Batch Jobs Design](../design/batch-jobs.md#retrievalrecordpurgejob).
+**Keys:** one record per comic and date, or per comic and strip number. A numbered strip that was asked for by number and failed has no `comicDate`: its date is only known from the strip, so filing it under a day would replace that day's result. When it succeeds later, that record, which has both, replaces the failed one. A new attempt replaces the last, carrying `attempts` and `firstFailure` over to the new record. A `STORAGE_ERROR` replacing a `SUCCESS` doesn't add to `attempts`: the failed save belongs to the download just recorded. Saving a record also replaces an older one keyed by the comic's name. See [Batch Jobs Design](../design/batch-jobs.md#retrievalrecordpurgejob).
 
 **DTO:** `ComicRetrievalRecordStorage` wrapping `List<ComicRetrievalRecord>` (`comic-common`)
 
@@ -152,10 +152,11 @@ Records individual comic retrieval attempts with outcomes. Used for troubleshoot
 
 | Field | Type | Description |
 |:---|:---|:---|
-| `id` | `String` | `{comicId}_{yyyy-MM-dd}`; `{ComicName}_{yyyy-MM-dd}` on older records. Treat as opaque |
+| `id` | `String` | `{comicId}_{yyyy-MM-dd}`; `{comicId}_strip-{number}` for a failed numbered strip; `{ComicName}_{yyyy-MM-dd}` on older records. Treat as opaque |
 | `comicId` | `Integer` (nullable) | Comic id; null on older records |
 | `comicName` | `String` | Comic name |
-| `comicDate` | `LocalDate` | Target retrieval date |
+| `comicDate` | `LocalDate` (nullable) | Target retrieval date; null for a failed numbered strip |
+| `stripNumber` | `Integer` (nullable) | Strip number of a numbered comic; null when not known, and on older records |
 | `source` | `String` | Source provider (e.g., `gocomics`, `comicskingdom`) |
 | `status` | `ComicRetrievalStatus` | `SUCCESS`, `NETWORK_ERROR`, `RATE_LIMITED`, `PARSING_ERROR`, `COMIC_UNAVAILABLE`, `AUTHENTICATION_ERROR`, `STORAGE_ERROR`, `UNKNOWN_ERROR` |
 | `errorMessage` | `String` (nullable) | Error details if failed |

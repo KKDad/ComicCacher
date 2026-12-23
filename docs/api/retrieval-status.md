@@ -4,7 +4,7 @@
 
 ### retrievalRecords
 
-Get retrieval records with optional filtering, newest strip date first. The store keeps one record per comic and date (a retry replaces it, keeping the attempt count and first failure) for `batch.record-purge.days-to-keep` days (default 30).
+Get retrieval records with optional filtering, newest strip date first. Failed numbered strips without a date come last. The store keeps one record per comic and date, or strip number (a retry replaces it, keeping the attempt count and first failure) for `batch.record-purge.days-to-keep` days (default 30).
 
 ```graphql
 query {
@@ -76,9 +76,9 @@ Each day also has `retryPending`: true while a `retryComicRetrieval` of that str
 
 `missingStreak` counts `MISSING` days back from the newest, skipping off days and a pending today. `stale` is true when the newest strip on disk is older than `expectedLatest`, the latest publication day that should have a strip by now; it catches a SUCCESS record with nothing on disk.
 
-`noNewStrips` is what the page lists under "No new strips". It is judged only by the files on disk. For a dated comic it is true once the first strip it lacks has been due for `comics.alerts.overdue-days` (3), counted from the newest day a source that holds strips back has released. A numbered comic has no days to expect, so it is true once its newest strip is `comics.alerts.numbered-overdue-days` (14) old; a comic whose run has ended (Girls with Slingshots, Schlock Mercenary) or that publishes months apart (The Oatmeal) is left out. An inactive comic never has it, and a comic with no strip at all does. Nothing is sent anywhere.
+`noNewStrips` is what the page lists under "No new strips". It is judged only by the files on disk. For a dated comic it is true once the first strip it lacks has been due for `comics.alerts.overdue-days` (3), counted from the newest day a source that holds strips back has released. A numbered comic has no days to expect, so it is true once its newest strip is `comics.alerts.numbered-overdue-days` (14) old; one that publishes months apart (The Oatmeal) is left out once it has a strip. A comic with no strip at all has it too. An inactive comic, or one whose run has ended (Girls with Slingshots, Schlock Mercenary), never has it, with or without strips. Nothing is sent anywhere.
 
-`todaysErrors` are the failed records (neither SUCCESS nor COMIC_UNAVAILABLE) whose `attemptedAt` is today in `batch.timezone` (backfills of older strips included), newest first.
+`todaysErrors` are the failed records (neither SUCCESS nor COMIC_UNAVAILABLE) whose `attemptedAt` is today in `batch.timezone` (backfills of older strips included), newest first. A numbered strip that failed has no date, only its `stripNumber`, so it counts as an error here and never as a day's result.
 
 ```graphql
 query {
@@ -320,10 +320,11 @@ mutation {
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | `String!` | Unique ID; treat as opaque (`"{comicId}_YYYY-MM-DD"`, or `"ComicName_YYYY-MM-DD"` on older records) |
+| `id` | `String!` | Unique ID; treat as opaque (`"{comicId}_YYYY-MM-DD"`, `"{comicId}_strip-N"` for a failed numbered strip, or `"ComicName_YYYY-MM-DD"` on older records) |
 | `comicId` | `Int` | Comic id (null on older records) |
 | `comicName` | `String!` | Name of the comic |
-| `comicDate` | `Date!` | Date the comic was retrieved for |
+| `comicDate` | `Date` | Date the comic was retrieved for. Null for a numbered strip that was asked for by number and failed |
+| `stripNumber` | `Int` | The strip's number, for a numbered comic (null when it isn't known, and on older records) |
 | `source` | `String` | Source provider (e.g., "gocomics", "comicskingdom") |
 | `status` | `RetrievalStatusEnum!` | Retrieval status |
 | `errorMessage` | `String` | Error message if retrieval failed |

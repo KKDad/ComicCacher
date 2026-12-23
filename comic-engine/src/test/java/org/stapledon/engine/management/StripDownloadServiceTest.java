@@ -30,6 +30,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -45,6 +46,7 @@ import org.stapledon.common.dto.ComicIdentifier;
 import org.stapledon.common.dto.ComicRetrievalRecord;
 import org.stapledon.common.dto.ComicRetrievalStatus;
 import org.stapledon.common.dto.ComicSaveData;
+import org.stapledon.common.dto.ImageDto;
 import org.stapledon.common.dto.SaveResult;
 import org.stapledon.common.dto.StartSource;
 import org.stapledon.common.dto.StripText;
@@ -430,7 +432,9 @@ class StripDownloadServiceTest {
         if (moves) {
             when(stripNumbers.getDownloadedStripNumbers(testComic.getId(), testComic.getName())).thenReturn(stored ? Set.of(7) : Set.of());
         }
-        when(storageFacade.stripExists(any(), eq(date))).thenReturn(true);
+        if (!stored) {
+            when(storageFacade.stripExists(any(), eq(date))).thenReturn(true);
+        }
         if (savedOn != null) {
             when(storageFacade.stripExists(any(), eq(date.minusDays(1)))).thenReturn(true);
             when(storageFacade.stripExists(any(), eq(savedOn))).thenReturn(false);
@@ -438,6 +442,63 @@ class StripDownloadServiceTest {
         }
 
         assertThat(service.downloadStripByNumber(testComic, 7)).get().extracting(ComicDownloadResult::getSaveOutcome).isEqualTo(outcome);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void aStripWithoutADateIsNeverFiledUnderToday(boolean latest) {
+        if (latest) {
+            when(downloaderFacade.downloadLatestStrip(testComic)).thenReturn(numberedStrip(null, 7));
+        } else {
+            when(downloaderFacade.downloadStrip(testComic, 7)).thenReturn(numberedStrip(null, 7));
+        }
+
+        Optional<ComicDownloadResult> result = latest ? service.downloadLatestStrip(testComic) : service.downloadStripByNumber(testComic, 7);
+
+        assertThat(result).get().satisfies(failed -> {
+            assertThat(failed.isSuccessful()).isFalse();
+            assertThat(failed.getErrorMessage()).contains("#7", "no date");
+        });
+        verify(storageFacade, never()).saveStrip(any(), any(), any());
+    }
+
+    @Test
+    void aStoredStripWhoseDateHasChangedIsNotSavedAgain() {
+        when(downloaderFacade.downloadLatestStrip(testComic)).thenReturn(numberedStrip(LocalDate.of(2022, 2, 14), 7));
+        when(downloaderFacade.movesTakenDates(testComic.getSource())).thenReturn(true);
+        when(stripNumbers.getDownloadedStripNumbers(testComic.getId(), testComic.getName())).thenReturn(Set.of(7));
+
+        assertThat(service.downloadLatestStrip(testComic)).isEmpty();
+        verify(storageFacade, never()).saveStrip(any(), any(), any());
+    }
+
+    @Test
+    void aStripStoredWithoutItsNumberIsNotSavedAgain() {
+        // Copied from dev by date, or its number couldn't be written. January 1, so the image hashes of the day before are another year's
+        LocalDate date = LocalDate.of(2006, 1, 1);
+        when(downloaderFacade.downloadStrip(testComic, 7)).thenReturn(numberedStrip(date, 7));
+        when(downloaderFacade.movesTakenDates(testComic.getSource())).thenReturn(true);
+        when(storageFacade.stripExists(any(), eq(date))).thenReturn(true);
+        when(storageFacade.getStrip(any(), eq(date)))
+                .thenReturn(Optional.of(ImageDto.builder().imageData(Base64.getEncoder().encodeToString(testImageData)).build()));
+
+        assertThat(service.downloadStripByNumber(testComic, 7)).get().extracting(ComicDownloadResult::getSaveOutcome)
+                .isEqualTo(SaveResult.Outcome.DUPLICATE_SKIPPED);
+        verify(storageFacade, never()).saveStrip(any(), any(), any());
+    }
+
+    @Test
+    void aNumberedStripThatCantBeSavedIsRecordedUnderItsNumber() {
+        LocalDate date = LocalDate.of(2022, 2, 13);
+        ComicDownloadResult downloaded = numberedStrip(date, 7);
+        when(downloaderFacade.downloadStrip(testComic, 7))
+                .thenReturn(downloaded.toBuilder().request(downloaded.getRequest().toBuilder().stripNumber(7).build()).build());
+        when(storageFacade.saveStrip(any(), eq(date), any())).thenReturn(SaveResult.ioError("disk full"));
+
+        assertThat(service.downloadStripByNumber(testComic, 7)).isEmpty();
+
+        verify(retrievalStatusService).recordRetrievalResult(argThat(record -> record.getComicDate() == null && record.getStripNumber() == 7
+                && record.getStatus() == ComicRetrievalStatus.STORAGE_ERROR));
     }
 
     @Test

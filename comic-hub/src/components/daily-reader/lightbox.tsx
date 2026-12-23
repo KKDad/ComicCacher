@@ -64,7 +64,8 @@ export function Lightbox({ items, currentIndex, onClose, onNext, onPrevious }: L
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-modal-backdrop bg-black/80" />
+        {/* Opaque: the header of the page behind would show through the title */}
+        <DialogPrimitive.Overlay className="fixed inset-0 z-modal-backdrop bg-black" />
         <DialogPrimitive.Content
           className="fixed inset-0 z-modal flex items-center justify-center outline-none"
           onClick={handleBackdropClick}

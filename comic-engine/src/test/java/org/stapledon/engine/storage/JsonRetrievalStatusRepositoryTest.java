@@ -128,6 +128,41 @@ class JsonRetrievalStatusRepositoryTest {
     }
 
     @Test
+    void failedNumberedStripsAreKeptApartFromEachOtherAndFromTheDay() {
+        LocalDate today = LocalDate.now(CLOCK);
+        JsonRetrievalStatusRepository repository = repository();
+        repository.saveRecord(ComicRetrievalRecord.success(7, "Freefall", today, "freefall", 100, 2000L).toBuilder().stripNumber(4469).build());
+        repository.saveRecord(failedStrip(2840));
+        repository.saveRecord(failedStrip(3018));
+        repository.saveRecord(failedStrip(3018));
+
+        // As they are read back from the file; the ones without a date come last
+        List<ComicRetrievalRecord> records = repository().getRecords("Freefall", null, null, null, 10);
+        assertThat(records).extracting(ComicRetrievalRecord::getStripNumber).containsExactly(4469, 2840, 3018);
+        assertThat(records).extracting(ComicRetrievalRecord::getAttempts).containsExactly(1, 1, 2);
+        assertThat(repository.getRecords(null, null, today, today, 10)).extracting(ComicRetrievalRecord::getStatus).containsExactly(SUCCESS);
+    }
+
+    @Test
+    void aNumberedStripsSuccessReplacesItsFailure() {
+        LocalDate date = LocalDate.of(2016, 7, 22);
+        JsonRetrievalStatusRepository repository = repository();
+        repository.saveRecord(failedStrip(2840));
+
+        repository.saveRecord(ComicRetrievalRecord.success(7, "Freefall", date, "freefall", 100, 2000L).toBuilder().stripNumber(2840).build());
+
+        assertThat(repository.getRecords(null, null, null, null, 10)).singleElement().satisfies(saved -> {
+            assertThat(saved.getComicDate()).isEqualTo(date);
+            assertThat(saved.getAttempts()).isEqualTo(2);
+            assertThat(saved.getFirstFailure().status()).isEqualTo(NETWORK_ERROR);
+        });
+    }
+
+    private static ComicRetrievalRecord failedStrip(int number) {
+        return ComicRetrievalRecord.stripFailure(7, "Freefall", number, "freefall", NETWORK_ERROR, "no image", 10, null);
+    }
+
+    @Test
     void readsRecordsWrittenWithoutTheAttemptHistory() throws Exception {
         writeRecord("\"status\": \"NETWORK_ERROR\"");
 

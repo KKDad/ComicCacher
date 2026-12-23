@@ -65,6 +65,11 @@ describe('Lightbox', () => {
     expect(screen.getByText('Dilbert')).toBeInTheDocument();
   });
 
+  it('hides the page behind it, whose header would show through the title', () => {
+    render(<Lightbox {...defaultProps} />);
+    expect(document.querySelector('.z-modal-backdrop')).toHaveClass('bg-black');
+  });
+
   it('renders close button', () => {
     render(<Lightbox {...defaultProps} />);
     const closeBtn = screen.getByRole('button', { name: /close/i });

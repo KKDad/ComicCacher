@@ -43,4 +43,11 @@ public final class LogContext {
         }
         return email.charAt(0) + "***" + email.substring(at);
     }
+
+    /**
+     * What someone typed to sign in, safe to log: a username as it is, an email address masked.
+     */
+    public static String maskSignInName(String name) {
+        return name != null && name.indexOf('@') >= 0 ? maskEmail(name) : name;
+    }
 }

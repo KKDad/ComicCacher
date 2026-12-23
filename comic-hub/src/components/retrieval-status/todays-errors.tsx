@@ -46,7 +46,9 @@ export function TodaysErrors({ errors }: { errors: TodaysError[] }) {
                 ) : (
                   <span className="font-medium text-ink">{record.comicName}</span>
                 )}
-                <span className="text-ink-subtle">{formatShortDate(record.comicDate)}</span>
+                <span className="text-ink-subtle">
+                  {record.comicDate != null ? formatShortDate(record.comicDate) : `Strip #${record.stripNumber}`}
+                </span>
                 <StatusBadge status={record.status} />
                 {record.httpStatusCode != null && <span className="text-ink-subtle">HTTP {record.httpStatusCode}</span>}
                 {record.source && <span className="text-ink-muted">{record.source}</span>}

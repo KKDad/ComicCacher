@@ -33,9 +33,9 @@ The API checks a new account's details; Comics Hub's forms have the same rules. 
 | Field | Rule | Checked by |
 |-------|------|------------|
 | `username` | 3 to 30 letters, numbers, underscores or hyphens | `register` |
-| `password` | 8 to 100 characters with a lowercase letter, an uppercase letter and a number | `register`, `resetPassword`, `updatePassword` |
+| `password` | 8 characters to 72 bytes (an accented letter takes two bytes, an emoji four; BCrypt ignores the rest) with a lowercase letter, an uppercase letter and a number | `register`, `resetPassword`, `updatePassword` |
 | `email` | A valid address of at most 100 characters | `register`, `updateProfile` |
-| `displayName` | 1 to 50 characters, when given | `register`, `updateProfile` |
+| `displayName` | 1 to 50 characters and not only spaces, when given | `register`, `updateProfile` |
 
 `register` and `resetPassword` answer a broken rule, or `register` a username or email address that is taken (whatever its capitals), with a `VALIDATION_ERROR` whose message says what is wrong. `updateProfile` and `updatePassword` report it in their payload's `errors`. A rejected `resetPassword` leaves the emailed token usable.
 
@@ -82,7 +82,7 @@ mutation {
 
 ### login
 
-Authenticate with username and password.
+Authenticate with a username or email address, and a password. An exact username is looked for first, then an email address, whatever its capitals. Older accounts can share an email address; it signs in to none of them, so they use their usernames. Every refusal is the same `UNAUTHENTICATED` error, so it doesn't tell whether there is an account.
 
 ```graphql
 mutation {

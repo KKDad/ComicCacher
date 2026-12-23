@@ -100,10 +100,10 @@ A comic's start is where its archive begins at the source:
 - **`sourceStartDate`** for daily comics. Backfill never scans before it. Without it, backfill doesn't go further back than the oldest stored strip, as before.
 - **`firstStripNumber`** for numbered comics.
 
-`startSource` records where the value came from: `DETECTED` (the source said so, or a stored strip proved it) or `MANUAL` (an admin set it).
+`startSource` records where the value came from: `DETECTED` (the source said so, or a stored strip proved it; never a guess) or `MANUAL` (an admin set it).
 
 - **Detection** runs:
-  - when a comic is added from its catalog, unless the catalog already gave the start (Comics Kingdom);
+  - when a comic is added from its catalog, unless the catalog already gave the start (Comics Kingdom) or the source has one comic and knows it (`ComicSource.knownStart()`, such as 79 for Questionable Content);
   - on the **Ask the source** button (`detectComicStart`);
   - for a few comics per source in each `SourceCatalogJob` run.
 

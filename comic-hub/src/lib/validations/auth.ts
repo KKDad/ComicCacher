@@ -3,10 +3,16 @@ import { z } from 'zod';
 // Zod otherwise probes for eval, which the page's Content-Security-Policy refuses and the browser reports
 z.config({ jitless: true });
 
+// BCrypt ignores the rest. Bytes, not characters: é takes two and an emoji four
+const MAX_PASSWORD_BYTES = 72;
+
 const newPasswordSchema = z
   .string()
   .min(8, 'Password must be at least 8 characters')
-  .max(100, 'Password is too long')
+  .refine(
+    (password) => new TextEncoder().encode(password).length <= MAX_PASSWORD_BYTES,
+    'Password must be at most 72 characters, fewer with accents or emoji',
+  )
   .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
   .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
   .regex(/[0-9]/, 'Password must contain at least one number');
@@ -34,7 +40,7 @@ export const registerSchema = z.object({
     .max(100, 'Email is too long'),
   displayName: z
     .string()
-    .min(1, 'Display name is required')
+    .refine((name) => name.trim() !== '', 'Display name is required')
     .max(50, 'Display name is too long'),
   password: newPasswordSchema,
   confirmPassword: z.string().min(1, 'Please confirm your password'),

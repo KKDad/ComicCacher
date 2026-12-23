@@ -5,6 +5,7 @@ import org.stapledon.api.dto.user.User;
 import org.stapledon.core.user.service.UserService;
 import org.stapledon.infrastructure.security.JwtTokenUtil.TokenDetails;
 
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -31,7 +32,7 @@ public class TokenVerifier {
             details = jwtTokenUtil.parse(token, type);
         } catch (JwtException | IllegalArgumentException e) {
             // Routine, so one line without a stack trace. The parser throws IllegalArgumentException for an empty token
-            log.warn("{} token rejected: {}: {}", type, e.getClass().getSimpleName(), e.getMessage());
+            log.warn("{} token rejected: {}", type, reason(e));
             return Optional.empty();
         }
 
@@ -45,6 +46,11 @@ public class TokenVerifier {
             return Optional.empty();
         }
         return user;
+    }
+
+    // Only an expired token's message is known to hold nothing but times. The parser's others can quote the token, line breaks included
+    private static String reason(RuntimeException e) {
+        return e instanceof ExpiredJwtException ? e.getMessage() : e.getClass().getSimpleName();
     }
 
     // Compared in milliseconds, the precision of the token's issue time, so a token issued right after the cutoff is accepted

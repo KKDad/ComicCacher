@@ -2,6 +2,7 @@ package org.stapledon.engine.downloader;
 
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
+import org.jsoup.HttpStatusException;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -9,16 +10,19 @@ import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.stapledon.common.dto.Comic;
+import org.stapledon.common.dto.ComicDownloadResult.FailureKind;
 import org.stapledon.common.dto.StripText;
 import org.stapledon.common.infrastructure.web.InspectorService;
 import org.stapledon.common.infrastructure.web.UserAgentService;
@@ -39,7 +43,8 @@ public class FreefallDownloaderStrategy extends AbstractIndexedDownloaderStrateg
     private static final String AVATAR_URL = BASE_URL + "/fflogo.gif";
 
     private static final Pattern TITLE_PATTERN = Pattern.compile("Freefall\\s+(\\d+)(?:\\s+(.+))?");
-    private static final DateTimeFormatter TITLE_DATE_FORMAT = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH);
+    /** Some titles lack the comma. */
+    private static final DateTimeFormatter TITLE_DATE_FORMAT = DateTimeFormatter.ofPattern("MMMM d[,] yyyy", Locale.ENGLISH);
 
     private final BackfillConfigurationService backfillConfig;
 
@@ -58,23 +63,42 @@ public class FreefallDownloaderStrategy extends AbstractIndexedDownloaderStrateg
 
     /**
      * {@inheritDoc}
+     * The site gives some strips the date of the one before or after them.
      */
     @Override
-    protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
-        String url = BASE_URL + "/default.htm";
-        log.info("Fetching latest Freefall strip from {}", url);
-
-        Document doc = getPage(Jsoup.connect(url)
-                .userAgent(userAgentService.getUserAgent(SOURCE_IDENTIFIER)).timeout(DownloaderConstants.DEFAULT_TIMEOUT));
-
-        return fetchStripFromDocument(doc);
+    public boolean movesTakenDates() {
+        return true;
     }
 
     /**
      * {@inheritDoc}
      */
     @Override
+    protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {
+        String url = BASE_URL + "/default.htm";
+        log.info("Fetching latest Freefall strip from {}", url);
+
+        Document doc = fetchPage(url);
+        int stripNumber = parseTitleTag(doc.title())
+                .orElseThrow(() -> new IllegalStateException("Could not parse Freefall title: " + doc.title()))
+                .stripNumber();
+        // There is no later strip to date it by: once there is, the backfill fetches this one
+        LocalDate date = dateOf(doc).orElseThrow(() -> new IllegalStateException(noDate(stripNumber, doc)));
+        return readStrip(doc, stripNumber, date);
+    }
+
+    /**
+     * {@inheritDoc}
+     * Some pages carry another strip's number in their title, so only the number asked for counts.
+     */
+    @Override
     protected IndexedStripData fetchStrip(Comic comic, int stripNumber) throws Exception {
+        Document doc = fetchStripPage(stripNumber);
+        Optional<LocalDate> date = dateOf(doc);
+        return readStrip(doc, stripNumber, date.isPresent() ? date.get() : dateBetweenNeighbours(stripNumber, doc));
+    }
+
+    private Document fetchStripPage(int stripNumber) throws IOException {
         boolean preferColor = backfillConfig.getPreferColorForSource(SOURCE_IDENTIFIER);
 
         String primaryUrl;
@@ -89,27 +113,22 @@ public class FreefallDownloaderStrategy extends AbstractIndexedDownloaderStrateg
 
         log.info("Fetching Freefall strip #{} from {} (preferColor={})", stripNumber, primaryUrl, preferColor);
 
-        Document doc;
         try {
-            doc = getPage(Jsoup.connect(primaryUrl)
-                    .userAgent(userAgentService.getUserAgent(SOURCE_IDENTIFIER)).timeout(DownloaderConstants.DEFAULT_TIMEOUT));
-        } catch (org.jsoup.HttpStatusException e) {
+            return fetchPage(primaryUrl);
+        } catch (HttpStatusException e) {
             if (e.getStatusCode() == RateLimitedException.HTTP_TOO_MANY_REQUESTS) {
                 // Rate limited, not missing: trying the other page would just be another request to a source that asked us to slow down
                 throw e;
             }
             log.debug("Primary page not found ({}), trying fallback: {}", primaryUrl, fallbackUrl);
             try {
-                doc = getPage(Jsoup.connect(fallbackUrl)
-                        .userAgent(userAgentService.getUserAgent(SOURCE_IDENTIFIER)).timeout(DownloaderConstants.DEFAULT_TIMEOUT));
-            } catch (org.jsoup.HttpStatusException e2) {
+                return fetchPage(fallbackUrl);
+            } catch (HttpStatusException e2) {
                 log.warn("Both color and grayscale pages failed for strip #{}: {} (HTTP {}) and {} (HTTP {})", stripNumber,
                         primaryUrl, e.getStatusCode(), fallbackUrl, e2.getStatusCode());
                 throw e2;
             }
         }
-
-        return fetchStripFromDocument(doc);
     }
 
     /**
@@ -122,33 +141,58 @@ public class FreefallDownloaderStrategy extends AbstractIndexedDownloaderStrateg
     }
 
     /**
-     * Processes a fetched Freefall page document: parses title, extracts image, parses transcript.
+     * GETs a page of the site. Non-2xx answers throw Jsoup's {@code HttpStatusException}, so the base class classifies them.
      */
-    private IndexedStripData fetchStripFromDocument(Document doc) throws Exception {
-        // Parse title to get strip number and date
-        String title = doc.title();
-        TitleParseResult titleResult = parseTitleTag(title)
-                .orElseThrow(() -> new IllegalStateException("Could not parse Freefall title: " + title));
+    Document fetchPage(String url) throws IOException {
+        return getPage(Jsoup.connect(url)
+                .userAgent(userAgentService.getUserAgent(SOURCE_IDENTIFIER)).timeout(DownloaderConstants.DEFAULT_TIMEOUT));
+    }
 
-        // Determine the actual date
-        LocalDate actualDate = titleResult.date();
-        if (actualDate == null) {
-            actualDate = parseDateFromComment(doc);
-        }
-
-        // Extract and download the image
-        String imageUrl = extractImageUrl(doc, titleResult.stripNumber());
-        if (imageUrl == null) {
-            throw new IllegalStateException("Could not find image for strip #" + titleResult.stripNumber());
-        }
-
+    private IndexedStripData readStrip(Document doc, int stripNumber, LocalDate date) throws IOException {
+        String imageUrl = Optional.ofNullable(extractImageUrl(doc, stripNumber))
+                .orElseThrow(() -> new IllegalStateException("Could not find image for strip #" + stripNumber));
         log.debug("Downloading image from {}", imageUrl);
-        byte[] imageData = downloadImageData(imageUrl);
+        return new IndexedStripData(downloadImageData(imageUrl), date, stripNumber, StripText.ofTranscript(parseTranscript(doc)));
+    }
 
-        // Parse transcript
-        String transcript = parseTranscript(doc);
+    /**
+     * The date a page gives its strip, in the title or, on old pages, in a comment.
+     */
+    private Optional<LocalDate> dateOf(Document doc) {
+        return parseTitleTag(doc.title())
+                .map(TitleParseResult::date)
+                .or(() -> Optional.ofNullable(parseDateFromComment(doc)));
+    }
 
-        return new IndexedStripData(imageData, actualDate, titleResult.stripNumber(), StripText.ofTranscript(transcript));
+    /**
+     * Halfway between the dates of the strips before and after, for a strip whose own date can't be read. Fails when they don't tell.
+     */
+    private LocalDate dateBetweenNeighbours(int stripNumber, Document doc) throws IOException {
+        Optional<LocalDate> before = dateOfNeighbour(stripNumber - 1);
+        Optional<LocalDate> after = before.isPresent() ? dateOfNeighbour(stripNumber + 1) : Optional.empty();
+        LocalDate between = before.flatMap(from -> after.filter(to -> !to.isBefore(from)).map(to -> from.plusDays(ChronoUnit.DAYS.between(from, to) / 2)))
+                .orElseThrow(() -> new IllegalStateException(noDate(stripNumber, doc) + ", and the strips around it don't tell"));
+        log.info("Freefall strip #{} has no readable date (title \"{}\"); dated {} by the strips around it", stripNumber, doc.title(), between);
+        return between;
+    }
+
+    /**
+     * Empty when there is no such strip, or its date can't be read either. A refusal by the site is thrown on.
+     */
+    private Optional<LocalDate> dateOfNeighbour(int stripNumber) throws IOException {
+        throttleService.await(SOURCE_IDENTIFIER);
+        try {
+            return dateOf(fetchStripPage(stripNumber));
+        } catch (HttpStatusException e) {
+            if (DownloadFailure.of(e).kind() == FailureKind.UNAVAILABLE) {
+                return Optional.empty();
+            }
+            throw e;
+        }
+    }
+
+    private static String noDate(int stripNumber, Document doc) {
+        return "No readable date for strip #" + stripNumber + " (title \"" + doc.title() + "\")";
     }
 
     /**

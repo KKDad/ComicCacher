@@ -107,6 +107,17 @@ class QuestionableContentDownloaderStrategyTest {
         assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
     }
 
+    @Test
+    void neverTakesAnotherStripForTheOneAskedFor() {
+        strategy.src = "./comics/5987.png";
+        strategy.lastModified = Optional.of(Instant.parse("2026-12-21T21:06:25Z"));
+
+        ComicDownloadResult result = strategy.downloadStrip(COMIC, 100);
+
+        assertThat(result.getFailureKind()).isEqualTo(FailureKind.UNAVAILABLE);
+        assertThat(result.getErrorMessage()).contains("#100", "#5987");
+    }
+
     private void validImage() {
         when(imageValidationService.validate(any())).thenReturn(ImageValidationResult.success(ImageFormat.PNG, 800, 1200, IMAGE.length));
     }

@@ -3,6 +3,7 @@
 fragment RetrievalRecordFields on RetrievalRecord {
   id
   comicDate
+  stripNumber
   status
   errorMessage
   httpStatusCode

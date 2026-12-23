@@ -11,6 +11,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
@@ -240,14 +242,15 @@ class BatchJobResolverTest {
             assertThat(result.batchJob().startTime()).isNotNull();
         }
 
-        @Test
-        @DisplayName("should return error for unavailable job")
-        void shouldReturnErrorForUnavailableJob() {
+        @ParameterizedTest
+        @CsvSource({"NonexistentJob, There is no job named NonexistentJob", "PromoteFromDevJob, Job not available (disabled in configuration)"})
+        @DisplayName("should tell a job that doesn't exist from a disabled one")
+        void shouldReturnErrorForUnavailableJob(String jobName, String message) {
             var resolver = createResolver(List.of());
-            TriggerBatchJobPayload result = resolver.triggerJob("NonexistentJob", null);
+            TriggerBatchJobPayload result = resolver.triggerJob(jobName, null);
 
             assertThat(result.errors()).hasSize(1);
-            assertThat(result.errors().getFirst().message()).contains("not available");
+            assertThat(result.errors().getFirst().message()).isEqualTo(message);
             assertThat(result.batchJob()).isNull();
         }
 
@@ -311,13 +314,14 @@ class BatchJobResolverTest {
             verify(schedulerStateService).setPaused("ComicDownloadJob", true, "admin");
         }
 
-        @Test
+        @ParameterizedTest
+        @CsvSource({"NonexistentJob, There is no job named NonexistentJob", "PromoteFromDevJob, Job not available (disabled in configuration)"})
         @DisplayName("should return error when toggling unavailable job")
-        void shouldReturnErrorForUnavailableJobToggle() {
+        void shouldReturnErrorForUnavailableJobToggle(String jobName, String message) {
             var resolver = createResolver(List.of());
-            ToggleJobSchedulerPayload result = resolver.toggleJobScheduler("NonexistentJob", true);
+            ToggleJobSchedulerPayload result = resolver.toggleJobScheduler(jobName, true);
 
-            assertThat(result.errors()).hasSize(1);
+            assertThat(result.errors()).singleElement().satisfies(error -> assertThat(error.message()).isEqualTo(message));
             assertThat(result.scheduler()).isNull();
         }
     }

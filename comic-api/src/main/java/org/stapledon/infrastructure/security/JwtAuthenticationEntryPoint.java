@@ -18,7 +18,9 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException authException)
             throws IOException {
-        log.warn("Unauthorized {} {} from {}: {}", request.getMethod(), request.getRequestURI(), request.getRemoteAddr(), authException.getMessage());
+        if (!RejectedCredentials.areLogged(request)) {
+            log.warn("Unauthorized {} {} from {}: {}", request.getMethod(), request.getRequestURI(), request.getRemoteAddr(), authException.getMessage());
+        }
         response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized: " + authException.getMessage());
     }
 }

@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [2.7.4] - Unreleased
+## [2.7.4] - 2026-12-23
 ### Added
 - Six comic sources, all added from the Sources page:
   - Cyanide & Happiness (explosm.net), daily from 2005-01-26 (#565)
@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Prod copies the full archives dev has completed, instead of downloading them again (#591)
 
 ### Changed
+- New passwords can be at most 72 bytes, down from 100 characters, as the rest was ignored. Existing passwords still work (#596)
+- A display name can't be only spaces (#596)
 - The API applies the sign-up form's rules for usernames, passwords, email addresses and display names, so a direct call can no longer create or change an account that breaks them. Existing accounts sign in as before (#575)
 - GoComics is backfilled 14 days back, down from 730: that is all it serves without a subscription (#575)
 - Opening Retrieval Status no longer scrolls down to the selected row of the results grid (#577)
@@ -37,6 +39,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - "Keep me signed in" lasts 7 days without a visit, up from 24 hours (#585)
 
 ### Fixed
+- Freefall, xkcd and Questionable Content keep both strips when two share a date: the second one stored goes to the nearest earlier free day. Archives used to skip it for good (#596)
+- A numbered strip whose date can't be read is no longer saved as today's strip. Freefall dates it from the strips before and after, and reads titles without a comma; otherwise the download fails and says why (#596)
+- Freefall #2840, whose page is titled as #2841, is downloaded (#596)
+- A failed download of an old numbered strip no longer replaces today's result on Retrieval Status. Today's errors list it by its number (#596)
+- Signing in with an email address works, whatever its capitals. An address that older accounts share signs in to none of them (#596)
+- Questionable Content starts at strip 79 as soon as it's added, not at 1 (#596)
+- A REST request with a missing parameter gets a 400 that names it, an unknown path a 404 and a wrong method a 405, instead of a 500 (#596)
+- When two people register the same username or email address at once, the second is told that it's taken (#596)
+- Triggering or pausing a job that doesn't exist says so, instead of calling it disabled (#596)
+- A refused token or sign-in is logged once, on one line, without the token or a full email address (#596)
+- Comics Hub: the page behind a full-screen strip no longer shows through its title (#596)
 - Renaming a comic no longer hides its strips: its folder moves with it, and saving its strips waits until the move is done. A comic with no source identifier keeps the one its old name gave. A comic renamed before this release has two folders, which need merging by hand before it can be renamed back (#578)
 - A numbered comic's backfill passes over strips that can't be saved, instead of stopping at them for good (#571)
 - Adding a favourite or saving a reading position for a comic that doesn't exist, or is hidden, returns `COMIC_NOT_FOUND` (#575)

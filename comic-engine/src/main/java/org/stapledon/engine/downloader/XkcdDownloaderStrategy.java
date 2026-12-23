@@ -49,6 +49,15 @@ public class XkcdDownloaderStrategy extends AbstractIndexedDownloaderStrategy {
 
     /**
      * {@inheritDoc}
+     * The first strips were all put on the site on one day.
+     */
+    @Override
+    public boolean movesTakenDates() {
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
      */
     @Override
     protected IndexedStripData fetchLatestStrip(Comic comic) throws Exception {

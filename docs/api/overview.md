@@ -141,6 +141,10 @@ Errors appear in two places:
 1. **`errors` array in the GraphQL response** -- For authentication, authorization and unexpected errors. The code is in `extensions.errorCode`. A field that needs a login returns `UNAUTHENTICATED` when the token is missing, expired or revoked, which tells comic-hub to refresh it, and `FORBIDDEN` when the signed-in user lacks the role.
 2. **`errors` field inside mutation payloads** -- For domain-level validation errors (UserError objects).
 
+### REST Errors
+
+REST endpoints answer an error with a [Problem Details](https://www.rfc-editor.org/rfc/rfc7807) body. A mistake in the request is a 4xx whose `detail` names it: 400 for a missing parameter (`Required parameter 'to' is not present.`), 404 for an unknown path, 405 for a wrong method. Each logs one WARN line.
+
 ### ErrorCode Enum
 
 The `ErrorCode` enum provides machine-readable error codes. The API sends `UNAUTHENTICATED`, `FORBIDDEN`, `COMIC_NOT_FOUND`, `INVALID_CREDENTIALS`, `VALIDATION_ERROR` and `INTERNAL_ERROR`; nothing sends the others today:

@@ -29,6 +29,7 @@ class StubSource implements ComicSource {
     final Map<String, IOException> detailsFailures = new HashMap<>();
     final List<String> detailsRequests = new ArrayList<>();
     final List<DayOfWeek> publicationDays = new ArrayList<>();
+    StartInfo knownStart;
     boolean builtInCatalog;
     boolean fetchesDetails;
     IOException catalogFailure;
@@ -100,6 +101,11 @@ class StubSource implements ComicSource {
                 return List.copyOf(catalogEntries);
             }
         });
+    }
+
+    @Override
+    public Optional<StartInfo> knownStart() {
+        return Optional.ofNullable(knownStart);
     }
 
     @Override

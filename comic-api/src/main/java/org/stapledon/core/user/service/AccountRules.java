@@ -1,5 +1,6 @@
 package org.stapledon.core.user.service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -17,7 +18,8 @@ public final class AccountRules {
     private static final int MAX_EMAIL_LENGTH = 100;
     private static final int MAX_DISPLAY_NAME_LENGTH = 50;
     private static final int MIN_PASSWORD_LENGTH = 8;
-    private static final int MAX_PASSWORD_LENGTH = 100;
+    /** BCrypt ignores the rest. */
+    private static final int MAX_PASSWORD_BYTES = 72;
 
     private AccountRules() {
     }
@@ -38,16 +40,24 @@ public final class AccountRules {
      * A display name is optional in the API, so only one that is given is checked.
      */
     public static Optional<String> displayNameProblem(String displayName) {
-        return displayName == null || !displayName.isEmpty() && displayName.length() <= MAX_DISPLAY_NAME_LENGTH
+        return displayName == null || !isOnlySpaces(displayName) && displayName.length() <= MAX_DISPLAY_NAME_LENGTH
                 ? Optional.empty()
-                : Optional.of("Display name must be 1 to 50 characters.");
+                : Optional.of("Display name must be 1 to 50 characters, not only spaces.");
     }
 
+    private static boolean isOnlySpaces(String value) {
+        // No-break spaces are not whitespace to Java, so String.isBlank accepts them
+        return value.codePoints().allMatch(character -> Character.isWhitespace(character) || Character.isSpaceChar(character));
+    }
+
+    /**
+     * The upper limit is in bytes: a letter with an accent takes two, an emoji four.
+     */
     public static Optional<String> passwordProblem(String password) {
-        boolean acceptable = password != null && password.length() >= MIN_PASSWORD_LENGTH && password.length() <= MAX_PASSWORD_LENGTH
+        boolean acceptable = password != null && password.length() >= MIN_PASSWORD_LENGTH && password.getBytes(StandardCharsets.UTF_8).length <= MAX_PASSWORD_BYTES
                 && PASSWORD_MIX.matcher(password).matches();
         return acceptable
                 ? Optional.empty()
-                : Optional.of("Password must be 8 to 100 characters with a lowercase letter, an uppercase letter and a number.");
+                : Optional.of("Password must be 8 to 72 characters (fewer with accents or emoji) with a lowercase letter, an uppercase letter and a number.");
     }
 }
