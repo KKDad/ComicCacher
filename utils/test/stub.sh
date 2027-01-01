@@ -23,6 +23,8 @@
 #   FX_ORIGIN_MASTER              origin/master's revision (default: the same as HEAD)
 #   FX_BRANCH, FX_DIRTY           git branch and `git status --porcelain` output
 #   FX_SSH_EXIT                   exit status of ssh (default 0)
+#   FX_SSH_SNAPSHOT               what ssh prints for cleanup.sh's list of containers and images
+#   FX_DELETE_STATUS              HTTP status the registry answers for a DELETE (default 202)
 #
 # Container names use _ for - in variable names (comics-api -> comics_api).
 
@@ -204,6 +206,7 @@ case "$name" in
             input=$(cat)
             [[ -n "$input" ]] && echo "  (ssh read stdin: $(printf '%q' "$input"))" >> "$TRACE"
         fi
+        [[ "$*" == *"docker ps -aq"* ]] && printf '%s' "${FX_SSH_SNAPSHOT:-}"
         exit "${FX_SSH_EXIT:-0}"
         ;;
     scp|gradlew|openssl)
@@ -233,6 +236,22 @@ case "$name" in
     curl)
         trace "$@"
         url="${!#}"
+        if [[ " $* " == *" -X DELETE "* ]]; then
+            echo -n "${FX_DELETE_STATUS:-202}"
+            exit 0
+        fi
+        if [[ "$url" =~ /v2/(.+)/tags/list$ ]]; then
+            # The tags of this image in FX_REGISTRY_INFO
+            want="${BASH_REMATCH[1]}"
+            tags=""
+            for entry in ${FX_REGISTRY_INFO:-}; do
+                entry="${entry%%=*}"
+                [[ "${entry%:*}" == "$want" ]] && tags="${tags:+$tags,}\"${entry##*:}\""
+            done
+            [[ -n "$tags" ]] || exit 22
+            echo "{\"name\":\"$want\",\"tags\":[$tags]}"
+            exit 0
+        fi
         if [[ "$url" =~ /v2/(.+)/manifests/(.+)$ ]]; then
             want="${BASH_REMATCH[1]}:${BASH_REMATCH[2]}"
             found=1
@@ -241,7 +260,11 @@ case "$name" in
                 if [[ $found -eq 0 ]]; then echo -n 200; else echo -n "${FX_REGISTRY_STATUS:-404}"; fi
                 exit 0
             fi
-            [[ $found -eq 0 ]] && exit 0
+            if [[ $found -eq 0 ]]; then
+                info=$(registry_entry "$want")
+                printf 'HTTP/2 200 \r\ndocker-content-digest: %s\r\n\r\n' "${info%%|*}"
+                exit 0
+            fi
             exit 22
         fi
         exit 0

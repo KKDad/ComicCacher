@@ -76,6 +76,7 @@ To look up an older entry, search for it (`grep -n "keyword" CHANGELOG.md`) and 
 | `utils/build.sh <dev\|prod>` | Build and push images, without deploying |
 | `utils/deploy.sh <dev\|prod>` | Build, push and deploy. `--dry-run` shows the plan. prod takes only a clean checkout of exactly origin/master |
 | `utils/logs.sh <dev\|prod> [api\|ui]` | Recent container logs, read-only |
+| `utils/cleanup.sh` | Delete old image versions from the registry and the Docker host. `--dry-run` shows the plan |
 | `utils/tunnel.sh prod` | SSH tunnel from `localhost:8888` to the production API |
 | `utils/readme-screenshots.sh` | Regenerate the README images from invented comics |
 | `utils/verify-json-files.sh <cache_root>` | Check a data folder's JSON files and strip metadata |

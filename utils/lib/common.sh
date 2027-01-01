@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034  # the constants and require_env settings are read by the scripts that source this
 #
-# Shared by the workstation scripts: build.sh, deploy.sh, logs.sh and tunnel.sh.
+# Shared by the workstation scripts: build.sh, deploy.sh, logs.sh, tunnel.sh and cleanup.sh.
 # Kept compatible with macOS bash 3.2 and BSD tools (no associative arrays, no empty array
 # expansion under set -u). Not staged on the Docker host: remote/run.sh is self-contained.
 #
