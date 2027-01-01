@@ -221,6 +221,364 @@ skopeo inspect --format \{\{.Digest\}\}\|\{\{index\ .Labels\ \"org.opencontainer
 == output
 Building from master @ abc1234
 Error: kkdad/comic-api:9.9.9-test already exists without provenance labels, so it may be a release. Pick a new version.
+### cleanup-bad-keep
+== exit: 1
+== trace
+== output
+Error: --keep must be a number from 1 to 99 (got '0').
+### cleanup-confirmed
+== exit: 0
+== trace
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca set\ -eo\ pipefail\;\ docker\ ps\ -aq\ --no-trunc\ \|\ xargs\ -r\ docker\ container\ inspect\ --format\ \"C\ \{\{.Image\}\}\ \{\{.Config.Image\}\}\"\;\ docker\ image\ ls\ --no-trunc\ --digests\ --format\ \"I\ \{\{.ID\}\}\ \{\{.Repository\}\}\ \{\{.Tag\}\}\ \{\{.Digest\}\}\"\;\ echo\ END
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-api/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.7.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.6.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc2
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.11.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/latest
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-ui/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.7.0
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca docker\ rmi\ \'portainer.stapledon.ca:5000/kkdad/comic-api:2.7.0\'\ \'registry.stapledon.ca/kkdad/comic-api@sha256:a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4\'
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca docker\ rmi\ \'registry.stapledon.ca/kkdad/comic-api@sha256:a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\'
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca docker\ rmi\ \'registry.stapledon.ca/kkdad/comic-ui:2.7.0\'
+curl -s -o /dev/null -w %\{http_code\} -X DELETE https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/sha256:a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4
+curl -s -o /dev/null -w %\{http_code\} -X DELETE https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/sha256:a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5
+curl -s -o /dev/null -w %\{http_code\} -X DELETE https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/sha256:b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4
+== output
+--- Reading the containers and images in use ---
+  root@portainer.stapledon.ca
+
+--- Plan: keep the newest 3 releases, and anything in use ---
+
+kkdad/comic-api, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  keep    2.8.0-rc2  (in use)
+  keep    2.11.0-rc1  (candidate for a newer version)
+  keep    latest  (not a version)
+  DELETE  2.7.0
+  keep    2.6.0  (same image as a kept tag)
+  DELETE  2.8.0-rc1
+kkdad/comic-api, Docker host:
+  DELETE  2.7.0  (050505050505 on root@portainer.stapledon.ca)
+  DELETE  2.8.0-rc1  (060606060606 on root@portainer.stapledon.ca)
+  keep    everything else
+
+kkdad/comic-ui, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  DELETE  2.7.0
+kkdad/comic-ui, Docker host:
+  DELETE  2.7.0  (070707070707 on root@portainer.stapledon.ca)
+  keep    everything else
+
+To delete: 3 registry tags and 3 images on the Docker host (4 kept there).
+
+--- Deleting images on the Docker host ---
+  ok: 050505050505
+  ok: 060606060606
+  ok: 070707070707
+--- Deleting tags from the registry ---
+  ok: kkdad/comic-api@sha256:a4a4a4a4a4a4
+  ok: kkdad/comic-api@sha256:a5a5a5a5a5a5
+  ok: kkdad/comic-ui@sha256:b4b4b4b4b4b4
+
+The registry's disk space is freed by its garbage collection. Nothing can be pushed or pulled
+while it runs. On the Docker host:
+  docker stop registry
+  docker run --rm --volumes-from registry --entrypoint registry registry:latest \
+      garbage-collect --delete-untagged /etc/distribution/config.yml
+  docker start registry
+
+Done.
+### cleanup-delete-fails
+== exit: 1
+== trace
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca set\ -eo\ pipefail\;\ docker\ ps\ -aq\ --no-trunc\ \|\ xargs\ -r\ docker\ container\ inspect\ --format\ \"C\ \{\{.Image\}\}\ \{\{.Config.Image\}\}\"\;\ docker\ image\ ls\ --no-trunc\ --digests\ --format\ \"I\ \{\{.ID\}\}\ \{\{.Repository\}\}\ \{\{.Tag\}\}\ \{\{.Digest\}\}\"\;\ echo\ END
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-api/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.7.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.6.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc2
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.11.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/latest
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-ui/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.7.0
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca docker\ rmi\ \'portainer.stapledon.ca:5000/kkdad/comic-api:2.7.0\'\ \'registry.stapledon.ca/kkdad/comic-api@sha256:a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4\'
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca docker\ rmi\ \'registry.stapledon.ca/kkdad/comic-api@sha256:a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\'
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca docker\ rmi\ \'registry.stapledon.ca/kkdad/comic-ui:2.7.0\'
+curl -s -o /dev/null -w %\{http_code\} -X DELETE https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/sha256:a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4
+curl -s -o /dev/null -w %\{http_code\} -X DELETE https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/sha256:a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5
+curl -s -o /dev/null -w %\{http_code\} -X DELETE https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/sha256:b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4
+== output
+--- Reading the containers and images in use ---
+  root@portainer.stapledon.ca
+
+--- Plan: keep the newest 3 releases, and anything in use ---
+
+kkdad/comic-api, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  keep    2.8.0-rc2  (in use)
+  keep    2.11.0-rc1  (candidate for a newer version)
+  keep    latest  (not a version)
+  DELETE  2.7.0
+  keep    2.6.0  (same image as a kept tag)
+  DELETE  2.8.0-rc1
+kkdad/comic-api, Docker host:
+  DELETE  2.7.0  (050505050505 on root@portainer.stapledon.ca)
+  DELETE  2.8.0-rc1  (060606060606 on root@portainer.stapledon.ca)
+  keep    everything else
+
+kkdad/comic-ui, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  DELETE  2.7.0
+kkdad/comic-ui, Docker host:
+  DELETE  2.7.0  (070707070707 on root@portainer.stapledon.ca)
+  keep    everything else
+
+To delete: 3 registry tags and 3 images on the Docker host (4 kept there).
+--- Deleting images on the Docker host ---
+  ok: 050505050505
+  ok: 060606060606
+  ok: 070707070707
+--- Deleting tags from the registry ---
+  FAILED: kkdad/comic-api@sha256:a4a4a4a4a4a4 (HTTP 405)
+  FAILED: kkdad/comic-api@sha256:a5a5a5a5a5a5 (HTTP 405)
+  FAILED: kkdad/comic-ui@sha256:b4b4b4b4b4b4 (HTTP 405)
+
+The registry's disk space is freed by its garbage collection. Nothing can be pushed or pulled
+while it runs. On the Docker host:
+  docker stop registry
+  docker run --rm --volumes-from registry --entrypoint registry registry:latest \
+      garbage-collect --delete-untagged /etc/distribution/config.yml
+  docker start registry
+Error: 3 deletions failed; run it again to retry.
+### cleanup-dry-run
+== exit: 0
+== trace
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca set\ -eo\ pipefail\;\ docker\ ps\ -aq\ --no-trunc\ \|\ xargs\ -r\ docker\ container\ inspect\ --format\ \"C\ \{\{.Image\}\}\ \{\{.Config.Image\}\}\"\;\ docker\ image\ ls\ --no-trunc\ --digests\ --format\ \"I\ \{\{.ID\}\}\ \{\{.Repository\}\}\ \{\{.Tag\}\}\ \{\{.Digest\}\}\"\;\ echo\ END
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-api/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.7.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.6.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc2
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.11.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/latest
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-ui/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.7.0
+== output
+--- Reading the containers and images in use ---
+  root@portainer.stapledon.ca
+
+--- Plan: keep the newest 3 releases, and anything in use ---
+
+kkdad/comic-api, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  keep    2.8.0-rc2  (in use)
+  keep    2.11.0-rc1  (candidate for a newer version)
+  keep    latest  (not a version)
+  DELETE  2.7.0
+  keep    2.6.0  (same image as a kept tag)
+  DELETE  2.8.0-rc1
+kkdad/comic-api, Docker host:
+  DELETE  2.7.0  (050505050505 on root@portainer.stapledon.ca)
+  DELETE  2.8.0-rc1  (060606060606 on root@portainer.stapledon.ca)
+  keep    everything else
+
+kkdad/comic-ui, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  DELETE  2.7.0
+kkdad/comic-ui, Docker host:
+  DELETE  2.7.0  (070707070707 on root@portainer.stapledon.ca)
+  keep    everything else
+
+To delete: 3 registry tags and 3 images on the Docker host (4 kept there).
+Dry run: nothing was deleted.
+### cleanup-host-incomplete
+== exit: 1
+== trace
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca set\ -eo\ pipefail\;\ docker\ ps\ -aq\ --no-trunc\ \|\ xargs\ -r\ docker\ container\ inspect\ --format\ \"C\ \{\{.Image\}\}\ \{\{.Config.Image\}\}\"\;\ docker\ image\ ls\ --no-trunc\ --digests\ --format\ \"I\ \{\{.ID\}\}\ \{\{.Repository\}\}\ \{\{.Tag\}\}\ \{\{.Digest\}\}\"\;\ echo\ END
+== output
+--- Reading the containers and images in use ---
+  root@portainer.stapledon.ca
+Error: Incomplete answer from root@portainer.stapledon.ca; not guessing what is in use.
+### cleanup-keep-one
+== exit: 0
+== trace
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca set\ -eo\ pipefail\;\ docker\ ps\ -aq\ --no-trunc\ \|\ xargs\ -r\ docker\ container\ inspect\ --format\ \"C\ \{\{.Image\}\}\ \{\{.Config.Image\}\}\"\;\ docker\ image\ ls\ --no-trunc\ --digests\ --format\ \"I\ \{\{.ID\}\}\ \{\{.Repository\}\}\ \{\{.Tag\}\}\ \{\{.Digest\}\}\"\;\ echo\ END
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-api/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.7.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.6.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc2
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.11.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/latest
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-ui/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.7.0
+== output
+--- Reading the containers and images in use ---
+  root@portainer.stapledon.ca
+
+--- Plan: keep the newest 1 releases, and anything in use ---
+
+kkdad/comic-api, registry:
+  keep    2.10.0  (in use)
+  keep    2.8.0-rc2  (in use)
+  keep    2.11.0-rc1  (candidate for a newer version)
+  keep    latest  (not a version)
+  DELETE  2.9.0
+  DELETE  2.8.0
+  DELETE  2.7.0
+  DELETE  2.6.0
+  DELETE  2.8.0-rc1
+kkdad/comic-api, Docker host:
+  DELETE  2.9.0  (040404040404 on root@portainer.stapledon.ca)
+  DELETE  2.7.0  (050505050505 on root@portainer.stapledon.ca)
+  DELETE  2.8.0-rc1  (060606060606 on root@portainer.stapledon.ca)
+  keep    everything else
+
+kkdad/comic-ui, registry:
+  keep    2.10.0  (in use)
+  DELETE  2.9.0
+  DELETE  2.8.0
+  DELETE  2.7.0
+kkdad/comic-ui, Docker host:
+  DELETE  2.7.0  (070707070707 on root@portainer.stapledon.ca)
+  keep    everything else
+
+To delete: 8 registry tags and 4 images on the Docker host (3 kept there).
+Dry run: nothing was deleted.
+### cleanup-no-answer
+== exit: 1
+== trace
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca set\ -eo\ pipefail\;\ docker\ ps\ -aq\ --no-trunc\ \|\ xargs\ -r\ docker\ container\ inspect\ --format\ \"C\ \{\{.Image\}\}\ \{\{.Config.Image\}\}\"\;\ docker\ image\ ls\ --no-trunc\ --digests\ --format\ \"I\ \{\{.ID\}\}\ \{\{.Repository\}\}\ \{\{.Tag\}\}\ \{\{.Digest\}\}\"\;\ echo\ END
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-api/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.7.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.6.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc2
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.11.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/latest
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-ui/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-ui/manifests/2.7.0
+== output
+--- Reading the containers and images in use ---
+  root@portainer.stapledon.ca
+
+--- Plan: keep the newest 3 releases, and anything in use ---
+
+kkdad/comic-api, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  keep    2.8.0-rc2  (in use)
+  keep    2.11.0-rc1  (candidate for a newer version)
+  keep    latest  (not a version)
+  DELETE  2.7.0
+  keep    2.6.0  (same image as a kept tag)
+  DELETE  2.8.0-rc1
+kkdad/comic-api, Docker host:
+  DELETE  2.7.0  (050505050505 on root@portainer.stapledon.ca)
+  DELETE  2.8.0-rc1  (060606060606 on root@portainer.stapledon.ca)
+  keep    everything else
+
+kkdad/comic-ui, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  DELETE  2.7.0
+kkdad/comic-ui, Docker host:
+  DELETE  2.7.0  (070707070707 on root@portainer.stapledon.ca)
+  keep    everything else
+
+To delete: 3 registry tags and 3 images on the Docker host (4 kept there).
+
+Cancelled: nothing was deleted.
+### cleanup-no-container
+== exit: 1
+== trace
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca set\ -eo\ pipefail\;\ docker\ ps\ -aq\ --no-trunc\ \|\ xargs\ -r\ docker\ container\ inspect\ --format\ \"C\ \{\{.Image\}\}\ \{\{.Config.Image\}\}\"\;\ docker\ image\ ls\ --no-trunc\ --digests\ --format\ \"I\ \{\{.ID\}\}\ \{\{.Repository\}\}\ \{\{.Tag\}\}\ \{\{.Digest\}\}\"\;\ echo\ END
+== output
+--- Reading the containers and images in use ---
+  root@portainer.stapledon.ca
+Error: No kkdad/comic-api container found; refusing to clean up without knowing what is in use.
+### cleanup-registry-error
+== exit: 1
+== trace
+ssh -n -o ConnectTimeout=10 root@portainer.stapledon.ca set\ -eo\ pipefail\;\ docker\ ps\ -aq\ --no-trunc\ \|\ xargs\ -r\ docker\ container\ inspect\ --format\ \"C\ \{\{.Image\}\}\ \{\{.Config.Image\}\}\"\;\ docker\ image\ ls\ --no-trunc\ --digests\ --format\ \"I\ \{\{.ID\}\}\ \{\{.Repository\}\}\ \{\{.Tag\}\}\ \{\{.Digest\}\}\"\;\ echo\ END
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-api/tags/list
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.10.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.9.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.7.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.6.0
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.8.0-rc2
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/2.11.0-rc1
+curl -fsSI -H Accept:\ application/vnd.oci.image.manifest.v1+json\,application/vnd.docker.distribution.manifest.v2+json\,application/vnd.oci.image.index.v1+json\,application/vnd.docker.distribution.manifest.list.v2+json https://registry.stapledon.ca/v2/kkdad/comic-api/manifests/latest
+curl -fsS https://registry.stapledon.ca/v2/kkdad/comic-ui/tags/list
+== output
+--- Reading the containers and images in use ---
+  root@portainer.stapledon.ca
+
+--- Plan: keep the newest 3 releases, and anything in use ---
+
+kkdad/comic-api, registry:
+  keep    2.10.0  (in use)
+  keep    2.9.0  (newest releases)
+  keep    2.8.0  (newest releases)
+  keep    2.8.0-rc2  (in use)
+  keep    2.11.0-rc1  (candidate for a newer version)
+  keep    latest  (not a version)
+  DELETE  2.7.0
+  keep    2.6.0  (same image as a kept tag)
+  DELETE  2.8.0-rc1
+kkdad/comic-api, Docker host:
+  DELETE  2.7.0  (050505050505 on root@portainer.stapledon.ca)
+  DELETE  2.8.0-rc1  (060606060606 on root@portainer.stapledon.ca)
+  keep    everything else
+Error: Could not list the tags of kkdad/comic-ui in the registry.
 ### deploy-bad-env
 == exit: 1
 == trace

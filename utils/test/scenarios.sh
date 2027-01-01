@@ -613,3 +613,106 @@ sc_deploy_prod_bad_project_name() {
     ARGS=(prod --api 9.9.9-test --skip-build)
     COMPOSE_PROJECT_NAME="comics'; reboot; '"
 }
+
+# --- cleanup.sh ---
+
+# A digest of 64 times the same character pair
+fake_digest() {
+    printf 'sha256:'
+    printf "$1%.0s" 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
+}
+
+# Five API releases and candidates, four UI releases. Prod runs API 2.10.0 (pinned to its digest, so
+# the host shows no tag) and UI 2.10.0; dev runs 2.8.0-rc2. 2.10.0 is newer than 2.9.0, 2.11.0-rc1 is a
+# candidate for the next release, and 2.6.0 is the same image as 2.8.0.
+cleanup_host() {
+    local r=registry.stapledon.ca/kkdad p=portainer.stapledon.ca:5000/kkdad
+    FX_REGISTRY_INFO="kkdad/comic-api:2.10.0=$(fake_digest a1) kkdad/comic-api:2.9.0=$(fake_digest a2)
+        kkdad/comic-api:2.8.0=$(fake_digest a3) kkdad/comic-api:2.7.0=$(fake_digest a4)
+        kkdad/comic-api:2.6.0=$(fake_digest a3) kkdad/comic-api:2.8.0-rc1=$(fake_digest a5)
+        kkdad/comic-api:2.8.0-rc2=$(fake_digest a6) kkdad/comic-api:2.11.0-rc1=$(fake_digest a7)
+        kkdad/comic-api:latest=$(fake_digest a8)
+        kkdad/comic-ui:2.10.0=$(fake_digest b1) kkdad/comic-ui:2.9.0=$(fake_digest b2)
+        kkdad/comic-ui:2.8.0=$(fake_digest b3) kkdad/comic-ui:2.7.0=$(fake_digest b4)"
+    FX_SSH_SNAPSHOT="C $(fake_digest 01) $r/comic-api:2.10.0@$(fake_digest a1)
+C $(fake_digest 02) $r/comic-api:2.8.0-rc2
+C $(fake_digest 03) $r/comic-ui:2.10.0
+C $(fake_digest 09) postgres:13
+I $(fake_digest 01) $r/comic-api <none> $(fake_digest a1)
+I $(fake_digest 02) $r/comic-api 2.8.0-rc2 $(fake_digest a6)
+I $(fake_digest 03) $r/comic-ui 2.10.0 $(fake_digest b1)
+I $(fake_digest 04) $r/comic-api <none> $(fake_digest a2)
+I $(fake_digest 05) $p/comic-api 2.7.0 <none>
+I $(fake_digest 05) $r/comic-api <none> $(fake_digest a4)
+I $(fake_digest 06) $r/comic-api <none> $(fake_digest a5)
+I $(fake_digest 07) $r/comic-ui 2.7.0 $(fake_digest b4)
+I $(fake_digest 09) postgres 13 $(fake_digest c1)
+I $(fake_digest 10) $r/sshfs 1.0.18 $(fake_digest c2)
+END"
+}
+
+# Shows the plan and deletes nothing
+sc_cleanup_dry_run() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--dry-run)
+    cleanup_host
+}
+
+# --keep 1 still keeps the images in use, the candidate for the next release and "latest"
+sc_cleanup_keep_one() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--keep 1 --dry-run)
+    cleanup_host
+}
+
+# Confirmed at the prompt: deletes exactly the plan
+sc_cleanup_confirmed() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--keep 3)
+    STDIN=$'y\n'
+    cleanup_host
+}
+
+# No answer at the prompt: deletes nothing
+sc_cleanup_no_answer() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--keep 3)
+    cleanup_host
+}
+
+# The registry refuses a delete: reported, and a failing exit status
+sc_cleanup_delete_fails() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--yes)
+    cleanup_host
+    FX_DELETE_STATUS=405
+}
+
+# The host's list is cut off: what is in use is unknown, so it stops
+sc_cleanup_host_incomplete() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--yes)
+    cleanup_host
+    FX_SSH_SNAPSHOT="${FX_SSH_SNAPSHOT%END}"
+}
+
+# No comic-api container (the wrong host?): stops
+sc_cleanup_no_container() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--yes)
+    cleanup_host
+    FX_SSH_SNAPSHOT=END
+}
+
+# The registry can't list an image's tags: stops before deleting the other image's
+sc_cleanup_registry_error() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--yes)
+    cleanup_host
+    FX_REGISTRY_INFO="${FX_REGISTRY_INFO%%kkdad/comic-ui*}"
+}
+
+sc_cleanup_bad_keep() {
+    TARGET=repo:utils/cleanup.sh
+    ARGS=(--keep 0)
+}
